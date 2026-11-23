@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/skills/studio-data/scripts/studio.py\" hook post-edit"
+            "command": "py \"$CLAUDE_PROJECT_DIR/.claude/skills/studio-data/scripts/studio.py\" hook post-edit"
           }
         ]
       }
@@ -17,7 +17,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/skills/studio-data/scripts/studio.py\" hook judge-guard"
+            "command": "py \"$CLAUDE_PROJECT_DIR/.claude/skills/studio-data/scripts/studio.py\" hook judge-guard"
           }
         ]
       },
@@ -26,7 +26,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/skills/studio-data/scripts/studio.py\" hook scope-guard"
+            "command": "py \"$CLAUDE_PROJECT_DIR/.claude/skills/studio-data/scripts/studio.py\" hook scope-guard"
           }
         ]
       }
@@ -37,7 +37,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/skills/studio-data/scripts/studio.py\" hook session-start"
+            "command": "py \"$CLAUDE_PROJECT_DIR/.claude/skills/studio-data/scripts/studio.py\" hook session-start"
           }
         ]
       }
