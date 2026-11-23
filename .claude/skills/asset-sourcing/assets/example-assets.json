@@ -1,0 +1,33 @@
+{
+  "format": "asset-sourcing-v1",
+  "direction": "art/direction.json",
+  "commercial": true,
+  "wanted": [
+    {"name": "cards", "file": "data/cards.json", "list": "cards", "asset_class": "card_art",
+     "skip": {"field": "status", "values": ["unused"]}},
+    {"name": "enemies", "file": "data/enemies.json", "list": "enemies", "asset_class": "enemy"}
+  ],
+  "assets": [
+    {"id": "card_strike", "wanted": "cards", "covers": ["strike"], "asset_class": "card_art",
+     "route": "generated", "status": "draft", "files": ["art/cards/strike.png"], "meanings": ["family_ember"],
+     "source": {"author": "팀(로컬 이미지 생성)", "tool": "<생성 도구와 모델 이름>", "terms_url": "<모델 라이선스나 서비스 약관 주소>"},
+     "license": {"name": "<모델 라이선스 이름>", "terms": "<생성물의 상업 사용과 수정이 되는지, 약관의 어느 절>", "checked": "2026-11-20",
+                 "commercial_use": true, "attribution": false}},
+    {"id": "card_guard", "wanted": "cards", "covers": ["guard"], "asset_class": "card_art",
+     "route": "made", "status": "placeholder", "files": ["art/cards/guard.png"],
+     "source": {"author": "팀", "tool": "이미지 편집기"},
+     "license": {"name": "팀 소유", "terms": "제한 없음", "commercial_use": true, "attribution": false},
+     "note": "회색 상자. 최종 그림 전까지만 쓴다"},
+    {"id": "enemy_slime", "wanted": "enemies", "covers": ["slime"], "asset_class": "enemy",
+     "route": "pack", "status": "draft", "files": ["art/enemies/slime.png"],
+     "actions": {"idle": {"files": ["art/enemies/slime_idle.png"], "frames": [4, 1]},
+                 "attack": {"files": ["art/enemies/slime_attack.png"], "frames": [4, 1]},
+                 "hit": {"files": ["art/enemies/slime_hit.png"], "frames": [2, 1]},
+                 "defeat": {"files": ["art/enemies/slime_defeat.png"], "frames": [4, 1]}},
+     "source": {"author": "<만든 사람>", "url": "<에셋 페이지 주소>"},
+     "license": {"name": "CC-BY-4.0", "terms": "상업 사용·수정 가능, 표기 필요", "checked": "2026-11-20",
+                 "commercial_use": true, "attribution": true, "credit": "<만든 사람> (CC BY 4.0)"}},
+    {"id": "icon_intent_attack", "asset_class": "icon", "route": "made", "status": "planned",
+     "meanings": ["intent_attack"], "note": "데이터 밖: 적 예고 규칙"}
+  ]
+}

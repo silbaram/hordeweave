@@ -1,0 +1,1491 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>게임 설계 데이터</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --panel: #ffffff; --on-accent: #ffffff; --text: #1d2330; --muted: #667085; --line: #e4e7ec;
+    --head: #f2f4f7; --accent: #3b5bdb; --err: #c92a2a; --err-bg: #fff0f0; --warn: #b35c00; --warn-bg: #fff6e5;
+    --ok: #2b8a3e; --ok-bg: #ebfbee; --flash: #fff3bf; --info-bg: #edf2ff;
+    --r-common: #868e96; --r-uncommon: #2f9e44; --r-rare: #1c7ed6; --r-epic: #9c36b5; --r-legendary: #e8590c;
+    --rk-normal: #868e96; --rk-elite: #b35c00; --rk-boss: #c92a2a;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #12151b; --panel: #1a1f27; --on-accent: #0d1426; --text: #e6e9ef; --muted: #98a2b3; --line: #2a313c;
+      --head: #202631; --accent: #7c9cff; --err: #ff8787; --err-bg: #3a1f22; --warn: #ffb347; --warn-bg: #3a2c14;
+      --ok: #69db7c; --ok-bg: #1d3323; --flash: #4a3f12; --info-bg: #1e2740;
+      --r-common: #adb5bd; --r-uncommon: #69db7c; --r-rare: #74c0fc; --r-epic: #e599f7; --r-legendary: #ffa94d;
+      --rk-normal: #adb5bd; --rk-elite: #ffb347; --rk-boss: #ff8787;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 14px/1.5 system-ui, -apple-system, "Segoe UI", "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", "Noto Sans CJK KR", "NanumGothic", sans-serif; }
+  main { max-width: 1280px; margin: 0 auto; padding: 20px 16px 48px; }
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 12px; }
+  h1 { font-size: 22px; margin: 0; }
+  h2 { font-size: 16px; margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+  .muted { color: var(--muted); }
+  .mono { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 12px; }
+  .mode { font-size: 12px; border-radius: 999px; padding: 2px 10px; border: 1px solid var(--line); background: var(--panel); }
+  .mode.server { color: var(--ok); border-color: var(--ok); }
+  .mode.file { color: var(--warn); border-color: var(--warn); }
+  .live { margin-left: auto; font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); }
+  .dot.off { background: var(--err); } .dot.idle { background: var(--muted); }
+  .filebar { display: none; background: var(--info-bg); border: 1px dashed var(--accent); border-radius: 10px; padding: 12px 14px; margin-bottom: 16px; }
+  .filebar.show { display: block; }
+  .filebar.drag { background: var(--flash); }
+  .filebar .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+  .btn { border: 1px solid var(--accent); background: var(--accent); color: var(--on-accent); border-radius: 8px; padding: 6px 12px; cursor: pointer; font: inherit; font-weight: 600; }
+  .btn.ghost { background: transparent; color: var(--accent); }
+  .note { font-size: 12px; color: var(--muted); margin-top: 6px; }
+  .tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+  .tab { border: 1px solid var(--line); background: var(--panel); color: var(--text); border-radius: 10px; padding: 6px 12px; cursor: pointer; font: inherit; text-align: left; }
+  .tab.on { border-color: var(--accent); box-shadow: inset 0 -3px 0 var(--accent); }
+  .tab .fn { display: block; font-size: 11px; color: var(--muted); }
+  .tab .cnt { font-size: 11px; margin-left: 6px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 16px; }
+  .chip { background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 2px 10px; font-size: 12px; }
+  .chip b { font-weight: 600; }
+  .chip.fail { color: var(--err); border-color: var(--err); }
+  .chip.pass { color: var(--ok); border-color: var(--ok); }
+  .chip.none { color: var(--warn); border-color: var(--warn); }
+  .banner { border-radius: 8px; padding: 10px 12px; margin-bottom: 12px; background: var(--err-bg); color: var(--err); border: 1px solid var(--err); }
+  .notices { border-radius: 8px; padding: 10px 12px; margin-bottom: 12px; background: var(--panel); color: var(--muted); border: 1px solid var(--line); font-size: 13px; white-space: pre-line; overflow-wrap: anywhere; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; margin-bottom: 16px; }
+  .panel > .ph { padding: 12px 14px; border-bottom: 1px solid var(--line); }
+  details.panel > summary { padding: 10px 14px; cursor: pointer; font-weight: 600; }
+  .issues { list-style: none; margin: 0; padding: 0 14px 10px; }
+  .issues li { padding: 4px 0; border-top: 1px dashed var(--line); cursor: pointer; }
+  .issues li:first-child { border-top: 0; }
+  .tag { display: inline-block; font-size: 11px; font-weight: 600; border-radius: 4px; padding: 0 6px; margin-right: 6px; }
+  .tag.err { background: var(--err-bg); color: var(--err); }
+  .tag.warn { background: var(--warn-bg); color: var(--warn); }
+  .tag.info { background: var(--head); color: var(--muted); }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-bottom: 16px; }
+  .controls input[type=search] { flex: 1 1 220px; min-width: 0; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); color: var(--text); }
+  .controls select { padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); color: var(--text); }
+  .seg { display: flex; flex-wrap: wrap; gap: 4px; }
+  .seg button { border: 1px solid var(--line); background: var(--panel); color: var(--text); border-radius: 999px; padding: 4px 10px; cursor: pointer; font: inherit; font-size: 12px; }
+  .seg button.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+  label.check { display: flex; gap: 6px; align-items: center; font-size: 13px; cursor: pointer; }
+  .tw { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; }
+  th, td { padding: 7px 10px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; white-space: nowrap; }
+  th { background: var(--head); font-weight: 600; font-size: 12px; color: var(--muted); }
+  th.sortable { cursor: pointer; user-select: none; }
+  th.sorted::after { content: " ▲"; }
+  th.sorted.desc::after { content: " ▼"; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  td.text { white-space: normal; min-width: 220px; max-width: 360px; }
+  tr.cut td { opacity: .5; }
+  tr.cut td.name .nm { text-decoration: line-through; }
+  tr.flash td { background: var(--flash); }
+  tr.has-err td:first-child { box-shadow: inset 3px 0 0 var(--err); }
+  tr.has-warn td:first-child { box-shadow: inset 3px 0 0 var(--warn); }
+  .nm { font-weight: 600; }
+  .empty { color: var(--muted); }
+  .pill { display: inline-block; border-radius: 999px; padding: 0 8px; font-size: 12px; border: 1px solid currentColor; }
+  .st-proposed { color: var(--accent); } .st-approved { color: var(--ok); } .st-cut { color: var(--muted); } .st-unspecified { color: var(--muted); border-style: dashed; }
+  .pv-assumed { color: var(--warn); } .pv-computed { color: var(--accent); } .pv-measured { color: var(--ok); } .pv-decided { color: var(--ok); border-style: dotted; } .pv-unspecified { color: var(--muted); border-style: dashed; }
+  .strong { font-weight: 600; }
+  .badges { margin-top: 2px; display: flex; flex-wrap: wrap; gap: 4px; }
+  .intent { color: var(--muted); font-size: 12px; margin-top: 2px; }
+  .group-note { font-size: 12px; color: var(--warn); padding: 8px 14px 0; }
+  .group-meta { font-size: 12px; color: var(--muted); font-weight: 400; }
+  .drops { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; padding: 12px 14px 14px; }
+  .drop { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+  .bar { display: grid; grid-template-columns: 96px 1fr 64px; gap: 8px; align-items: center; font-size: 12px; margin: 4px 0; }
+  .bar .track { height: 8px; background: var(--head); border-radius: 4px; overflow: hidden; }
+  .bar .fill { height: 100%; background: var(--accent); }
+  footer { color: var(--muted); font-size: 12px; margin-top: 24px; }
+  .doc { padding: 14px 16px 16px; }
+  .doc .pitch { font-size: 15px; margin: 0 0 8px; }
+  .doc blockquote { margin: 0 0 14px; padding: 8px 12px; border-left: 3px solid var(--accent); background: var(--head); border-radius: 0 8px 8px 0; }
+  .doc-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px 20px; }
+  .doc h3 { font-size: 13px; color: var(--muted); margin: 10px 0 4px; font-weight: 600; }
+  .doc ul, .doc ol { margin: 0; padding-left: 20px; }
+  .doc li { margin: 2px 0; }
+  .doc .test { color: var(--muted); }
+  .doc dl { display: grid; grid-template-columns: max-content 1fr; gap: 2px 10px; margin: 0; }
+  .doc dt { color: var(--muted); }
+  .doc dd { margin: 0; }
+  .doc table td, .doc table th { white-space: normal; }
+  .res { display: inline-block; font-size: 11px; border-radius: 4px; padding: 0 5px; margin: 0 4px 2px 0; border: 1px solid var(--line); }
+  .res.dominates { color: var(--err); border-color: var(--err); } .res.loses { color: var(--ok); border-color: var(--ok); }
+  .res.competitive { color: var(--warn); border-color: var(--warn); } .res.unknown { color: var(--muted); border-style: dashed; }
+  td.off { background: var(--warn-bg); color: var(--warn); font-weight: 600; }
+  td.ok-cell { color: var(--ok); }
+  .vd-holds { color: var(--ok); } .vd-refuted { color: var(--err); } .vd-unknown { color: var(--muted); border-style: dashed; }
+  .sig { display: inline-block; font-size: 11px; background: var(--head); border-radius: 4px; padding: 0 5px; margin: 0 4px 2px 0; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>게임 설계 데이터</h1>
+    <span class="mode" id="mode"></span>
+    <span class="live"><span class="dot idle" id="dot"></span><span id="live">불러오는 중…</span></span>
+  </header>
+
+  <section class="filebar" id="filebar" aria-label="파일 불러오기">
+    <div class="row">
+      <button class="btn" id="pick" type="button">불러오기</button>
+      <button class="btn ghost" id="reload" type="button" hidden>다시 불러오기</button>
+      <span>JSON 파일을 고르거나 여기로 끌어다 놓으세요. 여러 개를 함께 고를 수 있습니다.</span>
+      <input type="file" id="file-input" accept=".json,application/json" multiple hidden>
+    </div>
+    <div class="note" id="file-note">
+      파일 모드는 원본에 적힌 값만 보여 줍니다. 검사(열위·역전·참조)와 계산(점수·위협도·확률)은 하지 않습니다.
+      검사 결과까지 보려면 게임 프로젝트 폴더에서 서버로 실행하세요: <span class="mono">python3 .claude/skills/studio-data/scripts/studio.py view .</span>
+      (Codex 설치는 <span class="mono">.agents/skills/…</span>, Windows PowerShell은 <span class="mono">py</span>)
+    </div>
+  </section>
+
+  <div id="banner" class="banner" hidden></div>
+  <div id="notices" class="notices" hidden></div>
+  <nav class="tabs" id="tabs" aria-label="데이터 종류"></nav>
+  <div class="chips" id="summary"></div>
+  <details class="panel" id="issues-panel" hidden>
+    <summary id="issues-title"></summary>
+    <ul class="issues" id="issues"></ul>
+  </details>
+  <div class="controls" id="controls" hidden>
+    <input type="search" id="q" placeholder="이름·id·효과 검색" aria-label="검색">
+    <div class="seg" id="groups" role="group"></div>
+    <select id="status" aria-label="상태">
+      <option value="">상태 전체</option>
+      <option value="proposed">제안</option>
+      <option value="approved">승인</option>
+      <option value="cut">삭제</option>
+      <option value="unspecified">미지정</option>
+    </select>
+    <label class="check" id="only-issues-wrap"><input type="checkbox" id="only-issues"> 문제 있는 것만</label>
+  </div>
+  <div id="sections"></div>
+  <div id="extras"></div>
+  <footer id="footer"></footer>
+</main>
+<script>
+"use strict";
+const LABEL = {
+  slot: { weapon: "무기", armor: "방어구", relic: "유물", accessory: "장신구", consumable: "소모품",
+          passive: "패시브", active: "액티브", skill: "스킬" },
+  track: {},
+  rarity: { common: "일반", uncommon: "고급", rare: "희귀", epic: "영웅", legendary: "전설" },
+  rank: { normal: "일반", elite: "정예", boss: "보스" },
+  status: { proposed: "제안", approved: "승인", cut: "삭제", unspecified: "미지정" },
+  conceptStatus: { proposed: "후보", approved: "선택", cut: "제외", unspecified: "미지정" },
+  result: { dominates: "지배", competitive: "대등", loses: "짐", unknown: "미확인" },
+  verdict: { holds: "버팀", refuted: "틀림", unknown: "모름" },
+  verdictStatus: { proposed: "판정 제안", approved: "판정 확정", cut: "지난 판정", unspecified: "상태 미지정" },
+  note: { observation: "관찰", preference: "선호", deviation: "절차 이탈" },
+  form: { flat: "고정값 감산", ratio: "비율", level_ratio: "레벨 비율", percent: "직접 퍼센트" },
+  formText: { flat: "공격 − 방어 × factor (최소 min_damage)", ratio: "공격 × k / (k + 방어)", level_ratio: "공격 × k / (k + 방어), k = a × level + b", percent: "공격 × (1 − min(방어, cap) / 100)" },
+  metric: { hits_to_kill: "처치 타수", time_to_kill: "처치 시간(초)", hits_to_die: "버티는 타수", time_to_die: "버티는 시간(초)" },
+  role: { hp: "체력", attack: "공격", defense: "방어", attack_rate: "공격 속도", crit_chance: "치명 확률", crit_multiplier: "치명 배율", armor_pierce: "방어 무시" },
+  side: { items: "아이템", enemies: "적" },
+  flag: { ok: "곡선 안", over: "넘침", under: "모자람", excluded: "판정 제외", unchecked: "미확인" },
+  growth: { linear: "선형", exponential: "지수", table: "표" },
+  onFail: { keep: "그대로", down: "한 단계 하락", destroy: "파괴" },
+  valueSkipped: { no_items: "아이템 데이터를 함께 검사하지 않았거나 읽지 못함", no_budget: "스탯 예산(budget.json)이 없거나 형식이 틀림",
+                  no_items_side: "스탯 예산에 아이템 쪽(budget.items)이 없거나 그 설정이 틀림",
+                  disabled: "crafting.value_check가 false(가치 비교를 쓰지 않음)" },
+  cost: { small: "작음", medium: "중간", large: "큼" },
+  constraint: { note: "메모", platform: "플랫폼·입력", session: "한 판 길이", feeling: "원하는 감정", team: "제작 규모",
+                engines: "엔진 후보", avoid: "피할 것", references: "참고 게임", assumed: "가정으로 둔 값",
+                fixed_axes: "제약으로 고정된 축", extra_axes: "추가한 축" },
+  prov: { assumed: "가정", computed: "계산", measured: "측정", decided: "결정", unspecified: "미지정" },
+  code: { dominated: "열위", tier_inversion: "티어 역전", schema: "형식", duplicate_id: "중복 id", unknown_item: "없는 아이템",
+          provenance: "출처", pity_target_missing: "천장 대상 없음", cut_item_referenced: "삭제 아이템 드랍",
+          unknown_requirement: "없는 선행 조건", requirement_cycle: "선행 순환", requires_cut: "삭제된 선행 조건",
+          cost_inversion: "비용 역전", power_missing: "power 없음", level_duplicate: "같은 레벨 행이 겹침", zone_inversion: "구역 역전", rank_inversion: "등급 역전",
+          unknown_drop_table: "없는 드랍 테이블", missing_field: "빈 항목", signature_too_small: "구조 축 부족",
+          evidence_missing: "근거 없음", reject_unsupported: "탈락 근거 부족", unknown_origin: "없는 출신",
+          brief_missing: "브리프 없음", brief_incomplete: "브리프 불완전", near_duplicate: "구조 중복",
+          axis_collapse: "축 쏠림", dominant_policy: "단순 전략 지배", next_test_missing: "다음 시험 없음", existing_game_many: "기존 게임 표시가 여럿", hypothesis_id_missing: "가설 id 없음", hypothesis_sample_missing: "가설의 최소 표본 없음",
+          rejected_but_active: "탈락인데 활성", signature_missing_axis: "필수 축 없음", unknown_axis: "모르는 축",
+          fixed_axis_mismatch: "고정 축과 다름", unknown_policy: "모르는 전략", untagged_number: "태그 없는 수치", criteria_tag_mismatch: "칸마다 다른 잣대 태그", criteria_history_mismatch: "기준 이력이 맞지 않음", criteria_history_invalid: "기준 이력 형식", criteria_points_to_data: "기준이 데이터 파일을 가리킴", success_criteria_misses_hypothesis: "성공 기준에 빠진 가설",
+          item_unchecked: "아이템 미확인", requirement_unchecked: "선행 조건 미확인",
+          unknown_concept: "없는 컨셉", unknown_hypothesis: "없는 가설", verdict_without_evidence: "근거 세션 없음",
+          unknown_session: "없는 세션", session_concept_mismatch: "다른 컨셉 세션", observation_missing: "관찰값 없음", verdict_sample_short: "최소 표본에 못 미친 판정", verdict_simulated_session: "사람이 하지 않은 근거 세션", source_missing: "없는 기록 파일", computed_without_output: "결과 파일 없는 계산값", session_beyond_records: "기록보다 많은 판·사람", verdict_criteria_missing: "기준 지문 없는 판정", verdict_criteria_changed: "기준이 바뀐 판정", verdict_data_missing: "데이터 지문 없는 버팀", verdict_data_changed: "판정 뒤 데이터가 바뀐 버팀", verdict_data_not_played: "플레이하지 않은 데이터의 버팀", session_data_missing: "플레이 때 데이터 지문 없는 세션", carried_from_unknown: "사람이 플레이하지 않은 판정에서 이어 감", carried_evidence_differs: "근거가 바뀐 이어 감", carried_regression_missing: "회귀 결과 파일 없는 이어 감", verdict_events_short: "사건 수가 모자란 버팀", value_not_in_source: "결과 파일에 없는 값", approved_concept_refuted: "틀림으로 확정된 가설", unknown_event: "가설에 없는 사건", event_never_seen: "한 번도 나오지 않은 사건", player_name_variants: "대소문자만 다른 이름", verdict_overrides_proposal: "제안을 바꾼 판정", verdict_session_wrong_build: "가설이 세지 않는 빌드", verdict_sample_reduced_after_results: "결과를 본 뒤 줄인 표본", verdict_session_before_reduction: "줄이기 전 세션으로 채움",
+          duplicate_verdict: "판정 중복", session_without_observations: "관찰 없는 세션",
+          missing_stat: "스탯 없음", negative_defense: "음수 방어", unknown_enemy: "없는 적", unknown_upgrade: "없는 강화",
+          cut_referenced: "삭제 항목 참조", zero_damage: "피해 0", target_out_of_range: "목표 이탈", stage_without_enemies: "적 없는 단계",
+          bad_stat: "쓸 수 없는 값", target_unchecked: "목표 미검사", requirement_missing: "선행 강화 없음",
+          over_budget: "예산 넘침", under_budget: "예산 모자람", stat_without_cost: "원가 없는 스탯", multiplier_missing: "배수 없음",
+          curve_missing_point: "곡선 값 없음", curve_field_missing: "기준 필드 없음", curve_not_positive: "기대 예산 0 이하",
+          suggestions_unavailable: "원가 제안 실패", enhance_overtakes_tier: "강화가 상위 티어 넘음", match_empty: "맞는 아이템 없음",
+          recipe_loses_value: "합성 손해", value_loop: "증식 고리", unobtainable: "얻을 수 없음",
+          reward_missing: "보상 없음", unknown_recipe: "없는 합성", unknown_enhance: "없는 강화", price_missing: "가격 없음",
+          unaffordable: "살 수 없음", currency_piles_up: "재화 남음", rarity_empty: "희귀도 비어 있음", price_source_invalid: "가격 출처 오류",
+          unknown_stage: "없는 단계", unknown_choice: "없는 선택지", build_dominated: "빌드가 밀림", level_decreases: "레벨 감소", xp_level_mismatch: "경험치와 다른 레벨",
+          build_invalid: "빌드 스탯 오류", stat_not_in_combat: "전투에 안 쓰는 스탯", pick_no_effect: "효과 없는 첫 선택", stat_not_found: "역할 스탯 이름 오타",
+          level_missing: "레벨 없는 단계", duplicate_purchase: "중복 구매", enhance_gap: "강화 단계 어긋남", weights_ignored: "가중치 무시",
+          meta_income_differs: "메타 설정과 수입 다름", meta_order_differs: "메타 설정과 순서 다름", kill_not_in_stage: "전투 단계 밖 처치",
+          stage_counts_mismatch: "단계 판 수 어긋남", unknown_reference: "지금 데이터에 없는 id",
+          gear_before_purchase: "구매보다 앞선 기준 장비", unknown_role: "없는 역할", kills_differ: "처치 수 다름", kill_time_over_length: "단계 길이를 넘는 처치 시간", kills_not_linked: "이어지지 않은 처치 수", enemy_unplaced: "조우에 없는 적", curve_unused_point: "곡선의 남는 값", enemy_not_in_stage: "전투 단계 밖 적",
+          long_stretch: "쉬는 곳 사이가 김", reward_drought: "보상 사이가 김", strong_run: "강한 조우 연속", time_gap: "비는 시간", time_outside_stage: "단계 밖 시각",
+          purchase_off_span: "시각이 어긋난 구매", unknown_purchase: "없는 구매", greybox_failed: "그레이박스 실패", greybox_record_conflict: "기록의 값과 판정이 엇갈림", greybox_expect_changed: "플레이 뒤 바뀐 기대 범위", unknown_encounter: "없는 조우",
+          pillar_unserved: "맡는 시스템 없는 필러", mvp_unserved: "맡는 시스템 없는 MVP", scope_mismatch: "브리프와 다른 범위", scope_dependency: "범위를 넘는 의존", dependency_cycle: "의존 순환",
+          change_unreadable: "변경의 시스템 줄을 읽지 못함", change_without_system: "시스템을 밝히지 않은 변경", design_changed: "명세 뒤에 바뀐 규칙", rule_of_unlinked_system: "잇지 않은 시스템의 규칙", unknown_rule: "설계에 없는 규칙", rule_in_non_goals: "Non-Goals의 규칙", out_of_scope_in_spec: "명세의 범위 밖 항목", system_not_in_mvp: "이번에 만들지 않는 시스템", concept_not_approved: "승인되지 않은 컨셉", foundation_unused: "아무도 기대지 않는 기반", out_of_scope_claimed: "범위 밖 항목을 맡음", system_without_pillar: "필러 없는 시스템", system_without_rules: "규칙 없는 시스템", duplicate_item: "두 번 적은 항목", unknown_pillar: "없는 필러", unknown_mvp: "없는 MVP 항목", unknown_out_of_scope: "없는 범위 밖 항목", unknown_system: "없는 시스템", unknown_hypothesis: "없는 가설", system_untested: "가설이 닿지 않는 시스템" },
+  unchecked: { concepts_unreadable: "컨셉 파일을 읽지 못함", nothing: "계산한 것 없음", value: "가치 비교(스탯 예산 없음)", meta: "메타 성장 설정 없음", drop_tables: "드랍 테이블 없음",
+               threat_budget: "위협도 예산 없음", stages: "조우 없는 단계", scores: "위협도를 내지 못한 조우", enemies: "적 데이터 없음", combat: "전투 계산 없음", economy: "재화 흐름 없음" },
+};
+const KIND_LABEL = { concepts: "컨셉", systems: "시스템 설계", items: "아이템", upgrades: "영구 강화", enemies: "적", combat: "전투 계산", growth: "판 안 성장",
+                     budget: "스탯 예산", crafting: "강화·합성", economy: "재화 흐름", levels: "레벨 구성", playtests: "플레이 기록" };
+const KIND_ORDER = ["concepts", "systems", "items", "upgrades", "enemies", "combat", "growth", "budget", "crafting", "economy", "levels", "playtests"];
+const OBJECT_KINDS = ["combat", "growth", "budget", "crafting", "economy"];  // 최상위가 배열이 아니라 객체인 종류
+const DEFAULT_SEARCH = ["id", "name", "effect", "intent"];
+const statusLabels = (ds) => KINDS[ds.kind].statusLabels || LABEL.status;
+const RARITY_ORDER = ["common", "uncommon", "rare", "epic", "legendary"];
+const RANK_ORDER = ["normal", "elite", "boss"];
+const orderOf = (list, v) => { const i = list.indexOf(v); return i < 0 ? list.length : i; };
+const SERVER_HINT = "python3 .claude/skills/studio-data/scripts/studio.py view .";
+
+const state = { mode: null, snap: null, active: null, ui: {}, sort: {}, file: { handles: null, texts: [] } };
+
+function el(tag, attrs, ...kids) {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v === null || v === undefined || v === false) continue;
+    if (k === "class") n.className = v; else if (k === "text") n.textContent = v;
+    else if (k.startsWith("on")) n.addEventListener(k.slice(2), v); else n.setAttribute(k, v === true ? "" : v);
+  }
+  for (const c of kids.flat()) if (c !== null && c !== undefined && c !== false) n.append(c instanceof Node ? c : document.createTextNode(String(c)));
+  return n;
+}
+const fmt = (v) => (typeof v === "number" ? (Number.isInteger(v) ? String(v) : String(+v.toFixed(4))) : String(v));
+const dash = (t = "–") => el("span", { class: "empty", text: t });
+const label = (kind, key, data) => ((data && data[kind + "_labels"] && data[kind + "_labels"][key]) || LABEL[kind]?.[key] || key);
+const ui = (ds) => (state.ui[ds.path] ||= { q: "", group: "", status: "", onlyIssues: false });
+
+/* ---------- 종류별 정의 (보여 주기만, 검사 규칙 없음) ---------- */
+const ENEMY_INHERITED = ["name", "rank", "zone", "reward", "drop_table", "status", "provenance"];  // level_of 행이 기본 적에서 받는 칸. enemies.py의 INHERITED와 같다
+const KINDS = {
+  concepts: {
+    listKey: "concepts", groupName: "", custom: (ds, idx) => renderConcepts(ds, idx),
+    statusLabels: LABEL.conceptStatus,
+    searchFields: ["id", "name", "pitch", "core_verb", "decision", "state_read", "skill_expression", "risk", "next_test", "notes"],
+    groupOf: () => "all", groupLabel: () => "", defaultSort: { key: "status", desc: false },
+    columns: () => [], tieBreak: () => () => 0, groupMeta: () => null, extras: () => null,
+  },
+  combat: {
+    listKey: "stages", groupName: "", custom: (ds, idx) => renderCombat(ds, idx),
+    searchFields: ["id", "name", "intent"],
+    groupOf: () => "all", groupLabel: () => "", defaultSort: { key: "id", desc: false },
+    columns: () => [], tieBreak: () => () => 0, groupMeta: () => null, extras: () => null,
+  },
+  budget: {
+    listKey: "archetypes", groupName: "", custom: (ds, idx) => renderBudget(ds, idx),
+    searchFields: ["id", "for", "intent"],
+    groupOf: () => "all", groupLabel: () => "", defaultSort: { key: "id", desc: false },
+    columns: () => [], tieBreak: () => () => 0, groupMeta: () => null, extras: () => null,
+  },
+  crafting: {
+    listKey: "recipes", groupName: "", custom: (ds, idx) => renderCrafting(ds, idx),
+    searchFields: ["id", "name", "intent"],
+    groupOf: () => "all", groupLabel: () => "", defaultSort: { key: "id", desc: false },
+    columns: () => [], tieBreak: () => () => 0, groupMeta: () => null, extras: () => null,
+  },
+  growth: {
+    listKey: "builds", groupName: "", custom: (ds, idx) => renderGrowth(ds, idx),
+    searchFields: ["id", "name", "intent"],
+    groupOf: () => "all", groupLabel: () => "", defaultSort: { key: "id", desc: false },
+    columns: () => [], tieBreak: () => () => 0, groupMeta: () => null, extras: () => null,
+  },
+  economy: {
+    listKey: "purchases", groupName: "", custom: (ds, idx) => renderEconomy(ds, idx),
+    searchFields: ["id", "name", "intent"],
+    groupOf: () => "all", groupLabel: () => "", defaultSort: { key: "id", desc: false },
+    columns: () => [], tieBreak: () => () => 0, groupMeta: () => null, extras: () => null,
+  },
+  levels: {
+    listKey: "levels", groupName: "", custom: (ds, idx) => renderLevels(ds, idx),
+    searchFields: ["id", "name", "intent", "combat_stage"],
+    groupOf: () => "all", groupLabel: () => "", defaultSort: { key: "id", desc: false },
+    columns: () => [], tieBreak: () => () => 0, groupMeta: () => null, extras: () => null,
+  },
+  systems: {
+    listKey: "systems", groupName: "", custom: (ds, idx) => renderSystems(ds, idx),
+    searchFields: ["id", "name", "intent"],
+    groupOf: () => "all", groupLabel: () => "", defaultSort: { key: "id", desc: false },
+    columns: () => [], tieBreak: () => () => 0, groupMeta: () => null, extras: () => null,
+  },
+  playtests: {
+    listKey: "playtests", groupName: "", custom: (ds, idx) => renderPlaytests(ds, idx),
+    statusLabels: LABEL.verdictStatus,
+    searchFields: ["id", "date", "concept", "build"],
+    groupOf: () => "all", groupLabel: () => "", defaultSort: { key: "date", desc: false },
+    columns: () => [], tieBreak: () => () => 0, groupMeta: () => null, extras: () => null,
+  },
+  items: {
+    listKey: "items", groupName: "부위",
+    groupOf: (e) => e.slot || "(부위 없음)",
+    groupLabel: (g, data) => label("slot", g, data),
+    defaultSort: { key: "tier", desc: false },
+    columns: (ds, statKeys) => [
+      { key: "tier", label: "티어", sort: (e) => e.tier, cell: (e) => (e.tier !== undefined ? "T" + e.tier : dash()) },
+      nameColumn(ds),
+      { label: "희귀도", cell: (e) => e.rarity ? el("span", { class: "strong", style: RARITY_ORDER.includes(e.rarity) ? `color: var(--r-${e.rarity})` : null, text: label("rarity", e.rarity, ds.data) }) : dash() },
+      numColumn("price", "가격", (e) => e.price),
+      ...statColumns(ds, statKeys),
+      ...(ds.report ? [numColumn("score", "점수", (e) => ds.report.scores?.[e.id], (e, v) => fmt(v) + (e.unique_effect ? "*" : ""))] : []),
+      ...tailColumns(),
+    ],
+    tieBreak: (ds) => (a, b) => (ds.report ? (ds.report.scores?.[b.id] ?? 0) - (ds.report.scores?.[a.id] ?? 0) : 0),
+    groupMeta: () => null,
+    extras: (ds, idx) => dropTables(ds, idx),
+  },
+  upgrades: {
+    listKey: "upgrades", groupName: "트랙",
+    groupOf: (e) => e.track || "(트랙 없음)",
+    groupLabel: (g, data) => label("track", g, data),
+    defaultSort: { key: "level", desc: false },
+    columns: (ds, statKeys) => {
+      const names = Object.fromEntries((ds.data.upgrades || []).filter((u) => u && u.id).map((u) => [u.id, u.name || u.id]));
+      return [
+        { key: "level", label: "Lv", sort: (e) => e.level, cell: (e) => (e.level !== undefined ? "Lv" + e.level : dash()) },
+        nameColumn(ds),
+        numColumn("cost", "비용", (e) => e.cost),
+        numColumn("power", "power", (e) => e.power),
+        ...(ds.report ? [numColumn("eff", "효율", (e) => ds.report.efficiency?.[e.id])] : []),
+        ...statColumns(ds, statKeys),
+        { label: "선행 조건", cell: (e) => (Array.isArray(e.requires) && e.requires.length ? e.requires.map((r) => names[r] || r).join(", ") : dash()) },
+        ...tailColumns(),
+      ];
+    },
+    tieBreak: () => (a, b) => (a.cost ?? 0) - (b.cost ?? 0),
+    groupMeta: (ds, g) => {
+      const t = ds.report?.tracks?.[g];
+      return t ? `${t.count}개 · 총비용 ${fmt(t.total_cost)} · power ${fmt(t.total_power)} (삭제 제외)` : null;
+    },
+    extras: () => null,
+  },
+  enemies: {
+    listKey: "enemies", groupName: "구역",
+    // level_of 행(같은 적의 다른 레벨)은 기본 적에서 받은 칸과 검사기가 계산한 스탯(report.leveled)으로 보인다
+    entries: (ds) => {
+      const raw = (Array.isArray(ds.data.enemies) ? ds.data.enemies : []).filter((e) => e && typeof e === "object");
+      const bases = Object.fromEntries(raw.filter((e) => e.id && !("level_of" in e)).map((e) => [e.id, e]));
+      const leveled = (ds.report && ds.report.leveled) || {};
+      return raw.map((e) => {
+        if (!("level_of" in e)) return e;
+        const base = bases[e.level_of] || {};
+        const inherited = Object.fromEntries(ENEMY_INHERITED.filter((k) => base[k] !== undefined && base[k] !== null).map((k) => [k, base[k]]));
+        const own = Object.fromEntries(Object.entries(e).filter(([, v]) => v !== null));  // CSV의 빈 칸(null)은 물려받은 값을 덮지 않는다(검사기와 같다)
+        return { ...inherited, ...own, stats: leveled[e.id] ? leveled[e.id].stats : {} };
+      });
+    },
+    groupOf: (e) => (e.zone !== undefined ? "zone_" + e.zone : "(구역 없음)"),
+    groupLabel: (g, data) => {
+      const z = g.startsWith("zone_") ? g.slice(5) : null;
+      const name = z && data.zone_labels && data.zone_labels[z];
+      return z ? `구역 ${z}` + (name ? ` · ${name}` : "") : g;
+    },
+    groupSort: (a, b) => (parseInt(a.slice(5)) || 0) - (parseInt(b.slice(5)) || 0),
+    defaultSort: { key: "rank", desc: false },
+    columns: (ds, statKeys) => [
+      { key: "rank", label: "등급", sort: (e) => orderOf(RANK_ORDER, e.rank),
+        cell: (e) => e.rank ? el("span", { class: "strong", style: RANK_ORDER.includes(e.rank) ? `color: var(--rk-${e.rank})` : null, text: label("rank", e.rank, ds.data) }) : dash() },
+      nameColumn(ds),
+      ...statColumns(ds, statKeys),
+      ...(ds.report ? [numColumn("threat", "위협도", (e) => ds.report.scores?.[e.id])] : []),
+      numColumn("reward", "보상", (e) => e.reward),
+      { label: "드랍", cell: (e) => (e.drop_table ? el("span", { class: "mono", text: e.drop_table }) : dash()) },
+      ...tailColumns(),
+    ],
+    tieBreak: (ds) => (a, b) => ds.report ? (ds.report.scores?.[a.id] ?? 0) - (ds.report.scores?.[b.id] ?? 0) : 0,
+    groupMeta: (ds, g) => {
+      const m = ds.report?.zone_rank_mean_threat?.[g.slice(5)];
+      return m ? "평균 위협도 " + RANK_ORDER.filter((r) => r in m).map((r) => `${LABEL.rank[r]} ${fmt(m[r])}`).join(" · ") : null;
+    },
+    extras: () => null,
+  },
+};
+
+function nameColumn(ds) {
+  return { label: "이름 (id)", tdClass: "name", cell: (e, issues) => {
+    const badges = [];
+    if (e.unique_effect) badges.push(el("span", { class: "tag info", text: "고유 효과" }));
+    if (e.level_of) badges.push(el("span", { class: "tag info", text: `${e.level_of} 레벨 ${e.level ?? "?"}` }));
+    if (e.template === true) badges.push(el("span", { class: "tag info", title: "level_of 행의 기본으로만 쓰고 적으로 세지 않는다", text: `틀 · 레벨 ${e.level ?? 1}` }));
+    for (const x of issues) badges.push(el("span", { class: "tag " + x.level, title: x.message, text: LABEL.code[x.code] || x.code }));
+    return [el("div", {}, el("span", { class: "nm", text: e.name || e.id || "(id 없음)" })),
+            e.name ? el("div", { class: "mono muted", text: e.id }) : null,
+            badges.length ? el("div", { class: "badges" }, badges) : null];
+  } };
+}
+function numColumn(key, text, get, show) {
+  return { key, label: text, num: true, sort: get, cell: (e) => { const v = get(e); return v === undefined || v === null ? dash() : (show ? show(e, v) : fmt(v)); } };
+}
+function statColumns(ds, statKeys) {
+  return statKeys.map((k) => numColumn("stat:" + k, label("stat", k, ds.data), (e) => (e.stats || {})[k]));
+}
+function tailColumns() {
+  return [
+    { label: "상태", cell: statusPill },
+    { label: "출처", cell: (e) => {
+      return [sourcePill(e),
+              e.provenance && e.provenance.source ? el("div", { class: "mono muted", text: e.provenance.source }) : null];
+    } },
+    { label: "효과 · 의도", tdClass: "text", cell: (e) => (e.effect || e.intent)
+      ? [e.effect ? el("div", { text: e.effect }) : null, e.intent ? el("div", { class: "intent", text: "의도: " + e.intent }) : null] : dash() },
+  ];
+}
+
+/* ---------- 검사 결과 위치 찾기 (서버 모드) ---------- */
+function indexIssues(ds) {
+  const res = { all: [], byEntry: {}, byGroup: {}, byTable: {} };
+  if (!ds.report) return res;
+  const kind = KINDS[ds.kind], list = Array.isArray(ds.data[kind.listKey]) ? ds.data[kind.listKey] : [];
+  const groups = new Set(list.filter((e) => e && typeof e === "object").map(kind.groupOf));
+  const tables = new Set(Object.keys(ds.data.drop_tables || {}));
+  for (const [level, items] of [["err", ds.report.errors], ["warn", ds.report.warnings]]) {
+    for (const it of items) {
+      let where = it.where;
+      const m = /^[a-z]+\[(\d+)\]$/.exec(where);
+      if (m && list[+m[1]] && typeof list[+m[1]].id === "string") where = list[+m[1]].id;
+      const rec = { level, code: it.code, where, message: it.message };
+      res.all.push(rec);
+      if (groups.has(where)) (res.byGroup[where] ||= []).push(rec);
+      else if (tables.has(where.split(".")[0])) (res.byTable[where.split(".")[0]] ||= []).push(rec);
+      else (res.byEntry[where] ||= []).push(rec);
+    }
+  }
+  return res;
+}
+
+/* ---------- 그리기 ---------- */
+function activeDataset() {
+  const list = state.snap ? state.snap.datasets : [];
+  return list.find((d) => d.path === state.active) || list.find((d) => d.ok) || list[0] || null;
+}
+
+function renderTabs() {
+  const list = state.snap.datasets;
+  document.getElementById("tabs").replaceChildren(...list.map((d) => {
+    const errs = d.report ? d.report.errors.length : 0, warns = d.report ? d.report.warnings.length : 0;
+    const badge = !d.ok ? el("span", { class: "tag err cnt", text: "읽기 실패" })
+      : d.report && (errs || warns) ? el("span", { class: "tag cnt " + (errs ? "err" : "warn"), text: errs ? `오류 ${errs}` : `경고 ${warns}` }) : null;
+    return el("button", { class: "tab" + (d.path === activeDataset()?.path ? " on" : ""), type: "button",
+      onclick: () => { state.active = d.path; render(); } },
+      el("span", { class: "strong", text: KIND_LABEL[d.kind] || "데이터" }), badge,
+      el("span", { class: "fn", text: d.name }));
+  }));
+}
+
+function renderSummary(ds, idx) {
+  const box = document.getElementById("summary");
+  const kind = KINDS[ds.kind], list = Array.isArray(ds.data[kind.listKey]) ? ds.data[kind.listKey] : [];
+  if (!ds.report) {
+    box.replaceChildren(el("span", { class: "chip none" }, el("b", { text: "검사 안 함 (파일 모드)" })),
+      el("span", { class: "chip" }, "항목 ", el("b", { text: list.length })));
+    document.getElementById("issues-panel").hidden = true;
+    return;
+  }
+  const r = ds.report, s = r.status_counts, p = r.provenance_counts, errs = r.errors.length, warns = r.warnings.length;
+  const names = statusLabels(ds);
+  const chips = [
+    el("span", { class: "chip " + (errs ? "fail" : "pass") }, el("b", { text: errs ? "오류 있음" : "오류 없음" })),
+    el("span", { class: "chip" }, "항목 ", el("b", { text: r.count })),
+    el("span", { class: "chip" }, `${names.proposed} ${s.proposed} · ${names.approved} ${s.approved} · ${names.cut} ${s.cut}` + (s.unspecified ? ` · 상태 미지정 ${s.unspecified}` : "")),
+    p ? el("span", { class: "chip" }, `출처 가정 ${p.assumed} · 계산 ${p.computed} · 측정 ${p.measured}` + (p.decided ? ` · 결정 ${p.decided}` : "") + (p.unspecified ? ` · 미지정 ${p.unspecified}` : "")) : null,
+    el("span", { class: "chip" }, `오류 ${errs} · 경고 ${warns}`),
+  ].filter(Boolean);
+  if (r.totals) chips.push(el("span", { class: "chip" }, `활성 강화 ${r.totals.active}개 · 총비용 ${fmt(r.totals.cost)} · 총 power ${fmt(r.totals.power)}`));
+  if (r.formula) chips.push(el("span", { class: "chip" }, "방어 공식 ", el("b", { text: LABEL.form[r.formula.form] || r.formula.form })));
+  if (r.unchecked_kinds && r.unchecked_kinds.length) chips.push(el("span", { class: "chip none",
+    text: (KIND_LABEL[ds.kind] || "") + " 미확인 (" + r.unchecked_kinds.map((k) => LABEL.unchecked[k] || (KIND_LABEL[k] || k) + " 데이터 없음").join(" · ") + ")" }));
+  if (r.result_counts) chips.push(el("span", { class: "chip" }, `판정 버팀 ${r.result_counts.holds} · 틀림 ${r.result_counts.refuted} · 모름 ${r.result_counts.unknown}`));
+  if (r.unchecked && r.unchecked_reason) chips.push(el("span", { class: "chip none",
+    text: "컨셉·가설 참조 미확인 (" + (r.unchecked_reason === "concepts_unreadable" ? "컨셉 파일 읽기 실패" : "컨셉 데이터 없음") + ")" }));
+  if (r.drop_table_not_checked && r.drop_table_not_checked.length) chips.push(el("span", { class: "chip none",
+    text: "드랍 테이블 참조 미확인 (" + (r.drop_table_unchecked_reason === "items_unreadable" ? "아이템 파일 읽기 실패" : "아이템 데이터 없음") + ")" }));
+  const acks = r.acknowledged || [];
+  if (acks.length) chips.push(el("span", { class: "chip" }, `확인한 경고 ${acks.length}`));
+  box.replaceChildren(...chips);
+  const panel = document.getElementById("issues-panel");
+  panel.hidden = idx.all.length === 0 && acks.length === 0;
+  document.getElementById("issues-title").textContent = `검사 결과: 오류 ${errs} · 경고 ${warns}`;
+  if (errs && !panel.dataset.touched) panel.open = true;
+  document.getElementById("issues").replaceChildren(...idx.all.map((it) =>
+    el("li", { onclick: () => focusTarget(it.where) },
+      el("span", { class: "tag " + it.level, text: (it.level === "err" ? "오류 · " : "경고 · ") + (LABEL.code[it.code] || it.code) }),
+      el("span", { class: "mono", text: it.where + " " }), it.message)),
+    ...acks.map((it) => el("li", { onclick: () => focusTarget(it.where) },
+      el("span", { class: "tag info", text: "확인함 · " + (LABEL.code[it.code] || it.code) }),
+      el("span", { class: "mono", text: it.where + (it.part && it.part !== it.where ? `(${it.part})` : "") + " " }), it.reason)));
+}
+
+function focusTarget(where) {
+  const target = document.querySelector(`tr[data-id="${CSS.escape(where)}"]`) || document.getElementById("brief-" + where) || document.getElementById("group-" + where) || document.getElementById("group-all") || document.getElementById("drop-" + where.split(".")[0]);
+  if (!target) return;
+  target.scrollIntoView({ behavior: "smooth", block: "center" });
+  target.classList.add("flash");
+  setTimeout(() => target.classList.remove("flash"), 1200);
+}
+
+function statusPill(e) {
+  const s = e.status || "unspecified";
+  return el("span", { class: "pill st-" + s, text: LABEL.status[s] || s });
+}
+
+// 값마다 적은 출처(provenance.fields). 검사기(common.field_coverage, effective_kind)와 같은 규칙이다
+const PROV_META = new Set(["id", "name", "effect", "intent", "status", "provenance", "acknowledged", "note"]);
+const PROV_NAMES = { 가정: "assumed", 계산: "computed", 측정: "measured", 결정: "decided" };
+function numericLeaves(v, prefix) {
+  if (v && typeof v === "object" && !Array.isArray(v)) {
+    return Object.entries(v).flatMap(([k, x]) => (k.startsWith("_") || (!prefix && PROV_META.has(k)) ? [] : numericLeaves(x, prefix ? prefix + "." + k : k)));
+  }
+  if (Array.isArray(v)) return v.flatMap((x, n) => numericLeaves(x, prefix + "." + n));
+  return typeof v === "number" ? [prefix] : [];
+}
+function fieldCoverage(e) {
+  const f = e.provenance && e.provenance.fields;
+  if (!f || typeof f !== "object" || Array.isArray(f) || !Object.keys(f).length) return null;
+  const kindOf = (x) => (x && PROV_NAMES[x.kind]) || (x && x.kind);
+  const sourced = Object.keys(f).filter((k) => ["computed", "measured", "decided"].includes(kindOf(f[k])));
+  const leaves = numericLeaves(e, "");
+  const covered = leaves.filter((leaf) => sourced.some((k) => leaf === k || leaf.startsWith(k + "."))).length;
+  const has = (kind) => sourced.some((k) => kindOf(f[k]) === kind);
+  return { covered, total: leaves.length, kind: has("measured") ? "measured" : has("computed") ? "computed" : "decided" };
+}
+function sourcePill(e) {
+  let p = (e.provenance && (PROV_NAMES[e.provenance.kind] || e.provenance.kind)) || "unspecified";
+  const cover = fieldCoverage(e);
+  if (cover && ["assumed", "unspecified"].includes(p) && cover.total && cover.covered === cover.total) p = cover.kind;
+  const part = cover && cover.covered < cover.total ? ` (필드 ${cover.covered}/${cover.total})` : "";
+  return el("span", { class: "pill pv-" + p, title: e.provenance ? [e.provenance.source, e.provenance.note].filter(Boolean).join(" · ") : "", text: (LABEL.prov[p] || p) + part });
+}
+
+// 항목과 그 안의 행(항목.행)에 걸린 경고. 전투 단계의 적, 레벨의 조우처럼 경고가 행에 걸린 탭의 "문제만 보기"가 쓴다
+function entryIssues(idx, id) {
+  return Object.keys(idx.byEntry).filter((k) => k === id || k.startsWith(id + ".")).flatMap((k) => idx.byEntry[k]);
+}
+
+function matches(ds, e, issues) {
+  const u = ui(ds), status = e.status || "unspecified";
+  if (u.group && KINDS[ds.kind].groupOf(e) !== u.group) return false;
+  if (u.status && status !== u.status) return false;
+  if (u.onlyIssues && !(issues && issues.length)) return false;
+  if (u.q) {
+    const fields = KINDS[ds.kind].searchFields || DEFAULT_SEARCH;
+    const hay = fields.map((f) => e[f]).filter((v) => typeof v === "string").join(" ").toLowerCase();
+    if (!hay.includes(u.q.toLowerCase())) return false;
+  }
+  return true;
+}
+
+function sortRows(ds, group, rows, columns) {
+  const kind = KINDS[ds.kind];
+  const s = state.sort[ds.path + "|" + group] || kind.defaultSort;
+  const col = columns.find((c) => c.key === s.key && c.sort) || columns.find((c) => c.key === kind.defaultSort.key);
+  const tie = kind.tieBreak(ds);
+  return rows.sort((a, b) => {
+    const va = col ? col.sort(a) : null, vb = col ? col.sort(b) : null;
+    const na = va === undefined || va === null, nb = vb === undefined || vb === null;
+    if (na !== nb) return na ? 1 : -1;
+    if (!na && va !== vb) return (va < vb ? -1 : 1) * (s.desc ? -1 : 1);
+    return tie(a, b);
+  });
+}
+
+function renderControls(ds, groups) {
+  const u = ui(ds), kind = KINDS[ds.kind];
+  document.getElementById("controls").hidden = false;
+  document.getElementById("q").value = u.q;
+  document.getElementById("status").value = u.status;
+  document.getElementById("only-issues").checked = u.onlyIssues;
+  document.getElementById("only-issues-wrap").hidden = !ds.report;
+  const btn = (value, text) => el("button", { class: u.group === value ? "on" : "", type: "button",
+    onclick: () => { u.group = value; render(); } }, text);
+  const box = document.getElementById("groups");
+  box.hidden = groups.length === 0;
+  box.setAttribute("aria-label", kind.groupName || "묶음");
+  box.replaceChildren(btn("", "전체"), ...groups.map((g) => btn(g, kind.groupLabel(g, ds.data))));
+  const names = statusLabels(ds);
+  for (const opt of document.getElementById("status").options) if (opt.value) opt.textContent = names[opt.value];
+}
+
+function renderSections(ds, idx) {
+  const kind = KINDS[ds.kind];
+  if (kind.custom) {
+    renderControls(ds, []);
+    document.getElementById("sections").replaceChildren(...kind.custom(ds, idx));
+    document.getElementById("extras").replaceChildren();
+    return;
+  }
+  const list = (kind.entries ? kind.entries(ds) : Array.isArray(ds.data[kind.listKey]) ? ds.data[kind.listKey] : []).filter((e) => e && typeof e === "object");
+  let groups = [...new Set(list.map(kind.groupOf))];
+  if (kind.groupSort) groups.sort(kind.groupSort);
+  renderControls(ds, groups);
+  const out = [];
+  for (const g of groups) {
+    const all = list.filter((e) => kind.groupOf(e) === g);
+    const visible = all.filter((e) => matches(ds, e, idx.byEntry[e.id]));
+    if (!visible.length) continue;
+    const statKeys = [...new Set(all.flatMap((e) => Object.keys(e.stats || {})))];
+    const columns = kind.columns(ds, statKeys);
+    const sortKey = ds.path + "|" + g, s = state.sort[sortKey] || kind.defaultSort;
+    const head = el("tr", {}, ...columns.map((c) => {
+      const on = c.key && c.key === s.key;
+      return el("th", { class: [c.num ? "num" : "", c.sort ? "sortable" : "", on ? "sorted" + (s.desc ? " desc" : "") : ""].join(" ").trim(),
+        onclick: c.sort ? () => { state.sort[sortKey] = { key: c.key, desc: on ? !s.desc : false }; render(); } : null }, c.label);
+    }));
+    const rows = sortRows(ds, g, visible, columns).map((e) => {
+      const issues = idx.byEntry[e.id] || [];
+      const hasErr = issues.some((x) => x.level === "err"), hasWarn = issues.some((x) => x.level === "warn");
+      return el("tr", { "data-id": e.id || "", class: [e.status === "cut" ? "cut" : "", hasErr ? "has-err" : hasWarn ? "has-warn" : ""].join(" ").trim() },
+        ...columns.map((c) => el("td", { class: [c.num ? "num" : "", c.tdClass || ""].join(" ").trim() || null }, c.cell(e, issues))));
+    });
+    const meta = kind.groupMeta(ds, g);
+    out.push(el("section", { class: "panel", id: "group-" + g },
+      el("div", { class: "ph" }, el("h2", {}, kind.groupLabel(g, ds.data), el("span", { class: "muted", text: `${visible.length} / ${all.length}` }),
+        meta ? el("span", { class: "group-meta", text: meta }) : null)),
+      ...(idx.byGroup[g] || []).map((x) => el("div", { class: "group-note", text: "⚠ " + x.message })),
+      el("div", { class: "tw" }, el("table", {}, el("thead", {}, head), el("tbody", {}, rows)))));
+  }
+  document.getElementById("sections").replaceChildren(...(out.length ? out : [el("p", { class: "muted", text: "조건에 맞는 항목이 없습니다." })]));
+  const extra = kind.extras(ds, idx);
+  document.getElementById("extras").replaceChildren(...(extra ? [extra] : []));
+}
+
+function conceptStatusPill(e) {
+  const s = e.status || "unspecified";
+  return el("span", { class: "pill st-" + s, text: LABEL.conceptStatus[s] || s });
+}
+
+function renderBrief(e, issues) {
+  const b = e.brief || {};
+  const list = (items, ordered) => (Array.isArray(items) && items.length
+    ? el(ordered ? "ol" : "ul", {}, items.map((x) => el("li", { text: String(x) }))) : dash());
+  const section = (title, body) => el("div", {}, el("h3", { text: title }), body);
+  const pillars = Array.isArray(b.pillars) && b.pillars.length
+    ? el("ul", {}, b.pillars.map((p) => el("li", {}, el("span", { class: "strong", text: (p && p.name) || "(이름 없음)" }),
+        el("div", { class: "test", text: (p && p.test) || "설계 테스트 없음" })))) : dash();
+  const loop = b.loop || {};
+  const hyps = Array.isArray(b.hypotheses) && b.hypotheses.length
+    ? el("div", { class: "tw" }, el("table", {}, el("thead", {}, el("tr", {}, el("th", {}, "주장"), el("th", {}, "틀렸다는 신호"), el("th", {}, "확인 방법"))),
+        el("tbody", {}, b.hypotheses.map((h) => el("tr", {}, el("td", { text: (h && h.claim) || "–" }),
+          el("td", { text: (h && h.failure_signal) || "–" }), el("td", { text: (h && h.test) || "–" })))))) : dash();
+  const proto = b.prototype || {};
+  const badges = issues.map((x) => el("span", { class: "tag " + x.level, title: x.message, text: LABEL.code[x.code] || x.code }));
+  return el("section", { class: "panel", id: "brief-" + e.id },
+    el("div", { class: "ph" }, el("h2", {}, "선택한 컨셉 · " + (e.name || e.id), el("span", { class: "mono muted", text: e.id })),
+      badges.length ? el("div", { class: "badges" }, badges) : null),
+    el("div", { class: "doc" },
+      el("p", { class: "pitch", text: e.pitch || "" }),
+      e.brief ? null : el("p", { class: "group-note", style: "padding:0", text: "브리프가 아직 없습니다." }),
+      b.experience ? el("blockquote", { text: b.experience }) : null,
+      el("div", { class: "doc-grid" },
+        section("필러 · 설계 테스트", pillars),
+        section("안티필러 (하지 않을 것)", list(b.anti_pillars)),
+        section("루프", el("dl", {}, el("dt", {}, "30초"), el("dd", { text: loop.moment || "–" }),
+          el("dt", {}, "한 판"), el("dd", { text: loop.run || "–" }), el("dt", {}, "판 사이"), el("dd", { text: loop.meta || "–" }))),
+        section("가장 작은 프로토타입", el("dl", {}, el("dt", {}, "종류"), el("dd", { text: proto.kind || "–" }),
+          el("dt", {}, "범위"), el("dd", { text: proto.scope || "–" }),
+          el("dt", {}, "기간"), el("dd", { text: proto.duration_days !== undefined ? proto.duration_days + "일" : "–" }),
+          el("dt", {}, "성공 기준"), el("dd", { text: proto.success_criteria || "–" })))),
+      section("가설", hyps),
+      el("div", { class: "doc-grid" },
+        section("MVP (위험한 것부터)", list(b.mvp, true)),
+        section("범위 밖", list(b.out_of_scope)))));
+}
+
+function renderConcepts(ds, idx) {
+  const out = [];
+  const list = (Array.isArray(ds.data.concepts) ? ds.data.concepts : []).filter((e) => e && typeof e === "object");
+  const names = Object.fromEntries(list.filter((e) => e.id).map((e) => [e.id, e.name || e.id]));
+  const ids = new Set(list.map((e) => e.id));
+  const cons = ds.data.constraints;
+  if (cons && typeof cons === "object" && Object.keys(cons).length) {
+    out.push(el("section", { class: "panel" }, el("div", { class: "ph" }, el("h2", {}, "제약")),
+      el("div", { class: "doc" }, el("dl", {}, Object.entries(cons).flatMap(([k, v]) => [
+        el("dt", { text: LABEL.constraint[k] || k }), el("dd", { text: Array.isArray(v) ? v.join(", ") : (v && typeof v === "object" ? Object.entries(v).map(([a, b]) => `${a}: ${b}`).join(" · ") : String(v)) })])))));
+  }
+  const visible = list.filter((e) => matches(ds, e, idx.byEntry[e.id]));
+  for (const e of visible.filter((x) => x.status === "approved")) out.push(renderBrief(e, idx.byEntry[e.id] || []));
+  const order = { approved: 0, proposed: 1, unspecified: 2, cut: 3 };
+  const rows = visible.slice().sort((a, b) => (order[a.status || "unspecified"] - order[b.status || "unspecified"]) || String(a.id).localeCompare(String(b.id)))
+    .map((e) => {
+      const issues = idx.byEntry[e.id] || [];
+      const hasErr = issues.some((x) => x.level === "err"), hasWarn = issues.some((x) => x.level === "warn");
+      const stress = Array.isArray(e.stress) && e.stress.length ? e.stress.map((s) => el("span", {
+        class: "res " + (s && s.result), title: (s && s.evidence) || "근거 없음 (미확인)",
+        text: `${(s && s.policy) || "?"}: ${LABEL.result[s && s.result] || (s && s.result) || "?"}` })) : dash();
+      const sig = e.signature && typeof e.signature === "object" ? Object.entries(e.signature).map(([k, v]) => el("span", { class: "sig", text: `${k}: ${v}` })) : dash();
+      const origin = e.existing_game === true ? "기존 게임" : !e.origin || e.origin === "root" ? "처음" : (ids.has(e.origin) ? `${names[e.origin]}에서 변이` : e.origin);
+      const memo = e.hard_reject && e.hard_reject.reason ? "탈락: " + e.hard_reject.reason : (e.notes || "");
+      const cost = e.cost && e.cost.level ? `${LABEL.cost[e.cost.level] || e.cost.level}: ${e.cost.reason || ""}` : "";
+      return el("tr", { "data-id": e.id || "", class: [e.status === "cut" ? "cut" : "", hasErr ? "has-err" : hasWarn ? "has-warn" : ""].join(" ").trim() },
+        el("td", { class: "name" }, el("div", {}, el("span", { class: "nm", text: e.name || e.id })), el("div", { class: "mono muted", text: e.id }),
+          issues.length ? el("div", { class: "badges" }, issues.map((x) => el("span", { class: "tag " + x.level, title: x.message, text: LABEL.code[x.code] || x.code }))) : null),
+        el("td", {}, conceptStatusPill(e)),
+        el("td", { class: "text" }, e.decision || dash()),
+        el("td", { class: "text" }, e.skill_expression || dash()),
+        el("td", { class: "text" }, stress),
+        el("td", { class: "text" }, sig),
+        el("td", { class: "text" }, e.risk || dash()),
+        el("td", { class: "text" }, cost || dash()),
+        el("td", { class: "text" }, e.next_test || dash()),
+        el("td", {}, origin),
+        el("td", { class: "text" }, memo || dash()));
+    });
+  const groupNotes = idx.all.filter((x) => !ids.has(x.where)).map((x) => el("div", { class: "group-note", text: "⚠ " + x.message }));
+  out.push(el("section", { class: "panel", id: "group-all" },
+    el("div", { class: "ph" }, el("h2", {}, "후보 비교", el("span", { class: "muted", text: `${visible.length} / ${list.length}` }),
+      el("span", { class: "group-meta", text: "합계 점수는 없습니다. 재미를 점수로 매기지 않습니다." }))),
+    ...groupNotes,
+    el("div", { class: "tw" }, el("table", {}, el("thead", {}, el("tr", {}, ...["이름 (id)", "상태", "반복 결정", "숙련 표현", "단순 전략", "구조", "최대 위험", "제작 부담(가정)", "다음 시험", "출신", "메모"].map((h) => el("th", {}, h)))),
+      el("tbody", {}, rows.length ? rows : [el("tr", {}, el("td", { colspan: "11", class: "muted", text: "조건에 맞는 컨셉이 없습니다." }))])))));
+  return out;
+}
+
+function dropTables(ds, idx) {
+  const raw = ds.data.drop_tables || {}, ids = Object.keys(raw);
+  if (!ids.length) return null;
+  const names = Object.fromEntries((ds.data.items || []).filter((i) => i && i.id).map((i) => [i.id, i.name || i.id]));
+  const cards = ids.map((tid) => {
+    const computed = ds.report && ds.report.drop_tables ? ds.report.drop_tables[tid] : null;
+    let body;
+    if (computed) {
+      body = [...Object.entries(computed.rarity_probability).sort((a, b) => orderOf(RARITY_ORDER, a[0]) - orderOf(RARITY_ORDER, b[0]) || a[0].localeCompare(b[0])).map(([r, p]) =>
+        el("div", { class: "bar" }, el("span", { text: label("rarity", r, ds.data) }),
+          el("div", { class: "track" }, el("div", { class: "fill", style: `width:${(p * 100).toFixed(2)}%` })),
+          el("span", { class: "num mono", text: (p * 100).toFixed(2) + "%" }))),
+        computed.pity ? el("div", { class: "muted", style: "font-size:12px;margin-top:6px" },
+          `${label("rarity", computed.pity.target_rarity, ds.data)} 천장 ${computed.pity.guarantee_after}회 · 평균 ${computed.pity.expected_draws_with_pity.toFixed(1)}회` +
+          (computed.pity.expected_draws_without_pity !== null ? ` (천장 없으면 ${computed.pity.expected_draws_without_pity.toFixed(1)}회)` : "") +
+          ` · 천장 도달 확률 ${(computed.pity.probability_pity_triggers * 100).toFixed(1)}%`) : null];
+    } else {
+      const entries = Array.isArray(raw[tid] && raw[tid].entries) ? raw[tid].entries : [];
+      body = [el("div", { class: "muted", style: "font-size:12px", text: ds.report ? "오류 때문에 계산하지 못했습니다. 원본 가중치:" : "원본 가중치 (확률 계산은 서버 모드):" }),
+        ...entries.map((e) => el("div", { class: "bar" }, el("span", { text: e.item ? names[e.item] || e.item : label("rarity", e.rarity, ds.data) }),
+          el("span", { class: "muted", text: "" }), el("span", { class: "num mono", text: e.weight !== undefined ? String(e.weight) : "?" }))),
+        raw[tid] && raw[tid].pity ? el("div", { class: "muted", style: "font-size:12px;margin-top:6px", text: `천장: ${label("rarity", raw[tid].pity.target_rarity, ds.data)} ${raw[tid].pity.guarantee_after}회` }) : null];
+    }
+    return el("div", { class: "drop", id: "drop-" + tid }, el("div", { class: "nm mono", text: tid }), body,
+      ...(idx.byTable[tid] || []).map((x) => el("div", { class: "group-note", style: "padding:6px 0 0", text: "⚠ " + x.message })));
+  });
+  return el("section", { class: "panel" }, el("div", { class: "ph" }, el("h2", {}, "드랍 테이블")), el("div", { class: "drops" }, cards));
+}
+
+function renderCombat(ds, idx) {
+  const cfg = (ds.data.combat && typeof ds.data.combat === "object") ? ds.data.combat : {};
+  const f = (ds.report && ds.report.formula) || cfg.defense || {};
+  const stages = (Array.isArray(ds.data.stages) ? ds.data.stages : []).filter((e) => e && typeof e === "object");
+  const rows = (ds.report && ds.report.rows) || [];
+  const badges = (issues) => (issues && issues.length ? el("div", { class: "badges" }, issues.map((x) => el("span", { class: "tag " + x.level, title: x.message, text: LABEL.code[x.code] || x.code }))) : null);
+  const num = (v) => (v === null || v === undefined ? dash() : fmt(v));
+  const params = Object.entries(f).filter(([k]) => k !== "form").map(([k, v]) => `${k} ${fmt(v)}`).join(", ");
+  const roles = cfg.stats && typeof cfg.stats === "object" ? cfg.stats : {};
+  const roleRows = Object.keys(LABEL.role).filter((r) => (roles.player || {})[r] || (roles.enemy || {})[r]).map((r) =>
+    el("tr", {}, el("td", { text: LABEL.role[r] }), el("td", { class: "mono", text: (roles.player || {})[r] || "–" }), el("td", { class: "mono", text: (roles.enemy || {})[r] || "–" })));
+  const targets = cfg.targets && typeof cfg.targets === "object" ? cfg.targets : {};
+  const targetRows = Object.entries(targets).flatMap(([rank, ms]) => Object.entries(ms || {}).map(([m, rng]) =>
+    el("tr", {}, el("td", { text: LABEL.rank[rank] || rank }), el("td", { text: LABEL.metric[m] || m }),
+      el("td", { class: "num", text: Array.isArray(rng) ? `${rng[0] ?? ""} ~ ${rng[1] ?? ""}` : "?" }))));
+  const small = (heads, body, empty) => el("div", { class: "tw" }, el("table", {}, el("thead", {}, el("tr", {}, ...heads.map((h) => el("th", {}, h)))),
+    el("tbody", {}, body.length ? body : [el("tr", {}, el("td", { colspan: String(heads.length), class: "muted", text: empty }))])));
+  const out = [el("section", { class: "panel", id: "group-all" },
+    el("div", { class: "ph" }, el("h2", {}, "공식과 목표"),
+      el("span", { class: "group-meta", text: "기대값 계산입니다. 회피·이동·광역·상태 이상은 넣지 않았고, 실제 난이도나 재미를 판정하지 않습니다." })),
+    ...idx.all.filter((x) => x.where.startsWith("combat")).map((x) => el("div", { class: "group-note", text: "⚠ " + x.message })),
+    el("div", { class: "doc" },
+      el("p", {}, el("span", { class: "strong", text: (LABEL.form[f.form] || f.form || "공식 없음") + " " }), el("span", { class: "mono", text: LABEL.formText[f.form] || "" }), params ? ` (${params})` : ""),
+      el("div", { class: "doc-grid" },
+        el("div", {}, el("h3", { text: "스탯 역할" }), small(["역할", "플레이어 스탯", "적 스탯"], roleRows, "역할 연결 없음"),
+          ...[["empty_roles", "값이 있는 데이터가 없는 역할(없는 것으로 계산)", (k) => LABEL.role[k] || k],
+              ["unmapped_stats", "역할에 연결하지 않아 쓰지 않는 스탯", (k) => k]].flatMap(([key, title, name]) =>
+            Object.entries((ds.report || {})[key] || {}).map(([sideKey, list]) => el("div", { class: "muted", style: "font-size:12px",
+              text: `${title} · ${sideKey === "player" ? "플레이어" : "적"}: ${list.map(name).join(", ")}` })))),
+        el("div", {}, el("h3", { text: "등급별 목표 범위" }), small(["등급", "지표", "범위"], targetRows, "목표 범위 없음")))))];
+  for (const st of stages.filter((e) => matches(ds, e, entryIssues(idx, e.id)))) {
+    const info = ds.report && ds.report.stages ? ds.report.stages[st.id] : null;
+    const stats = info ? info.player : ((st.player || {}).base || {});
+    const mine = rows.filter((r) => r.stage === st.id);
+    const body = mine.map((r) => {
+      const issues = idx.byEntry[`${st.id}.${r.enemy}`] || [];
+      const cell = (m) => el("td", { class: "num" + (r.out_of_range.includes(m) ? " off" : "") }, num(r[m]));
+      return el("tr", { "data-id": `${st.id}.${r.enemy}`, class: issues.some((x) => x.level === "err") ? "has-err" : issues.length ? "has-warn" : "" },
+        el("td", { class: "name" }, el("div", { class: "mono", text: r.enemy }), badges(issues)),
+        el("td", {}, el("span", { class: "strong", style: RANK_ORDER.includes(r.rank) ? `color: var(--rk-${r.rank})` : null, text: LABEL.rank[r.rank] || r.rank || "–" })),
+        el("td", { class: "num" }, num(r.player_hit)), cell("hits_to_kill"), cell("time_to_kill"),
+        el("td", { class: "num" }, num(r.enemy_hit)), cell("hits_to_die"), cell("time_to_die"));
+    });
+    const stIssues = idx.byEntry[st.id] || [];
+    out.push(el("section", { class: "panel", id: "group-" + st.id },
+      el("div", { class: "ph" }, el("h2", {}, (st.name || st.id) + " ", el("span", { class: "mono muted", text: st.id })),
+        el("span", { class: "group-meta", text: (info ? "기준 장비 합계: " : "기준 스탯(base): ") + Object.entries(stats).map(([k, v]) => `${k} ${fmt(v)}`).join(" · ") })),
+      ...stIssues.map((x) => el("div", { class: "group-note", text: "⚠ " + x.message })),
+      st.intent ? el("div", { class: "group-note", style: "color: var(--muted)", text: "의도: " + st.intent }) : null,
+      small(["적", "등급", "주는 피해/타", "처치 타수", "처치 시간(초)", "받는 피해/타", "버티는 타수", "버티는 시간(초)"], body,
+        ds.report ? "계산한 행이 없습니다 (오류·미확인을 확인하세요)." : "계산은 서버 모드에서 보입니다.")));
+  }
+  return out;
+}
+
+function renderBudget(ds, idx) {
+  const cfg = ds.data.budget && typeof ds.data.budget === "object" ? ds.data.budget : {};
+  const r = ds.report || {};
+  const rows = r.rows || [];
+  const small = (heads, body, empty) => el("div", { class: "tw" }, el("table", {}, el("thead", {}, el("tr", {}, ...heads.map((h) => el("th", {}, h)))),
+    el("tbody", {}, body.length ? body : [el("tr", {}, el("td", { colspan: String(heads.length), class: "muted", text: empty }))])));
+  const num = (v) => (v === null || v === undefined ? dash() : fmt(v));
+  const badges = (issues) => (issues && issues.length ? el("div", { class: "badges" }, issues.map((x) => el("span", { class: "tag " + x.level, title: x.message, text: LABEL.code[x.code] || x.code }))) : null);
+  const out = [];
+  for (const side of ["items", "enemies"]) {
+    const spec = cfg[side];
+    if (!spec || typeof spec !== "object") continue;
+    const curve = spec.curve || {}, mult = spec.multiplier || null;
+    const sugg = (r.suggested_costs || {})[side] || {};
+    const stages = Object.keys(sugg);
+    const costs = spec.costs && typeof spec.costs === "object" ? spec.costs : {};
+    const statNames = [...new Set([...Object.keys(costs), ...stages.flatMap((st) => Object.keys(sugg[st]))])];
+    const costRows = statNames.map((k) => el("tr", {}, el("td", { class: "mono", text: k }), el("td", { class: "num" }, num(costs[k])),
+      ...stages.map((st) => el("td", { class: "num" }, num(sugg[st][k])))));
+    const points = (r.curve_points || {})[side] || {};
+    const multCols = mult && mult.values && typeof mult.values === "object" ? Object.entries(mult.values) : [];  // 배수가 없으면 곡선 열만
+    const pointRows = Object.entries(points).map(([at, v]) => el("tr", {}, el("td", { class: "num", text: at }), el("td", { class: "num" }, num(v)),
+      ...multCols.map(([, m]) => el("td", { class: "num" }, v === null || v === undefined ? dash() : fmt(+(v * m).toFixed(2))))));
+    const order = { over: 0, under: 1, unchecked: 2, ok: 3, excluded: 4 };
+    const mine = rows.filter((x) => x.side === side).sort((a, b) => (order[a.flag] - order[b.flag]) || String(a.id).localeCompare(String(b.id)));
+    const body = mine.map((x) => {
+      const issues = (idx.byEntry[x.id] || []).filter((i) => ["over_budget", "under_budget"].includes(i.code));
+      const off = x.flag === "over" || x.flag === "under";
+      return el("tr", { "data-id": x.id, class: off ? "has-warn" : "" },
+        el("td", { class: "name" }, el("div", { class: "mono", text: x.id }), badges(issues)),
+        el("td", { class: "num" }, num(x.at)), el("td", {}, x.group === null || x.group === undefined ? dash() : String(x.group)),
+        el("td", { class: "num" }, num(x.actual)), el("td", { class: "num" }, num(x.expected)),
+        el("td", { class: "num" + (off ? " off" : x.flag === "ok" ? " ok-cell" : "") }, x.ratio === null || x.ratio === undefined ? dash() : Math.round(x.ratio * 100) + "%"),
+        el("td", {}, LABEL.flag[x.flag] || x.flag));
+    });
+    const notes = idx.all.filter((x) => x.where.startsWith("budget." + side)).map((x) => el("div", { class: "group-note", text: "⚠ " + x.message }));
+    out.push(el("section", { class: "panel", id: "group-" + side },
+      el("div", { class: "ph" }, el("h2", {}, LABEL.side[side] + " 예산 ", el("span", { class: "muted", text: `${curve.by || "?"} 기준 · ${LABEL.growth[curve.growth || "linear"] || curve.growth}` + (curve.growth === "table" ? "" : ` (base ${fmt(curve.base)}, rate ${fmt(curve.rate)})`) })),
+        el("span", { class: "group-meta", text: `허용 오차 ±${Math.round((cfg.tolerance ?? 0.2) * 100)}% · 예산 = Σ(스탯 × 원가)` })),
+      ...notes,
+      el("div", { class: "doc" }, el("div", { class: "doc-grid" },
+        el("div", {}, el("h3", { text: "스탯 원가" + (stages.length ? " (오른쪽: 전투 계산에서 잰 제안, 단계별)" : "") }),
+          side === "items" && Object.keys(r.suggestions_skipped || {}).length ? el("div", { class: "muted", style: "font-size:12px",
+            text: "피해를 주고받지 못하는 적은 빼고 쟀습니다: " + Object.entries(r.suggestions_skipped).map(([st, n]) => `${st} ${n}개`).join(", ") }) : null,
+          small(["스탯", "원가", ...stages], costRows, "원가 없음"),
+          Object.keys(r.suggestions_missing || {}).length ? el("div", { class: "muted", style: "font-size:12px",
+            text: "원가 제안 미확인: " + Object.entries(r.suggestions_missing).map(([st, why]) => `${st === "combat" ? "전투 계산 전체" : st}(${why})`).join(" · ") }) : null),
+        el("div", {}, el("h3", { text: "곡선의 기대 예산" + (mult ? ` (배수: ${mult.field})` : "") }),
+          small([curve.by || "기준", "곡선", ...multCols.map(([k]) => "× " + k)], pointRows, "데이터에 나온 기준 값이 없습니다")))),
+      small(["id", curve.by || "기준", mult ? mult.field : "배수 기준", "예산", "기대 예산", "비율", "판정"], body, ds.report ? "비교할 항목이 없습니다." : "비교는 서버 모드에서 보입니다.")));
+  }
+  const arch = (Array.isArray(ds.data.archetypes) ? ds.data.archetypes : []).filter((a) => a && typeof a === "object" && matches(ds, a, idx.byEntry[a.id]));
+  out.push(el("section", { class: "panel", id: "group-all" },
+    el("div", { class: "ph" }, el("h2", {}, "원형", el("span", { class: "muted", text: `${arch.length}` })),
+      el("span", { class: "group-meta", text: "초안: studio.py draft <프로젝트> --archetype <원형> --at <기준 값>" })),
+    ...idx.all.filter((x) => x.where === "budget" || x.where.startsWith("budget.tolerance") || x.where.startsWith("archetypes")).map((x) => el("div", { class: "group-note", text: "⚠ " + x.message })),
+    small(["원형 (id)", "대상", "예산 나눔", "초안에 넣을 필드", "상태", "의도"], arch.map((a) => {
+      const issues = idx.byEntry[a.id] || [];
+      const s0 = a.status || "unspecified";
+      return el("tr", { "data-id": a.id, class: issues.some((x) => x.level === "err") ? "has-err" : issues.length ? "has-warn" : "" },
+        el("td", { class: "name" }, el("div", { class: "mono", text: a.id }), badges(issues)),
+        el("td", { text: LABEL.side[a.for] || a.for || "?" }),
+        el("td", { class: "text" }, a.split && typeof a.split === "object" ? Object.entries(a.split).map(([k, v]) => el("span", { class: "sig", text: `${k} ${Math.round(v * 100)}%` })) : dash()),
+        el("td", { class: "text" }, a.fields && typeof a.fields === "object" ? Object.entries(a.fields).map(([k, v]) => `${k}: ${v}`).join(", ") : dash()),
+        el("td", {}, el("span", { class: "pill st-" + s0, text: LABEL.status[s0] || s0 })),
+        el("td", { class: "text" }, a.intent || dash()));
+    }), "원형이 없습니다.")));
+  return out;
+}
+
+function renderCrafting(ds, idx) {
+  const r = ds.report || {};
+  const small = (heads, body, empty) => el("div", { class: "tw" }, el("table", {}, el("thead", {}, el("tr", {}, ...heads.map((h) => el("th", {}, h)))),
+    el("tbody", {}, body.length ? body : [el("tr", {}, el("td", { colspan: String(heads.length), class: "muted", text: empty }))])));
+  const num = (v) => (v === null || v === undefined ? dash() : fmt(v));
+  const pct = (v) => (v === null || v === undefined ? dash() : Math.round(v * 100) + "%");
+  const badges = (issues) => (issues && issues.length ? el("div", { class: "badges" }, issues.map((x) => el("span", { class: "tag " + x.level, title: x.message, text: LABEL.code[x.code] || x.code }))) : null);
+  const matchText = (m) => "[" + Object.entries(m || {}).map(([k, v]) => `${k}=${v}`).join(", ") + " 아무거나]";
+  const side = (x) => (x && typeof x === "object" ? `${x.count ?? 1}× ` + (x.item || matchText(x.match)) : "?");
+  const noItems = (r.unchecked_kinds || []).includes("items");
+  const tracks = (Array.isArray(ds.data.enhance) ? ds.data.enhance : []).filter((t) => t && typeof t === "object" && matches(ds, t, idx.byEntry[t.id]));
+  const recipes = (Array.isArray(ds.data.recipes) ? ds.data.recipes : []).filter((x) => x && typeof x === "object" && matches(ds, x, idx.byEntry[x.id]));
+  // 검색·상태 필터로 숨긴 항목의 경고도 '전체'로 옮기지 않는다: 모든 강화·합성 id를 기준으로 가른다
+  const known = new Set([...(Array.isArray(ds.data.enhance) ? ds.data.enhance : []), ...(Array.isArray(ds.data.recipes) ? ds.data.recipes : [])]
+    .filter((x) => x && typeof x === "object").map((x) => x.id));
+  const out = [];
+  const general = idx.all.filter((x) => !known.has(x.where)).map((x) => el("div", { class: "group-note", text: "⚠ " + x.message }));
+  if (general.length || (ds.report && r.value_skipped)) out.push(el("section", { class: "panel" },
+    el("div", { class: "ph" }, el("h2", {}, "전체")), ...general,
+    ds.report && r.value_skipped ? el("div", { class: "group-note", style: "color: var(--muted)", text: "가치 비교는 하지 않았습니다: " + (LABEL.valueSkipped[r.value_skipped] || r.value_skipped)
+      + ((r.unchecked_kinds || []).includes("value") ? ". 미확인으로 셉니다. 가치 비교를 쓰지 않는 게임이면 crafting.value_check를 false로 적습니다." : "") }) : null));
+  for (const t of tracks) {
+    const info = (r.tracks || {})[t.id];
+    const levels = info ? info.levels : (Array.isArray(t.levels) ? t.levels.map((lv, i) => ({ level: i + 1, cost: lv.cost, success: lv.success ?? 1, on_fail: lv.on_fail || "keep", bonus_pct: null, expected_cost: null, expected_attempts: null })) : []);
+    const issues = idx.byEntry[t.id] || [];
+    out.push(el("section", { class: "panel", id: "group-" + t.id },
+      el("div", { class: "ph" }, el("h2", {}, "강화 · " + (t.name || t.id) + " ", el("span", { class: "mono muted", text: t.id })),
+        el("span", { class: "group-meta", text: (info ? (noItems ? "대상 – (아이템 데이터 없음)" : `대상 ${info.items.length}개`) : "대상 계산은 서버 모드") + (t.replace_cost !== undefined ? ` · 파괴 시 대체 비용 ${fmt(t.replace_cost)}` : "") })),
+      ...issues.map((x) => el("div", { class: "group-note", text: "⚠ " + x.message })),
+      t.intent ? el("div", { class: "group-note", style: "color: var(--muted)", text: "의도: " + t.intent }) : null,
+      small(["단계", "성공률", "실패 시", "비용", "누적 보너스", "0에서 기대 비용", "기대 시도"], levels.map((lv) => el("tr", {},
+        el("td", { text: "+" + lv.level }), el("td", { class: "num" }, pct(lv.success)), el("td", { text: LABEL.onFail[lv.on_fail] || lv.on_fail }),
+        el("td", { class: "num" }, num(lv.cost)), el("td", { class: "num" }, pct(lv.bonus_pct)),
+        el("td", { class: "num" }, num(lv.expected_cost)), el("td", { class: "num" }, num(lv.expected_attempts)))), "단계가 없습니다.")));
+  }
+  const body = recipes.map((x) => {
+    const info = (r.recipes || {})[x.id] || {};
+    const issues = idx.byEntry[x.id] || [];
+    const low = issues.some((i) => i.code === "recipe_loses_value");  // 강조는 검사기의 경고를 따른다(허용 오차를 여기서 다시 정하지 않는다)
+    const st = x.status || "unspecified";
+    return el("tr", { "data-id": x.id, class: [st === "cut" ? "cut" : "", issues.some((i) => i.level === "err") ? "has-err" : issues.length ? "has-warn" : ""].join(" ").trim() },
+      el("td", { class: "name" }, el("div", {}, el("span", { class: "nm", text: x.name || x.id })), x.name ? el("div", { class: "mono muted", text: x.id }) : null, badges(issues)),
+      el("td", { class: "text" }, (Array.isArray(x.inputs) ? x.inputs : []).map(side).join(" + ") || dash()),
+      el("td", { class: "text" }, side(x.output)),
+      el("td", { class: "num" }, num(x.cost ?? 0)), el("td", { class: "num" }, pct(x.success ?? 1)),
+      el("td", { class: "num" + (low ? " off" : ""), title: info.value_note || null }, info.value_ratio === null || info.value_ratio === undefined ? dash(info.value_note ? "– (" + info.value_note + ")" : "–") : pct(info.value_ratio)),
+      el("td", { class: "num" }, num(info.outcomes)), el("td", { class: "num" }, info.outcomes > 1 ? num(info.crafts_for_specific) : dash()),
+      el("td", {}, el("span", { class: "pill st-" + st, text: LABEL.status[st] || st })));
+  });
+  out.push(el("section", { class: "panel", id: "group-all" },
+    el("div", { class: "ph" }, el("h2", {}, "합성", el("span", { class: "muted", text: `${recipes.length}` })),
+      el("span", { class: "group-meta", text: "가치 비율 = 결과 예산 × 성공률 ÷ 재료 예산. 무작위 결과는 특정 아이템 하나를 얻기까지의 기대 합성 횟수를 함께 봅니다." })),
+    small(["합성", "재료", "결과", "비용", "성공률", "가치 비율", "결과 가짓수", "특정 결과까지", "상태"], body, ds.report ? "합성이 없습니다." : "계산은 서버 모드에서 보입니다.")));
+  if (r.unobtainable && r.unobtainable.length) out.push(el("section", { class: "panel" },
+    el("div", { class: "ph" }, el("h2", {}, "얻을 수 없는 아이템", el("span", { class: "muted", text: `${r.unobtainable.length}` }))),
+    el("div", { class: "doc" }, el("p", { class: "mono", text: r.unobtainable.join(", ") }),
+      el("p", { class: "muted", text: "드랍 테이블·합성 결과·crafting.other_sources·레벨업 선택지 어디에도 없습니다. 시작 장비나 상점이면 other_sources에 적습니다." }))));
+  return out;
+}
+
+function renderGrowth(ds, idx) {
+  const r = ds.report || {};
+  const small = (heads, body, empty) => el("div", { class: "tw" }, el("table", {}, el("thead", {}, el("tr", {}, ...heads.map((h) => el("th", {}, h)))),
+    el("tbody", {}, body.length ? body : [el("tr", {}, el("td", { colspan: String(heads.length), class: "muted", text: empty }))])));
+  const num = (v) => (v === null || v === undefined ? dash() : fmt(v));
+  const badges = (issues) => (issues && issues.length ? el("div", { class: "badges" }, issues.map((x) => el("span", { class: "tag " + x.level, title: x.message, text: LABEL.code[x.code] || x.code }))) : null);
+  const raw = { choices: Array.isArray(ds.data.choices) ? ds.data.choices : [], builds: Array.isArray(ds.data.builds) ? ds.data.builds : [] };
+  const names = Object.fromEntries([...raw.choices, ...raw.builds].filter((x) => x && x.id).map((x) => [x.id, x.name || x.id]));
+  const known = new Set([...raw.choices, ...raw.builds].filter((x) => x && typeof x === "object").map((x) => x.id));
+  const general = idx.all.filter((x) => !known.has(x.where)).map((x) => el("div", { class: "group-note", text: "⚠ " + x.message }));
+  const builds = Object.keys(r.builds || {}).filter((b) => matches(ds, raw.builds.find((x) => x && x.id === b) || { id: b }, idx.byEntry[b]));
+  const out = [];
+  if (general.length) out.push(el("section", { class: "panel" }, el("div", { class: "ph" }, el("h2", {}, "전체")), ...general));
+  // 빌드별로 단계마다 얻은 스탯
+  out.push(el("section", { class: "panel", id: "group-all" },
+    el("div", { class: "ph" }, el("h2", {}, "빌드별 성장"),
+      el("span", { class: "group-meta", text: r.settings ? `레벨업마다 선택지 ${r.settings.offers}개 제시 · 시행 ${r.settings.trials} · seed ${r.settings.seed}의 평균` : "계산은 서버 모드에서 보입니다." })),
+    small(["빌드", "단계", "레벨", "평균 선택 횟수", "얻은 스탯"], builds.flatMap((b) => Object.entries(r.builds[b].stages).map(([sid, st]) => {
+      const issues = idx.byEntry[b] || [];
+      return el("tr", { "data-id": b, class: issues.length ? "has-warn" : "" },
+        el("td", { class: "name" }, el("div", {}, el("span", { class: "nm", text: names[b] || b })), badges(issues)),
+        el("td", { class: "mono", text: sid }), el("td", { class: "num", text: String(st.level) }),
+        el("td", { class: "text" }, Object.entries(st.picks).map(([c, n]) => `${names[c] || c} ${fmt(n)}`).join(" · ") || dash()),
+        el("td", { class: "text" }, Object.entries(st.bonus).map(([k, v]) => `${k} +${fmt(v)}`).join(" · ") || dash()));
+    })), ds.report ? "비교한 빌드가 없습니다." : "계산은 서버 모드에서 보입니다."),
+    r.unused_choices && r.unused_choices.length ? el("div", { class: "group-note", style: "color: var(--muted)", text: "어느 빌드도 고르지 않은 선택지: " + r.unused_choices.map((c) => names[c] || c).join(", ") }) : null,
+    ...(r.combat_only_dominated || []).map((x) => el("div", { class: "group-note", style: "color: var(--muted)",
+      text: `전투 계산상 밀림: ${names[x.build] || x.build} < ${names[x.winner] || x.winner} (전투 밖 선택지 ` +
+        Object.entries(x.off_combat_picks).map(([c, n]) => `${names[c] || c} 평균 ${fmt(n)}회`).join(", ") + "의 가치는 계산하지 않음)" }))));
+  // 경험치 곡선(선택): 레벨마다 드는 누적 경험치와, 재화 흐름의 수입으로 낸 단계별 레벨
+  if (r.xp) {
+    const xp = r.xp;
+    const skipped = { unlinked: "이어진 재화 흐름 단계 없음", unknown: "앞 단계 수입 미확인" };
+    const unread = { currency: "growth.xp.currency가 없어 단계별 레벨과 견주지 않습니다.", economy: "재화 흐름을 함께 읽지 못해 경험치 수입을 모릅니다." };
+    const form = xp.curve.growth === "table" ? "표" : `${LABEL.growth[xp.curve.growth] || xp.curve.growth} · base ${fmt(xp.curve.base)} · rate ${fmt(xp.curve.rate)}`;
+    out.push(el("section", { class: "panel" },
+      el("div", { class: "ph" }, el("h2", {}, "경험치 곡선"), el("span", { class: "group-meta", text: form + (xp.currency ? ` · 수입 재화 ${xp.currency} · 허용 차이 ${xp.tolerance}레벨` : "") })),
+      small(["레벨", "누적 경험치"], Object.entries(xp.to_reach || {}).map(([lv, v]) => el("tr", {}, el("td", { class: "num", text: lv }), el("td", { class: "num" }, num(v)))), "레벨 1만 씁니다."),
+      (xp.stages || []).length ? small(["단계", "들어설 때 경험치", "경험치로 낸 레벨", "level_at"], xp.stages.map((x) => el("tr", { class: Math.abs(x.level - x.level_at) > xp.tolerance ? "has-warn" : "" },
+        el("td", { class: "mono", text: x.stage }), el("td", { class: "num" }, num(x.xp)), el("td", { class: "num", text: String(x.level) }), el("td", { class: "num", text: String(x.level_at) }))), "") : null,
+      ...Object.entries(xp.skipped || {}).map(([sid, why]) => el("div", { class: "group-note", style: "color: var(--muted)", text: `경험치로 견주지 못한 단계: ${sid} (${skipped[why] || why})` })),
+      xp.unread ? el("div", { class: "group-note", style: "color: var(--muted)", text: unread[xp.unread] || xp.unread }) : null));
+  }
+  // 단계 × 적마다 성장 없음과 빌드별 처치·버팀 타수를 나란히
+  const key = (x) => `${x.stage}|${x.enemy}`;
+  const per = Object.fromEntries(builds.map((b) => [b, Object.fromEntries(r.builds[b].rows.map((x) => [key(x), x]))]));
+  const rows = (r.base_rows || []).map((x) => el("tr", {},
+    el("td", { class: "mono", text: x.stage }), el("td", { class: "mono", text: x.enemy }),
+    el("td", { class: "num" }, num(x.hits_to_kill)), el("td", { class: "num" }, num(x.hits_to_die)),
+    ...builds.flatMap((b) => { const y = per[b][key(x)] || {}; return [el("td", { class: "num" }, num(y.hits_to_kill)), el("td", { class: "num" }, num(y.hits_to_die))]; })));
+  out.push(el("section", { class: "panel" },
+    el("div", { class: "ph" }, el("h2", {}, "빌드 비교 (처치 타수 / 버티는 타수)"),
+      el("span", { class: "group-meta", text: "처치 타수는 적을수록, 버티는 타수는 많을수록 좋습니다. 기대값 계산이며 실제 난이도나 재미를 판정하지 않습니다." })),
+    small(["단계", "적", "성장 없음 처치", "성장 없음 버팀", ...builds.flatMap((b) => [(names[b] || b) + " 처치", (names[b] || b) + " 버팀"])], rows,
+      ds.report ? "전투 계산 행이 없습니다." : "계산은 서버 모드에서 보입니다.")));
+  return out;
+}
+
+function renderEconomy(ds, idx) {
+  const r = ds.report || {};
+  const ackNotes = (Array.isArray(r.ack_notes) ? r.ack_notes : []).map((text) => el("div", { class: "group-note", style: "color: var(--muted)", text: "참고: " + text }));
+  const unit = r.time_unit || "초";
+  const small = (heads, body, empty) => el("div", { class: "tw" }, el("table", {}, el("thead", {}, el("tr", {}, ...heads.map((h) => el("th", {}, h)))),
+    el("tbody", {}, body.length ? body : [el("tr", {}, el("td", { colspan: String(heads.length), class: "muted", text: empty }))])));
+  const num = (v) => (v === null || v === undefined ? dash() : fmt(v));
+  const amounts = (o) => (o && Object.keys(o).length ? Object.entries(o).map(([k, v]) => `${k} ${fmt(v)}`).join(" · ") : "–");
+  const badges = (issues) => (issues && issues.length ? el("div", { class: "badges" }, issues.map((x) => el("span", { class: "tag " + x.level, title: x.message, text: LABEL.code[x.code] || x.code }))) : null);
+  const carry = (cur) => !!((r.currencies || {})[cur] || {}).carry;
+  const raw = { stages: Array.isArray(ds.data.stages) ? ds.data.stages : [], purchases: Array.isArray(ds.data.purchases) ? ds.data.purchases : [] };
+  const known = new Set([...raw.stages, ...raw.purchases].filter((x) => x && typeof x === "object").map((x) => x.id));
+  const general = idx.all.filter((x) => !known.has(x.where)).map((x) => el("div", { class: "group-note", text: "⚠ " + x.message }));
+  const stageRows = (ds.report ? r.stages : raw.stages.filter((x) => x && typeof x === "object")).map((st) => {
+    const issues = idx.byEntry[st.id] || [];
+    const src = st.sources || {};
+    const parts = Object.entries(src).filter(([, p]) => p.kills + p.drops + p.other > 0)
+      .map(([k, p]) => `${k}: 처치 ${fmt(p.kills)} · 드랍 판매 ${fmt(p.drops)} · 기타 ${fmt(p.other)}`).join(" / ");
+    return el("tr", { "data-id": st.id, class: issues.length ? "has-warn" : "" },
+      el("td", { class: "name" }, el("div", {}, el("span", { class: "nm", text: st.name || st.id })), st.name ? el("div", { class: "mono muted", text: st.id }) : null, badges(issues)),
+      el("td", { class: "num" }, num(st.duration)), el("td", {}, ds.report ? amounts(st.income) : dash("서버 모드")),
+      el("td", {}, ds.report ? amounts(st.rate) : dash()),
+      el("td", {}, ds.report ? (st.cumulative === null ? dash("– (앞 단계 미확인)") : amounts(st.cumulative)) : dash()),
+      el("td", { class: "text muted" }, parts || dash()));
+  });
+  const buyRows = (ds.report ? r.purchases : []).filter((p) => matches(ds, raw.purchases.find((x) => x && x.id === p.id) || p, idx.byEntry[p.id])).map((p) => {
+    const issues = idx.byEntry[p.id] || [];
+    const bad = !p.affordable || p.out_of_range;
+    const when = p.blocked ? dash(`– (앞 구매 ${p.blocked} 미확인)`) : carry(p.currency) ? (p.runs === null ? dash() : `${p.runs}번째 판`)
+      : (p.at === null ? (p.affordable ? dash() : "살 수 없음") : `${fmt(p.at)}${unit}`);
+    return el("tr", { "data-id": p.id, class: issues.length ? "has-warn" : "" },
+      el("td", { class: "name" }, el("div", {}, el("span", { class: "nm", text: p.name || p.id })), p.name ? el("div", { class: "mono muted", text: p.id }) : null, badges(issues)),
+      el("td", { text: p.currency + (carry(p.currency) ? " (판 사이 유지)" : "") }), el("td", { class: "num" }, num(p.price)),
+      el("td", { class: "num" + (bad ? " off" : "") }, when), el("td", { class: "mono" }, p.stage ? p.stage + (r.purchase_timing === "stage_end" ? " 끝" : "") : dash()));
+  });
+  const left = Object.entries(r.leftover || {}).map(([k, v]) => el("tr", {}, el("td", { class: "mono", text: k }), el("td", { class: "num" }, num(v.amount)),
+    el("td", { class: "num" + ((r.warnings || []).some((w) => w.code === "currency_piles_up" && w.where.endsWith("." + k)) ? " off" : "") }, Math.round(v.share * 100) + "%"),
+    el("td", { class: "num" }, v.last_income ? `${fmt(v.before_last)} (${v.last_stage} 수입 ${fmt(v.last_income)} 없이)` : dash())));  // 마지막 단계의 수입은 그 판에 쓸 곳이 없다
+  return [
+    ...(general.length || ackNotes.length ? [el("section", { class: "panel" }, el("div", { class: "ph" }, el("h2", {}, "전체")), ...general, ...ackNotes)] : []),
+    el("section", { class: "panel", id: "group-all" },
+      el("div", { class: "ph" }, el("h2", {}, "단계별 수입"),
+        el("span", { class: "group-meta", text: `길이 단위: ${unit}. 처치 수·드랍 횟수는 기획 가정입니다. 기대값 계산이며 실제 체감이나 재미를 판정하지 않습니다.` })),
+      small(["단계", `길이(${unit})`, "수입", `${unit}당`, "누적", "출처"], stageRows, "단계가 없습니다.")),
+    el("section", { class: "panel" },
+      el("div", { class: "ph" }, el("h2", {}, "구매 계획", el("span", { class: "muted", text: "적은 순서대로 삽니다" })),
+        el("span", { class: "group-meta", text: "판 안 재화는 살 수 있는 시점, 판 사이에 남는 재화는 몇 번째 판에 사는지 봅니다." })),
+      small(["구매", "재화", "가격", "시점", "단계"], buyRows, ds.report ? "구매 계획이 없습니다." : "계산은 서버 모드에서 보입니다.")),
+    ...(left.length ? [el("section", { class: "panel" }, el("div", { class: "ph" }, el("h2", {}, "판 끝에 남는 재화")),
+      small(["재화", "남는 양", "한 판 수입 중", "마지막 단계 수입 없이"], left, ""))] : []),
+  ];
+}
+
+function renderLevels(ds, idx) {
+  const r = ds.report || {};
+  const object = (x) => x && typeof x === "object" && !Array.isArray(x);
+  const list = (Array.isArray(ds.data.levels) ? ds.data.levels : []).filter(object);
+  const cfg = object(ds.data.threat_budget) ? ds.data.threat_budget : {};
+  const curve = object(cfg.curve) ? cfg.curve : {};
+  const small = (heads, body, empty) => el("div", { class: "tw" }, el("table", {}, el("thead", {}, el("tr", {}, ...heads.map((h) => el("th", {}, h)))),
+    el("tbody", {}, body.length ? body : [el("tr", {}, el("td", { colspan: String(heads.length), class: "muted", text: empty }))])));
+  const num = (v) => (v === null || v === undefined ? dash() : fmt(v));
+  const parts = (o) => (object(o) ? Object.entries(o).map(([k, v]) => `${k} ${fmt(v)}`).join(" · ") : "–");
+  const mix = (x) => {
+    const own = object(x.enemy_repeat) ? x.enemy_repeat : {};
+    if (!object(x.enemies)) return "–";
+    const foes = Object.entries(x.enemies).map(([k, v]) => `${k} ${fmt(v)}` + (k in own ? ` (판에 ${fmt(own[k])}회)` : ""));
+    return [...foes, ...(x.hazard ? [`소모 ${fmt(x.hazard)}`] : [])].join(" · ") || "적 없음";
+  };
+  const badges = (issues) => (issues && issues.length ? el("div", { class: "badges" }, issues.map((x) => el("span", { class: "tag " + x.level, title: x.message, text: LABEL.code[x.code] || x.code }))) : null);
+  const note = (x) => el("div", { class: "group-note", text: "⚠ " + x.message });
+  const hint = (text) => el("div", { class: "group-note", style: "color: var(--muted)", text: "참고: " + text });
+  const known = new Set(list.map((e) => e.id));
+  const stages = (Array.isArray(r.stages) ? r.stages : []).filter(object);
+  const leftOut = (s) => (Array.isArray(s.kill_time_unknown) ? s.kill_time_unknown : []);
+  const atLeast = (s, text) => (leftOut(s).length ? `${text} 이상` : text);  // 처치 시간을 모르는 적을 뺀 값은 실제보다 작다
+  const byHits = r.kill_measure === "hits";  // 공격 속도가 없는 게임은 열 이름도 타수다
+  const given = (v) => v !== null && v !== undefined;
+  const cost = (x) => (given(x.kill_time) ? fmt(x.kill_time) : given(x.kill_hits) ? `${fmt(x.kill_hits)}타` : null);  // 처치 시간이 없는 게임은 타수
+  const pace = (s) => (given(s.kill_ratio) ? `${s.kill_ratio.toFixed(2)}배` : given(s.hits_per_unit) ? `${s.hits_per_unit.toFixed(2)}타/${s.time_unit || ""}` : null);
+  // 판 안 성장 빌드마다의 같은 비율. 들어설 때와 나갈 때 레벨. 값이 하나도 없는 열은 두지 않는다
+  const GROWN = [["grown_ratio", "성장 반영(들어설 때 레벨)"], ["grown_exit_ratio", "성장 반영(나갈 때 레벨)"]].filter(([k]) => stages.some((s) => object(s[k])));
+  const grownText = (s, key) => {
+    const g = object(s[key]) ? s[key] : null;
+    if (!g) return null;
+    let low = null, high = null;  // 같은 값이면 앞에 적힌 빌드. levels.py의 _spread와 같은 규칙
+    for (const [b, v] of Object.entries(object(g.by_build) ? g.by_build : {})) {
+      if (low === null || v < g.by_build[low]) low = b;
+      if (high === null || v > g.by_build[high]) high = b;
+    }
+    if (low === null) return null;
+    const lo = g.by_build[low], hi = g.by_build[high];
+    const text = (lo === hi ? lo.toFixed(2) : `${lo.toFixed(2)}(${low})~${hi.toFixed(2)}(${high})`) + (given(s.kill_ratio) ? "배" : `타/${s.time_unit || ""}`);
+    const unknown = Array.isArray(g.unknown) ? g.unknown : [];
+    if (!unknown.length) return text;
+    const named = unknown.filter((e) => !leftOut(s).includes(e));  // 기준 장비 칸이 이미 밝힌 적은 다시 적지 않는다
+    return `${text} 이상` + (named.length ? ` (${named.join(", ")} 제외)` : "");
+  };
+  const variantCol = stages.some((s) => s.variants && typeof s.variants === "object");  // 직업·무기 하나만 든 변형 단계의 같은 계산
+  const stageRows = stages.map((s) => el("tr", {},
+    el("td", { class: "mono", text: s.id }), el("td", { class: "num" }, s.position === null || s.position === undefined ? dash() : fmt(s.position) + (Array.isArray(s.branch) ? ` (갈래 ${s.branch.join("·")})` : "")), el("td", { class: "num" }, num(s.threat)),
+    el("td", { class: "num" }, given(s.vs_previous) ? `×${fmt(Math.round(s.vs_previous * 100) / 100)}` : dash()),
+    el("td", { class: "num" }, cost(s) === null ? dash() : atLeast(s, cost(s)) + (leftOut(s).length ? ` (${leftOut(s).join(", ")} 제외)` : "")),
+    ...(variantCol ? [el("td", { class: "num" }, s.variants && typeof s.variants === "object" ? Object.entries(s.variants).map(([k, v]) => `${k} ${fmt(v)}${given(s.kill_time) ? "초" : "타"}`).join(" · ") : dash())] : []),
+    el("td", { class: "num" }, s.duration === null || s.duration === undefined ? dash() : `${fmt(s.duration)}${s.time_unit || ""}`),
+    el("td", { class: "num" + (s.kill_ratio > 1 ? " off" : "") }, pace(s) === null ? dash() : atLeast(s, pace(s))),
+    ...GROWN.map(([k]) => el("td", { class: "num" }, grownText(s, k) === null ? dash() : grownText(s, k))),
+    el("td", { class: "num" }, num(s.group_size))));
+  const pacing = object(r.pacing) ? r.pacing : { spans: [], strong_runs: [] };  // 페이싱을 쓰지 않는 게임의 표는 그대로 둔다
+  const unit = pacing.time_unit || "";
+  const when = (x) => (!given(x.start) ? null : x.start === x.end ? `${fmt(x.start)}${unit}` : `${fmt(x.start)}~${fmt(x.end)}${unit}`);
+  const bought = (x, k) => (object(x.bought) && k in x.bought ? `${k} ${fmt(x.bought[k])}${unit}` : k);
+  const marks = (x) => [x.rest ? "쉬는 곳" : "", x.reward ? `보상: ${x.reward}` : "", Array.isArray(x.purchases) && x.purchases.length ? `구매 ${x.purchases.map((k) => bought(x, k)).join(", ")}` : "",
+    x.open_for && given(x.start) ? `${fmt(x.start)}~${fmt(Math.max(x.end, x.start + x.open_for))}${unit} 열림` : "", x.strong ? "강함" : ""].filter(Boolean).join(" · ");
+  const spanName = (s) => (s.from === s.to ? s.from : `${s.from}~${s.to}`) + (s.to_level && s.to_level !== s.level ? ` (${s.level}~${s.to_level})` : "");
+  const spanKey = (s) => (s.from === s.to ? s.from : `${s.from}~${s.to}`);
+  const acked = (s, code) => (Array.isArray(r.acknowledged) ? r.acknowledged : []).some((a) => a.code === code && a.part === spanKey(s));  // 확인한 구간은 강조하지 않는다
+  const overClass = (s, code) => "num" + (s.over && !acked(s, code) ? " off" : "");
+  const spanRows = (pacing.used ? pacing.spans : []).filter(object).filter((s) => (pacing.kinds || []).includes(s.kind)).map((s) => el("tr", {},
+    el("td", { text: s.kind === "rest" ? "쉬는 곳 사이" : "보상 사이" }), el("td", { class: "mono", text: spanName(s) }), el("td", { class: "mono", text: s.closed_by || "–" }),
+    el("td", { class: overClass(s, s.kind === "rest" ? "long_stretch" : "reward_drought") }, num(s.load)), el("td", { class: "num" }, given(s.length) ? `${fmt(s.length)}${unit}` : dash()),
+    el("td", { class: "num" }, num(s.rate)), el("td", { class: "num" }, num(s.limit))));
+  const runRows = pacing.strong_runs.filter(object).map((s) => el("tr", {},
+    el("td", { text: "강한 조우 연속" }), el("td", { class: "mono", text: spanName(s) }), el("td", { class: "mono", text: "–" }),
+    el("td", { class: overClass(s, "strong_run") }, `${fmt(s.length)}번`), el("td", { class: "num" }, dash()), el("td", { class: "num" }, dash()), el("td", { class: "num" }, num(s.limit))));
+  const general = idx.all.filter((x) => !known.has(String(x.where).split(".")[0]));
+  const curveText = curve.growth === "table" ? "단계별 표" : `${curve.growth || "linear"} · 시작 ${fmt(curve.base)} · 변화 ${fmt(curve.rate)}`;
+  const out = [el("section", { class: "panel", id: "group-all" },
+    el("div", { class: "ph" }, el("h2", {}, "위협도 예산"),
+      el("span", { class: "group-meta", text: "위협도는 스탯으로 낸 설계 가정입니다. 실제 난이도나 재미를 판정하지 않습니다." })),
+    ...general.map(note),
+    el("div", { class: "doc" }, Object.keys(cfg).length
+      ? el("p", {}, `곡선: ${curveText} · 역할 배수: ${parts(cfg.roles)} · 허용 ±${Math.round((r.tolerance ?? cfg.tolerance ?? 0.2) * 100)}% `, sourcePill(cfg))
+      : el("p", { class: "muted", text: "threat_budget이 없어 예산과 비교하지 않습니다." }),
+      r.run_threat === null || r.run_threat === undefined
+        ? (Array.isArray(r.run_threat_range) ? el("p", { text: `판 전체 위협도 ${fmt(r.run_threat_range[0])}~${fmt(r.run_threat_range[1])} (갈래 하나를 고름)` }) : null)
+        : el("p", { text: `판 전체 위협도 ${fmt(r.run_threat)}` })),
+    ...[...(Array.isArray(r.notes) ? r.notes : []), ...(Array.isArray(r.ack_notes) ? r.ack_notes : [])].map(hint),
+    stageRows.length ? small(["단계", "순서", "위협도 합", "앞 단계 대비", byHits ? "단일 대상 처치 타수" : "단일 대상 처치 시간(초)", ...(variantCol ? ["변형 단계"] : []), "길이", byHits ? "타수 ÷ 길이" : "처치 시간 ÷ 길이", ...GROWN.map(([, head]) => head), "평범한 조우의 적 수"], stageRows, "") : null)];
+  if (spanRows.length || runRows.length) {
+    out.push(el("section", { class: "panel" },
+      el("div", { class: "ph" }, el("h2", {}, "페이싱"), el("span", { class: "group-meta", text: `부담은 평범한 조우 몇 개 분량입니다. 강함은 세기 ${fmt(pacing.strong_at)} 이상입니다. 플레이어의 체력을 보지 않는 설계 가정입니다.` })),
+      small(["구간", "조우", "끝낸 곳", "부담", "길이", "길이당 부담", "상한"], [...spanRows, ...runRows], "")));
+  }
+  for (const lv of list.filter((e) => matches(ds, e, entryIssues(idx, e.id)))) {
+    const info = (r.levels || []).find((x) => x.id === lv.id);
+    const encounters = info ? info.encounters : (Array.isArray(lv.encounters) ? lv.encounters.filter(object) : []);
+    const shown = new Set(encounters.map((x) => `${lv.id}.${x.id}`));
+    const body = encounters.map((x) => {
+      const key = `${lv.id}.${x.id}`;
+      const issues = idx.byEntry[key] || [];
+      const off = x.flag === "over" || x.flag === "under";
+      return el("tr", { "data-id": key, class: issues.some((i) => i.level === "err") ? "has-err" : issues.length ? "has-warn" : "" },
+        el("td", { class: "name" }, el("div", {}, el("span", { class: "nm", text: x.name || x.id })), x.name ? el("div", { class: "mono muted", text: x.id }) : null, badges(issues)),
+        el("td", { class: "mono", text: x.role || "–" }), el("td", { class: "num" }, num(x.repeat ?? 1)), el("td", { text: mix(x) }),
+        el("td", { class: "num" + (off ? " off" : "") }, num(x.threat)),
+        el("td", { class: "num" }, x.vs_previous === null || x.vs_previous === undefined ? dash() : `×${fmt(Math.round(x.vs_previous * 100) / 100)}`),
+        el("td", { class: "num" }, cost(x) === null ? dash() : cost(x)),
+        el("td", { class: "num" }, x.expected === null || x.expected === undefined ? dash() : `${fmt(x.expected)} (${fmt(x.low)}~${fmt(x.high)})`),
+        ...(pacing.used ? [el("td", { class: "num" }, when(x) === null ? dash() : when(x)), el("td", { class: "num" }, num(x.intensity)), el("td", { class: "num" }, num(x.rate)), el("td", { text: marks(x) || "–" })] : []));
+    });
+    const stray = Object.keys(idx.byEntry).filter((k) => k.startsWith(lv.id + ".") && !shown.has(k)).flatMap((k) => idx.byEntry[k]);
+    out.push(el("section", { class: "panel", id: "group-" + lv.id },
+      el("div", { class: "ph" }, el("h2", {}, (lv.name || lv.id) + " ", el("span", { class: "mono muted", text: lv.id }), " ", statusPill(lv), " ", sourcePill(lv)),
+        el("span", { class: "group-meta", text: info ? `전투 단계 ${info.stage} · 레벨 위협도 ${info.threat === null ? "–" : fmt(info.threat)} · 처치 ${parts(info.kills)}${info.kills_partial ? " (일부)" : ""}`
+          : `전투 단계 ${lv.combat_stage || lv.id}` + (lv.status === "cut" ? " · 삭제해서 계산에서 뺍니다" : "") })),
+      ...[...(idx.byEntry[lv.id] || []), ...stray].map(note),
+      lv.intent ? el("div", { class: "group-note", style: "color: var(--muted)", text: "의도: " + lv.intent }) : null,
+      small(["조우", "역할", "횟수", "구성", "위협도", "앞 조우 대비", byHits ? "처치 타수" : "처치 시간(초)", "예산(범위)", ...(pacing.used ? ["시각", "세기", "길이당 부담", "표시"] : [])], body, "조우가 없습니다."),
+      info && Array.isArray(info.greybox) && info.greybox.length ? small(["그레이박스 확인", "조우", "기대", "기록", "판정"], info.greybox.map((x) => el("tr", {},
+        el("td", { class: "text", text: `${x.id}: ${x.check}` }), el("td", { class: "mono", text: x.encounter || "–" }),
+        el("td", { class: "num" }, Array.isArray(x.expect) ? `${x.expect[0] ?? ""}~${x.expect[1] ?? ""}` : dash()),
+        el("td", {}, x.session ? (given(x.value) ? `${fmt(x.value)} (${x.session})` : x.session) : dash()),
+        el("td", { class: x.status === "failed" ? "off" : "", text: { passed: "통과", failed: "실패", open: "판정 없음", none: "기록 없음", unread: "기록 읽지 못함" }[x.status] || x.status }))), "") : null));
+  }
+  return out;
+}
+
+function renderSystems(ds, idx) {
+  const r = ds.report || {};
+  const list = (Array.isArray(ds.data.systems) ? ds.data.systems : []).filter((e) => e && typeof e === "object");
+  const rows = Array.isArray(r.rows) ? r.rows : list.map((s) => ({ ...s, order: null, rules: Array.isArray(s.rules) ? s.rules.length : 0 }));
+  const scopes = { mvp: "MVP", later: "나중", out: "범위 밖" };
+  const text = (v) => (Array.isArray(v) && v.length ? v.join(", ") : "–");
+  const note = (x) => el("div", { class: "group-note", text: "⚠ " + x.message });
+  const known = new Set(list.map((e) => e.id));
+  const body = rows.map((x) => {
+    const entry = list.find((e) => e.id === x.id) || {};
+    const issues = idx.byEntry[x.id] || [];
+    return el("tr", { "data-id": x.id, class: issues.length ? "has-warn" : "" },
+      el("td", { class: "num", title: Array.isArray(x.waits_on) && x.waits_on.length ? "단계가 없는 의존: " + x.waits_on.join(", ") : "" },
+        x.order === null || x.order === undefined ? dash() : String(x.order)),
+      el("td", { class: "name" }, el("div", { class: "nm", text: x.name || x.id }), x.name ? el("div", { class: "mono muted", text: x.id }) : null,
+        entry.intent ? el("div", { class: "muted", text: entry.intent }) : null, ...issues.map(note)),
+      el("td", { text: (scopes[x.scope] || String(x.scope)) + (x.foundation === true ? "(기반)" : "") }), el("td", { text: text(x.pillars) }), el("td", { text: text(x.mvp) }),
+      el("td", { class: "mono", text: text(x.hypotheses) }),
+      el("td", { class: "mono", text: text(x.depends_on) }),
+      el("td", {}, Array.isArray(entry.rules) && entry.rules.length ? el("ul", {}, entry.rules.filter((u) => u && typeof u === "object").map((u) => el("li", { text: u.text || u.id || "?" }))) : dash()));
+  });
+  const heads = ["순서", "시스템", "범위", "필러", "MVP", "가설", "의존", "규칙"];
+  return [el("section", { class: "panel", id: "group-all" },
+    el("div", { class: "ph" }, el("h2", {}, "시스템"), el("span", { class: "group-meta", text: r.concept ? `컨셉 ${r.concept}` : "브리프와의 연결은 서버 모드에서 봅니다." })),
+    ...idx.all.filter((x) => !known.has(x.where)).map(note),
+    el("div", { class: "tw" }, el("table", {}, el("thead", {}, el("tr", {}, ...heads.map((h) => el("th", {}, h)))),
+      el("tbody", {}, body.length ? body : [el("tr", {}, el("td", { colspan: String(heads.length), class: "muted", text: "시스템이 없습니다." }))]))))];
+}
+
+// 판정 글에 옮겨 적은 잣대 태그(가정·결정)는 브리프와 어긋날 수 있어 빼고 보인다. 출처는 브리프에 있다(studio.py check와 같은 규칙)
+const YARDSTICK_TAG = /\s*\[(?:가정|assumed|결정|decided)(?:\s*[:：][^\]]*)?\]/g;
+function withoutYardstickTags(text) { return String(text).replace(YARDSTICK_TAG, ""); }
+
+function renderPlaytests(ds, idx) {
+  const sessions = (Array.isArray(ds.data.playtests) ? ds.data.playtests : []).filter((e) => e && typeof e === "object");
+  const verdicts = (Array.isArray(ds.data.verdicts) ? ds.data.verdicts : []).filter((v) => v && typeof v === "object");
+  const computed = (ds.report && ds.report.verdicts) || {};
+  const rowClass = (issues, extra) => [extra || "", issues.some((x) => x.level === "err") ? "has-err" : issues.some((x) => x.level === "warn") ? "has-warn" : ""].join(" ").trim();
+  const badges = (issues) => (issues.length ? el("div", { class: "badges" }, issues.map((x) => el("span", { class: "tag " + x.level, title: x.message, text: LABEL.code[x.code] || x.code }))) : null);
+  const order = { approved: 0, proposed: 1, unspecified: 2, cut: 3 };
+  const vrows = verdicts.filter((v) => matches(ds, v, idx.byEntry[`${v.concept}.${v.hypothesis}`]))
+    .sort((a, b) => order[a.status || "unspecified"] - order[b.status || "unspecified"])
+    .map((v) => {
+      const where = `${v.concept}.${v.hypothesis}`, issues = v.status === "cut" ? [] : (idx.byEntry[where] || []);
+      const sample = v.status !== "cut" && computed[where] ? computed[where].sample : null;
+      const st = v.status || "unspecified";
+      return el("tr", { "data-id": v.status === "cut" ? "" : where, class: rowClass(issues, st === "cut" ? "cut" : "") },
+        el("td", { class: "name" }, el("div", { class: "mono", text: where }), badges(issues)),
+        el("td", {}, el("span", { class: "pill vd-" + v.result, text: LABEL.verdict[v.result] || String(v.result) }),
+          v.proposed_result && v.proposed_result !== v.result   // 사용자가 판정 에이전트의 제안을 모름으로 낮춰 확정했다
+            ? el("div", { class: "muted", text: "판정 에이전트는 " + (LABEL.verdict[v.proposed_result] || String(v.proposed_result)) }) : null),
+        el("td", {}, el("span", { class: "pill st-" + st, text: LABEL.verdictStatus[st] || st })),
+        el("td", { class: "mono" }, Array.isArray(v.sessions) && v.sessions.length ? v.sessions.join(", ") : dash()),
+        el("td", {}, sample ? computed[where].sample_text : dash(ds.report ? "–" : "서버 모드")),   // check의 판정 줄과 같은 글
+        el("td", { class: "text" }, v.reason ? withoutYardstickTags(v.reason) : dash(),
+          v.next_needs ? el("div", { class: "muted", text: "다음 시험 전에 풀 것: " + withoutYardstickTags(v.next_needs) }) : null,
+          v.needs_resolved ? el("div", { class: "muted", text: "풀어 둠: " + withoutYardstickTags(v.needs_resolved) }) : null,
+          v.keep_unknown ? el("div", { class: "muted", text: "모름으로 둠: " + v.keep_unknown }) : null,
+          v.cut_reason ? el("div", { class: "muted", text: "지운 까닭: " + v.cut_reason }) : null));
+    });
+  const gate = ds.report && ds.report.unverified && ds.report.unverified.length
+    ? el("div", { class: "group-note", text: "판정이 확정되지 않았거나 지금 기준의 판정인지 모르는 가설: "
+        + ds.report.unverified.map(k => (ds.report.unverified_reasons || {})[k] ? k + "(" + ds.report.unverified_reasons[k] + ")" : k).join(", ") }) : null;
+  const refutedNote = ds.report && ds.report.refuted && ds.report.refuted.length
+    ? el("div", { class: "group-note", text: "틀림으로 확정된 가설(선택한 컨셉): " + ds.report.refuted.join(", ") }) : null;
+  const eventNotes = ds.report && Array.isArray(ds.report.event_notes)   // 참고 줄(event_never_seen). check와 같은 글
+    ? ds.report.event_notes.map((x) => el("div", { class: "group-note", text: "참고: " + x.where + ": " + x.message })) : [];
+  // 상태 필터는 판정에만 적용한다. 세션에는 상태가 없다.
+  const srows = sessions.filter((e) => matches(ds, { ...e, status: ui(ds).status || undefined }, idx.byEntry[e.id]))
+    .sort((a, b) => String(a.date).localeCompare(String(b.date)) || String(a.id).localeCompare(String(b.id)))
+    .map((e) => {
+      const issues = idx.byEntry[e.id] || [];
+      const obs = Array.isArray(e.observations) && e.observations.length
+        ? el("ul", {}, e.observations.map((o) => el("li", {}, el("span", { class: "mono", text: ((o && o.hypothesis) || "?") + ": " }),
+            String(o && o.value !== undefined ? o.value : "?") + (o && o.n !== undefined ? ` (n=${o.n})` : ""),
+            o && o.metric ? el("div", { class: "muted", text: o.metric }) : null))) : dash("관찰값 없음");
+      const stageItems = (list) => (Array.isArray(list) ? list : []).map((x) => el("li", {}, el("span", { class: "mono", text: ((x && x.stage) || "?") + ": " }),
+        `${x && x.cleared}/${x && x.entered}판 통과` + (x && x.level !== undefined ? ` · 레벨 ${fmt(x.level)}` : "") + (x && x.level_end !== undefined ? ` · 끝 레벨 ${fmt(x.level_end)}` : "")
+        + (x && x.duration !== undefined ? ` · 길이 ${fmt(x.duration)}` : "") + (x && x.timed === true ? " · 시간 제한" : "")));
+      const groupItems = (Array.isArray(e.groups) ? e.groups : []).filter((g) => g && typeof g === "object").flatMap((g) => [
+        el("li", { class: "muted", text: "강화: " + (Array.isArray(g.upgrades) && g.upgrades.length ? g.upgrades.join(", ") : "없음") }), ...stageItems(g.stage_stats)]);
+      const greyItems = (Array.isArray(e.greybox) ? e.greybox : []).filter((x) => x && typeof x === "object").map((x) => el("li", {}, el("span", { class: "mono", text: `그레이박스 ${x.check}: ` }),
+        (x.value !== undefined ? fmt(x.value) : x.passed === true ? "통과" : x.passed === false ? "실패" : "?") + (x.n !== undefined ? ` (n=${x.n})` : "")));
+      const stageList = [...stageItems(e.stage_stats), ...groupItems, ...greyItems];
+      const stageStats = stageList.length ? el("ul", {}, stageList) : null;
+      const notes = Array.isArray(e.notes) && e.notes.length
+        ? el("ul", {}, e.notes.map((n) => el("li", {}, el("span", { class: "tag info", text: LABEL.note[n && n.kind] || (n && n.kind) || "?" }), (n && n.text) || ""))) : dash();
+      return el("tr", { "data-id": e.id || "", class: rowClass(issues) },
+        el("td", { class: "name" }, el("div", { class: "nm", text: e.date || "(날짜 없음)" }), el("div", { class: "mono muted", text: e.id || "(id 없음)" }), badges(issues)),
+        el("td", { class: "mono" }, e.concept || dash()),
+        el("td", { class: "mono" }, e.build || dash()),
+        el("td", {}, Array.isArray(e.players) ? e.players.join(", ") : dash()),
+        el("td", { class: "num" }, e.runs !== undefined ? String(e.runs) : dash()),
+        el("td", { class: "text" }, stageStats ? [stageStats, Array.isArray(e.observations) && e.observations.length ? obs : null] : obs),
+        el("td", { class: "text" }, notes));
+    });
+  const ids = new Set([...sessions.map((e) => e.id), ...verdicts.map((v) => `${v.concept}.${v.hypothesis}`)]);
+  const other = idx.all.filter((x) => !ids.has(x.where)).map((x) => el("div", { class: "group-note", text: "⚠ " + x.message }));
+  const table = (heads, rows, empty) => el("div", { class: "tw" }, el("table", {}, el("thead", {}, el("tr", {}, ...heads.map((h) => el("th", {}, h)))),
+    el("tbody", {}, rows.length ? rows : [el("tr", {}, el("td", { colspan: String(heads.length), class: "muted", text: empty }))])));
+  return [
+    el("section", { class: "panel", id: "group-all" },
+      el("div", { class: "ph" }, el("h2", {}, "가설 판정", el("span", { class: "muted", text: `${vrows.length} / ${verdicts.length}` }),
+        el("span", { class: "group-meta", text: "기록만 근거로 합니다. 재미를 점수로 매기지 않습니다. 확정은 사용자가 합니다." }))),
+      gate, refutedNote, ...eventNotes, ...other,
+      table(["가설", "판정", "상태", "근거 세션", "표본", "이유"], vrows, "판정이 아직 없습니다.")),
+    el("section", { class: "panel" },
+      el("div", { class: "ph" }, el("h2", {}, "세션", el("span", { class: "muted", text: `${srows.length} / ${sessions.length}` }))),
+      table(["날짜 (id)", "컨셉", "빌드", "플레이한 사람", "판 수", "관찰값", "메모"], srows, "세션이 아직 없습니다.")),
+  ];
+}
+
+function render() {
+  if (!state.snap) return;
+  const ds = activeDataset();
+  renderTabs();
+  const banner = document.getElementById("banner");
+  const failed = state.snap.datasets.filter((d) => !d.ok);
+  banner.hidden = failed.length === 0;
+  banner.textContent = failed.map((d) => `${d.name}: ${d.error}`).join("\n");
+  const notices = document.getElementById("notices");
+  const said = Array.isArray(state.snap.notices) ? state.snap.notices : [];
+  notices.hidden = said.length === 0;
+  notices.textContent = said.map((text) => "참고: " + text).join("\n");
+  if (!ds || !ds.ok) {
+    for (const id of ["sections", "extras", "summary"]) document.getElementById(id).replaceChildren();
+    document.getElementById("controls").hidden = true;
+    document.getElementById("issues-panel").hidden = true;
+    if (!state.snap.datasets.length && state.mode === "server") document.getElementById("sections").replaceChildren(renderEmpty(state.snap));
+    return;
+  }
+  state.active = ds.path;
+  const idx = indexIssues(ds);
+  renderSummary(ds, idx);
+  renderSections(ds, idx);
+  document.getElementById("footer").textContent = (state.mode === "server"
+    ? "읽기 전용 뷰어입니다. 수정은 원본 파일에서 합니다. 점수·위협도 = Σ(스탯 × 가중치)이며 같은 묶음 안에서만 비교합니다. 고유 효과는 점수로 비교할 수 없습니다."
+    : "파일 모드: 원본에 적힌 값만 보여 줍니다. 검사·계산 결과를 보려면 서버로 실행하세요: " + SERVER_HINT) + ` · 원본: ${ds.path}`;
+}
+
+function renderEmpty(snap) {
+  const files = [["design/concepts.json", "컨셉 탐색 기록"], ["design/systems.json", "시스템 설계"], ["data/items.json", "아이템"], ["data/upgrades.json", "영구 강화"], ["data/enemies.json", "적"], ["data/combat.json", "전투 계산"], ["data/budget.json", "스탯 예산"], ["data/growth.json", "판 안 성장"], ["data/crafting.json", "강화·합성"], ["data/economy.json", "재화 흐름"], ["data/levels.json", "레벨 구성"], ["data/playtests.json", "플레이 기록과 가설 판정"]];
+  return el("section", { class: "panel", id: "empty" },
+    el("div", { class: "ph" }, el("h2", {}, "아직 데이터가 없습니다")),
+    el("div", { class: "doc" },
+      el("p", { text: "아래 위치에 데이터 파일이 생기면 이 화면에 자동으로 나타납니다. 새로고침하지 않아도 됩니다." }),
+      el("h3", { text: "지켜보는 위치" }),
+      el("ul", {}, (snap.watched || []).map((w) => el("li", { class: "mono", text: w }))),
+      el("h3", { text: "예를 들면" }),
+      el("ul", {}, files.map(([f, d]) => el("li", {}, el("span", { class: "mono", text: f }), " — " + d))),
+      el("p", { class: "muted", text: "컨셉 탐색 스킬을 쓰면 design/concepts.json이 만들어집니다." })));
+}
+
+function applySnapshot(snap) {
+  const prev = state.snap;
+  const rank = (d) => { const i = KIND_ORDER.indexOf(d.kind); return i < 0 ? KIND_ORDER.length : i; };
+  snap.datasets.sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
+  state.snap = snap;
+  if (prev && state.active && !snap.datasets.some((d) => d.path === state.active)) state.active = null;
+  render();
+}
+
+/* ---------- 서버 모드 ---------- */
+async function pollServer() {
+  const dot = document.getElementById("dot"), live = document.getElementById("live");
+  try {
+    const res = await fetch("/api/data", { cache: "no-store" });
+    if (!res.ok) throw new Error(res.status);
+    const snap = await res.json();
+    if (state.mode !== "server") {
+      state.mode = "server";
+      const mode = document.getElementById("mode");
+      mode.className = "mode server";
+      mode.textContent = "서버 모드 · 검사 포함";
+    }
+    dot.className = "dot";
+    if (!state.snap || snap.version !== state.snap.version) {
+      applySnapshot(snap);
+      live.textContent = "실시간 동기화 · 갱신 " + new Date().toLocaleTimeString();
+    }
+    return true;
+  } catch (e) {
+    dot.className = "dot off";
+    live.textContent = "뷰어 서버 연결 끊김";
+    return false;
+  }
+}
+
+/* ---------- 파일 모드: 원본 값만, 검사 없음 ---------- */
+function detectKind(data) {
+  if (!data || typeof data !== "object" || Array.isArray(data)) return null;
+  if ("rooms" in data && "difficulty" in data) return null;
+  return KIND_ORDER.find((k) => Array.isArray(data[k]) || (OBJECT_KINDS.includes(k) && data[k] && typeof data[k] === "object" && !Array.isArray(data[k])))
+    || ("threat_budget" in data ? "levels" : null);
+}
+
+async function loadFileTexts(named) {
+  const datasets = named.map(({ name, text }) => {
+    const ds = { name, path: name, ok: false, kind: null, report: null, version: text.length + ":" + name };
+    if (!name.toLowerCase().endsWith(".json")) { ds.error = "파일 모드에서는 JSON만 읽습니다. CSV는 서버 모드로 보세요."; return ds; }
+    try {
+      const data = JSON.parse(text), kind = detectKind(data);
+      if (!kind) ds.error = "컨셉·시스템 설계·아이템·영구 강화·적·전투 계산·판 안 성장·스탯 예산·강화·합성·재화 흐름·레벨 구성·플레이 기록 데이터가 아닙니다 (최상위에 concepts / systems / items / upgrades / enemies / levels / playtests 배열이나 combat / growth / budget / crafting / economy 객체가 필요합니다).";
+      else Object.assign(ds, { ok: true, kind, data });
+    } catch (e) { ds.error = "JSON 형식 오류: " + e.message; }
+    return ds;
+  });
+  applySnapshot({ mode: "file", version: named.map((n) => n.text).join("\u0000"), datasets });
+  document.getElementById("live").textContent = "불러옴 " + new Date().toLocaleTimeString();
+}
+
+async function readHandles() {
+  const files = await Promise.all(state.file.handles.map((h) => h.getFile()));
+  const named = await Promise.all(files.map(async (f) => ({ name: f.name, text: await f.text() })));
+  const joined = named.map((n) => n.text).join("\u0000");
+  if (!state.snap || state.snap.version !== joined) await loadFileTexts(named);
+}
+
+async function useHandles(handles) {
+  state.file.handles = handles;
+  await readHandles();
+  document.getElementById("dot").className = "dot";
+  document.getElementById("reload").hidden = true;
+  document.getElementById("file-note").firstChild.textContent =
+    "고른 파일을 계속 지켜보며 바뀌면 다시 읽습니다 (Chrome·Edge). 파일 모드는 원본에 적힌 값만 보여 줍니다. 검사·계산은 하지 않습니다. 검사 결과까지 보려면 서버로 실행하세요: ";
+  if (!state.file.timer) state.file.timer = setInterval(() => readHandles().catch(() => {
+    document.getElementById("dot").className = "dot off";
+    document.getElementById("live").textContent = "파일을 다시 읽지 못했습니다";
+  }), 1500);
+}
+
+async function useFiles(fileList) {
+  const named = await Promise.all([...fileList].map(async (f) => ({ name: f.name, text: await f.text() })));
+  state.file.handles = null;
+  await loadFileTexts(named);
+  document.getElementById("dot").className = "dot idle";
+  document.getElementById("reload").hidden = false;
+}
+
+function enterFileMode(reason) {
+  state.mode = "file";
+  const mode = document.getElementById("mode");
+  mode.className = "mode file";
+  mode.textContent = "파일 모드 · 검사 없음";
+  document.getElementById("filebar").classList.add("show");
+  document.getElementById("live").textContent = reason || "파일을 불러오세요";
+  document.getElementById("dot").className = "dot idle";
+}
+
+function setupFileMode() {
+  const input = document.getElementById("file-input");
+  const pick = async () => {
+    if (window.showOpenFilePicker) {
+      try { await useHandles(await window.showOpenFilePicker({ multiple: true, types: [{ description: "JSON", accept: { "application/json": [".json"] } }] })); }
+      catch (e) { if (e.name !== "AbortError") input.click(); }
+    } else input.click();
+  };
+  document.getElementById("pick").addEventListener("click", pick);
+  document.getElementById("reload").addEventListener("click", pick);
+  input.addEventListener("change", () => { if (input.files.length) useFiles(input.files); input.value = ""; });
+  const bar = document.getElementById("filebar");
+  bar.addEventListener("dragover", (e) => { e.preventDefault(); bar.classList.add("drag"); });
+  bar.addEventListener("dragleave", () => bar.classList.remove("drag"));
+  bar.addEventListener("drop", async (e) => {
+    e.preventDefault(); bar.classList.remove("drag");
+    const items = [...(e.dataTransfer.items || [])].filter((i) => i.kind === "file");
+    if (items.length && items[0].getAsFileSystemHandle) {
+      const handles = (await Promise.all(items.map((i) => i.getAsFileSystemHandle()))).filter((h) => h && h.kind === "file");
+      if (handles.length) { await useHandles(handles); return; }
+    }
+    if (e.dataTransfer.files.length) useFiles(e.dataTransfer.files);
+  });
+}
+
+/* ---------- 시작 ---------- */
+document.getElementById("q").addEventListener("input", (e) => { const ds = activeDataset(); if (ds) { ui(ds).q = e.target.value.trim(); render(); } });
+document.getElementById("status").addEventListener("change", (e) => { const ds = activeDataset(); if (ds) { ui(ds).status = e.target.value; render(); } });
+document.getElementById("only-issues").addEventListener("change", (e) => { const ds = activeDataset(); if (ds) { ui(ds).onlyIssues = e.target.checked; render(); } });
+document.getElementById("issues-panel").addEventListener("toggle", (e) => { e.target.dataset.touched = "1"; });
+setupFileMode();
+
+(async function start() {
+  if (location.protocol === "file:") { enterFileMode(); return; }
+  if (await pollServer()) {
+    setInterval(pollServer, 1500);
+  } else {
+    enterFileMode("서버에 연결하지 못했습니다 — 파일을 불러오세요");
+  }
+})();
+</script>
+</body>
+</html>

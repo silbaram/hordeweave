@@ -1,0 +1,4 @@
+interface:
+  display_name: "게임 그림 방향 정하기"
+  short_description: "그림체·팔레트·읽혀야 하는 색·예산·움직임을 게임마다 한 번 정하고 샘플과 영상으로 승인"
+  default_prompt: "$art-direction으로 이 게임의 그림 방향 후보를 보여주고, 고른 팔레트를 검사해줘."

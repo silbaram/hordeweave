@@ -1,0 +1,55 @@
+{
+  "format": "art-direction-v1",
+  "status": "draft",
+  "dimension": "2d",
+  "camera": "고정 화면, 카드는 아래 손패, 적은 위 가운데",
+  "style": {
+    "family": "굵은 외곽선의 평면 일러스트",
+    "mood": ["건조한", "또렷한"],
+    "references": [
+      {"ref": "직접 그린 러프 스케치 art/refs/rough-01.png", "rights": "팀 소유, 참고와 사용 모두 가능"}
+    ]
+  },
+  "palette": {
+    "colors": {
+      "ink": "#1B1A22",
+      "panel": "#2A2833",
+      "paper": "#EDE6D6",
+      "attack": "#E8603C",
+      "defend": "#58A6FF",
+      "buff": "#F5F0A0",
+      "family_ember": "#A34400",
+      "family_frost": "#1F5FA8",
+      "family_ash": "#2E2E2E"
+    },
+    "backgrounds": ["ink", "paper"]
+  },
+  "meanings": [
+    {"id": "intent_attack", "what": "적이 다음 턴에 공격한다", "group": "intent", "color": "attack", "on": ["ink"], "cue": "검 아이콘과 피해 숫자", "source": "규칙: 적 예고"},
+    {"id": "intent_defend", "what": "적이 다음 턴에 막는다", "group": "intent", "color": "defend", "on": ["ink"], "cue": "방패 아이콘과 막기 숫자", "source": "규칙: 적 예고"},
+    {"id": "intent_buff", "what": "적이 다음 턴에 강해진다", "group": "intent", "color": "buff", "on": ["ink"], "cue": "위 화살표 아이콘", "source": "규칙: 적 예고"},
+    {"id": "family_ember", "what": "불씨 계열 카드", "group": "family", "color": "family_ember", "on": ["paper"], "cue": "카드 모서리의 불꽃 문양", "source": "가설: 같은 계열이 맞물린다"},
+    {"id": "family_frost", "what": "서리 계열 카드", "group": "family", "color": "family_frost", "on": ["paper"], "cue": "카드 모서리의 눈결정 문양", "source": "가설: 같은 계열이 맞물린다"},
+    {"id": "family_ash", "what": "재 계열 카드", "group": "family", "color": "family_ash", "on": ["paper"], "cue": "카드 모서리의 연기 문양", "source": "가설: 같은 계열이 맞물린다"}
+  ],
+  "budgets": [
+    {"asset_class": "card_art", "kind": "2d", "size_px": [256, 192]},
+    {"asset_class": "enemy", "kind": "2d", "size_px": [384, 384]},
+    {"asset_class": "icon", "kind": "2d", "size_px": [48, 48]}
+  ],
+  "motion": {
+    "feel": "짧고 단단하게 멈추는 움직임. 튀거나 출렁이지 않는다",
+    "timings": {"tap": 120, "move": 250, "settle": 400},
+    "fps": 12,
+    "reduced": "설정의 '움직임 줄이기'. 처음 값은 기기의 움직임 줄이기 설정을 따른다",
+    "moves": [
+      {"id": "card_play", "what": "낸 카드가 판 가운데로 날아가 사라진다", "trigger": "입력: 카드를 낸다", "timing": "move", "blocks_input": true, "reduced": "자리에서 바로 사라진다"},
+      {"id": "intent_reveal", "what": "적의 새 예고가 위에서 내려와 자리 잡는다", "trigger": "규칙: 적 예고가 바뀐다", "timing": "settle", "meanings": ["intent_attack", "intent_defend", "intent_buff"], "reduced": "움직이지 않고 바로 나타난다. 아이콘과 숫자는 그대로"},
+      {"id": "enemy_hit", "what": "맞은 적이 뒤로 밀렸다 돌아오고 한 번 밝아진다", "trigger": "규칙: 적이 피해를 받는다", "timing": "tap", "flashes_per_sec": 1, "reduced": "밀리지 않고 밝아지지도 않는다. 체력 숫자만 바뀐다"}
+    ],
+    "actions": {"enemy": ["idle", "attack", "hit", "defeat"]},
+    "samples": []
+  },
+  "style_samples": [],
+  "history": []
+}

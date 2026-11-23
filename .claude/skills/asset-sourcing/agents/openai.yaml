@@ -1,0 +1,4 @@
+interface:
+  display_name: "에셋 구하기"
+  short_description: "그릴 것을 데이터에서 모아 길을 고르고, 출처·권리·예산·동작을 장부로 검사"
+  default_prompt: "$asset-sourcing으로 이 게임의 에셋 장부를 만들고, 빠진 것과 권리, 예산을 검사해줘."

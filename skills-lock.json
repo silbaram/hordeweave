@@ -1,0 +1,133 @@
+{
+  "version": 2,
+  "skills": {
+    "art-handoff": {
+      "source": "silbaram/ai-agent-studio",
+      "commit": "017989ddcdcf9e8f7ca48ba109b4c729ffd175a7",
+      "sourceType": "github",
+      "skillPath": "skills/art-handoff/SKILL.md",
+      "computedHash": "ea3003f7cd1921cc4680702e2889b9ab41c96f17df07699a92dc4e0ccff056c7",
+      "installMode": "copy"
+    },
+    "combat-balance": {
+      "source": "silbaram/ai-agent-studio",
+      "commit": "017989ddcdcf9e8f7ca48ba109b4c729ffd175a7",
+      "sourceType": "github",
+      "skillPath": "skills/combat-balance/SKILL.md",
+      "computedHash": "103b401e78eaf182e4c54179fd2591a0da3e137e352cc517a4b2e30e3387a671",
+      "installMode": "copy"
+    },
+    "concept-exploration": {
+      "source": "silbaram/ai-agent-studio",
+      "commit": "017989ddcdcf9e8f7ca48ba109b4c729ffd175a7",
+      "sourceType": "github",
+      "skillPath": "skills/concept-exploration/SKILL.md",
+      "computedHash": "1f010968c730119eee637444dbe5fd7107950d218b2af2e37cd0907a16184891",
+      "installMode": "copy"
+    },
+    "crafting-balance": {
+      "source": "silbaram/ai-agent-studio",
+      "commit": "017989ddcdcf9e8f7ca48ba109b4c729ffd175a7",
+      "sourceType": "github",
+      "skillPath": "skills/crafting-balance/SKILL.md",
+      "computedHash": "dad2ded0c58f62ff7ea456cadb15443cba9437235f5eddd59baec97a7317e4e9",
+      "installMode": "copy"
+    },
+    "economy-flow": {
+      "source": "silbaram/ai-agent-studio",
+      "commit": "017989ddcdcf9e8f7ca48ba109b4c729ffd175a7",
+      "sourceType": "github",
+      "skillPath": "skills/economy-flow/SKILL.md",
+      "computedHash": "c8607e84bc9fe3b4fefd656f64d6330f9cf93c1c91f2bae9d348a13fbeb6b696",
+      "installMode": "copy"
+    },
+    "level-design": {
+      "source": "silbaram/ai-agent-studio",
+      "commit": "017989ddcdcf9e8f7ca48ba109b4c729ffd175a7",
+      "sourceType": "github",
+      "skillPath": "skills/level-design/SKILL.md",
+      "computedHash": "8f10f27425aa898c625f424c4cba01fe1f9813a054286e34c2bc9f5e82576d6b",
+      "installMode": "copy"
+    },
+    "numeric-provenance": {
+      "source": "silbaram/ai-agent-studio",
+      "commit": "017989ddcdcf9e8f7ca48ba109b4c729ffd175a7",
+      "sourceType": "github",
+      "skillPath": "skills/numeric-provenance/SKILL.md",
+      "computedHash": "926540900c1f995ba5d661a5c27d3452733eda8f5e0f1d282365de91fef0a8e2",
+      "installMode": "copy"
+    },
+    "playtest-verdict": {
+      "source": "silbaram/ai-agent-studio",
+      "commit": "017989ddcdcf9e8f7ca48ba109b4c729ffd175a7",
+      "sourceType": "github",
+      "skillPath": "skills/playtest-verdict/SKILL.md",
+      "computedHash": "0539ec5f93d733b47b45cba24d61e6c8e2e4d55ecaca8e0012d03a9e2e5ee459",
+      "installMode": "copy"
+    },
+    "production-handoff": {
+      "source": "silbaram/ai-agent-studio",
+      "commit": "017989ddcdcf9e8f7ca48ba109b4c729ffd175a7",
+      "sourceType": "github",
+      "skillPath": "skills/production-handoff/SKILL.md",
+      "computedHash": "b4131316970ce226695565ad05ad17af56b1fae15b2a4a380e1e0d3e3956e48d",
+      "installMode": "copy"
+    },
+    "production-milestones": {
+      "source": "silbaram/ai-agent-studio",
+      "commit": "017989ddcdcf9e8f7ca48ba109b4c729ffd175a7",
+      "sourceType": "github",
+      "skillPath": "skills/production-milestones/SKILL.md",
+      "computedHash": "149643071724cac4ea32e465d12995594315dae1b1f6bf524bd9a2b4bec51fb5",
+      "installMode": "copy"
+    },
+    "progression-economy": {
+      "source": "silbaram/ai-agent-studio",
+      "commit": "017989ddcdcf9e8f7ca48ba109b4c729ffd175a7",
+      "sourceType": "github",
+      "skillPath": "skills/progression-economy/SKILL.md",
+      "computedHash": "e07657b11be4662dfe960980619f3639605e362757205caa3abe9b37f30dc792",
+      "installMode": "copy"
+    },
+    "run-growth": {
+      "source": "silbaram/ai-agent-studio",
+      "commit": "017989ddcdcf9e8f7ca48ba109b4c729ffd175a7",
+      "sourceType": "github",
+      "skillPath": "skills/run-growth/SKILL.md",
+      "computedHash": "5cefe5ce52318ed54ae7ea9a7b5fb647763a5488917ae60855ab933edbdf1bcf",
+      "installMode": "copy"
+    },
+    "scope-guard": {
+      "source": "silbaram/ai-agent-studio",
+      "commit": "017989ddcdcf9e8f7ca48ba109b4c729ffd175a7",
+      "sourceType": "github",
+      "skillPath": "skills/scope-guard/SKILL.md",
+      "computedHash": "02da2df8a0b49376e41c4366c1a9c9779f9a050f314e564f8849591ddfc2ea1d",
+      "installMode": "copy"
+    },
+    "stat-budget": {
+      "source": "silbaram/ai-agent-studio",
+      "commit": "017989ddcdcf9e8f7ca48ba109b4c729ffd175a7",
+      "sourceType": "github",
+      "skillPath": "skills/stat-budget/SKILL.md",
+      "computedHash": "4cc3086ea232c3d9ff74d8c8f537eabe7518434bd06db9e13685a08c4c4e861e",
+      "installMode": "copy"
+    },
+    "studio-data": {
+      "source": "silbaram/ai-agent-studio",
+      "commit": "017989ddcdcf9e8f7ca48ba109b4c729ffd175a7",
+      "sourceType": "github",
+      "skillPath": "skills/studio-data/SKILL.md",
+      "computedHash": "95074e9ea14f8ad0b0362da75f4293e69c029dc9fa064d5f1cf2805115c70361",
+      "installMode": "copy"
+    },
+    "system-design": {
+      "source": "silbaram/ai-agent-studio",
+      "commit": "017989ddcdcf9e8f7ca48ba109b4c729ffd175a7",
+      "sourceType": "github",
+      "skillPath": "skills/system-design/SKILL.md",
+      "computedHash": "3b4eb99481d0374d1a47f1f6a2e8934d92f5cb9800a42643c34b78d78a39e7da",
+      "installMode": "copy"
+    }
+  }
+}

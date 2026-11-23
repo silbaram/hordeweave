@@ -1,0 +1,96 @@
+{
+  "_note": "예시 데이터다. 실제 플레이 기록이 아니다. 형식: playtest-verdict/references/playtest-record.md",
+  "playtests": [
+    {
+      "id": "pt_20261105_1",
+      "date": "2026-11-05",
+      "concept": "parry_tempo",
+      "build": "3f2a9c1",
+      "data": {"data/budget.json": "ce57caea", "data/combat.json": "1135f8d0", "data/crafting.json": "1728740a", "data/economy.json": "5f73af18",
+               "data/enemies.json": "0d02f1a6", "data/growth.json": "59e22a48", "data/items.json": "362378db", "data/levels.json": "645708f6",
+               "data/meta.json": "e7147430", "data/meta_combat.json": "b58c7b36", "data/upgrades.json": "7a7d4bce"},
+      "players": ["self", "friend_a", "friend_b"],
+      "runs": 15,
+      "events": { "top_tempo_choice": 5 },
+      "logs": ["playtests/pt_20261105_1/hits.csv"],
+      "observations": [
+        { "hypothesis": "learn_timing", "metric": "같은 패턴에 같은 방식으로 맞은 비율, 1판 → 5판",
+          "value": "self 42% → 18%, friend_a 50% → 31%, friend_b 38% → 36%", "n": 15,
+          "source": "playtests/pt_20261105_1/hits.csv" },
+        { "hypothesis": "tempo_choice", "metric": "패링 성공률 상위 1명의 회피 선택 비율",
+          "value": "61%", "n": 5, "note": "상위 1명뿐이라 표본이 작다" }
+      ],
+      "notes": [
+        { "kind": "observation", "text": "friend_b는 3판부터 예고를 보지 않고 거리만 벌렸다" },
+        { "kind": "preference", "text": "self: 패링 소리가 좋다" },
+        { "kind": "deviation", "text": "friend_b는 3판을 마친 뒤 조작 설명을 다시 들었다(test에 없던 일)" }
+      ]
+    }
+    ,
+    {
+      "id": "pt_20261112_1",
+      "date": "2026-11-12",
+      "concept": "parry_tempo",
+      "build": "8c1d2e0",
+      "players": ["self", "friend_a"],
+      "runs": 30,
+      "growth_build": "balanced",
+      "upgrades": [],
+      "logs": ["playtests/pt_20261112_1/runs.csv"],
+      "stage_stats": [
+        { "stage": "zone_1", "entered": 30, "cleared": 21, "level": 1, "duration": 280, "kills": { "slime": 44, "skeleton_archer": 22, "grave_knight": 3, "bone_lord": 1 },
+          "kill_rate": { "bone_lord": 0.0036, "grave_knight": 0.0107, "skeleton_archer": 0.0786, "slime": 0.1571 }, "played_length": 5880, "income": { "soul": 8 } },
+        { "stage": "zone_2", "entered": 21, "cleared": 11, "level": 5, "duration": 340, "kills": { "frost_wolf": 33, "ice_mage": 20, "frost_giant": 3, "ice_queen": 1 },
+          "kill_rate": { "frost_giant": 0.0088, "frost_wolf": 0.0971, "ice_mage": 0.0588, "ice_queen": 0.0029 }, "played_length": 3740, "income": { "soul": 12 } },
+        { "stage": "zone_3", "entered": 11, "cleared": 2, "level": 10, "duration": 410, "income": { "soul": 20 } }
+      ]
+    },
+    {
+      "id": "pt_20261115_1",
+      "date": "2026-11-15",
+      "concept": "parry_tempo",
+      "build": "8c1d2e0",
+      "players": ["self"],
+      "runs": 12,
+      "growth_build": "balanced",
+      "logs": ["playtests/pt_20261115_1/runs.csv"],
+      "groups": [
+        { "upgrades": [], "runs": 5, "players": ["self"], "stage_stats": [
+          { "stage": "zone_1", "entered": 5, "cleared": 3, "level": 1 },
+          { "stage": "zone_2", "entered": 3, "cleared": 1, "level": 5 } ] },
+        { "upgrades": ["weapon_1"], "runs": 7, "players": ["self"], "stage_stats": [
+          { "stage": "zone_1", "entered": 7, "cleared": 6, "level": 1 },
+          { "stage": "zone_2", "entered": 6, "cleared": 4, "level": 5 },
+          { "stage": "zone_3", "entered": 4, "cleared": 1, "level": 10 } ] }
+      ]
+    },
+    {
+      "id": "pt_20261119_1",
+      "date": "2026-11-19",
+      "concept": "parry_tempo",
+      "build": "8c1d2e0",
+      "players": ["self", "friend_a"],
+      "runs": 30,
+      "growth_build": "balanced",
+      "upgrades": ["weapon_1", "vitality_1"],
+      "logs": ["playtests/pt_20261119_1/runs.csv"],
+      "greybox": [
+        { "check": "crypt_forge_buy", "value": 285, "n": 30, "expect": [270, 330] },
+        { "check": "citadel_gate_rest", "passed": true, "n": 26 }
+      ],
+      "stage_stats": [
+        { "stage": "zone_1", "entered": 30, "cleared": 26, "level": 1, "duration": 270 },
+        { "stage": "zone_2", "entered": 26, "cleared": 19, "level": 5, "duration": 330 },
+        { "stage": "zone_3", "entered": 19, "cleared": 8, "level": 10, "duration": 400 }
+      ]
+    }
+  ],
+  "verdicts": [
+    { "concept": "parry_tempo", "hypothesis": "learn_timing", "result": "holds", "sessions": ["pt_20261105_1"],
+      "reason": "3명 중 2명에서 같은 방식 피격 비율이 줄었다. 틀렸다는 신호(5판 동안 줄지 않음)가 2명에게서 나오지 않았다. friend_b가 3판 뒤 설명을 다시 들은 일(절차 이탈)은 줄지 않은 friend_b의 값에만 걸려 판정을 바꾸지 않는다.",
+      "criteria": "e44adc49", "data": "032d36ea", "status": "approved" },
+    { "concept": "parry_tempo", "hypothesis": "tempo_choice", "result": "unknown", "sessions": ["pt_20261105_1"],
+      "reason": "패링 성공률이 높은 사람이 1명뿐이라 '높은 사람도 회피를 고른다'를 판단할 표본이 없다. 템포가 가장 높을 때 고른 횟수도 5건으로 sample의 20건에 못 미친다.",
+      "criteria": "82996983", "status": "proposed" }
+  ]
+}
