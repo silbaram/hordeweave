@@ -17,20 +17,27 @@ const UPGRADE_TEXT: Record<UpgradeKind, { name: string; desc: string }> = {
 };
 
 /** Post-run questions. Wording is copied verbatim from the brief (design/concepts.json). */
-const QUESTIONS = [
+interface Question { id: string; hypothesis: string; text: string; options: string[]; settings?: Setting[] }
+const QUESTIONS: Question[] = [
   { id: 'herd_moment', hypothesis: 'herd_and_burst', text: '적을 몰아서 고리 한 번에 잡는 순간이 있었나?', options: ['있었다', '없었다'] },
   { id: 'range_readable', hypothesis: 'readable_burst', text: '고리가 닿는 범위를 터지기 전에 알 수 있었나?', options: ['알았다', '몰랐다'] },
   { id: 'saw_attacker', hypothesis: 'readable_burst', text: '맞았을 때 나를 친 적을 봤나?', options: ['봤다', '못 봤다', '안 맞았다'] },
+  {
+    id: 'move_use',
+    hypothesis: 'move_reshapes_route',
+    text: '특수 이동을 주로 어디에 썼나?',
+    options: ['적 무리로 뛰어들 때', '피하거나 빠져나갈 때', '보석을 주우러 갈 때'],
+    settings: ['jump', 'teleport'],
+  },
 ];
+let activeQuestions: Question[] = QUESTIONS;
 
-/** Play order from the brief: alternate jump/teleport after each no-move run, then one extra no-move run. */
-const SCHEDULE: Setting[] = [
-  'none', 'jump', 'teleport',
-  'none', 'teleport', 'jump',
-  'none', 'jump', 'teleport',
-  'none', 'teleport', 'jump',
-  'none',
-];
+/**
+ * Play order from the brief (proto-0.2 retest of move_reshapes_route): jump and teleport,
+ * 4 runs each, in ABBA order so practice affects both settings alike.
+ * Only runs of the current build count toward the schedule.
+ */
+const SCHEDULE: Setting[] = ['jump', 'teleport', 'teleport', 'jump', 'jump', 'teleport', 'teleport', 'jump'];
 
 // ---------- storage
 const STORE = 'hordeweave.runs.v1';
@@ -76,7 +83,7 @@ let answers: Record<string, string> = {};
 let message = '';
 let messageT = 0;
 
-const runsDone = () => loadRuns().filter((r) => r.policy === 'human' && r.result !== 'quit');
+const runsDone = () => loadRuns().filter((r) => r.policy === 'human' && r.result !== 'quit' && r.build === BUILD);
 const scheduled = (): Setting | null => SCHEDULE[runsDone().length] ?? null;
 const nextSeed = () => (runsDone().length % 20) + 1;
 
@@ -172,12 +179,12 @@ function onKey(k: string) {
     return;
   }
   if (screen === 'questions') {
-    const q = QUESTIONS[qIndex];
+    const q = activeQuestions[qIndex];
     const i = Number(k) - 1;
     if (i >= 0 && i < q.options.length) {
       answers[q.id] = q.options[i];
       qIndex++;
-      if (qIndex >= QUESTIONS.length) {
+      if (qIndex >= activeQuestions.length) {
         sim.log.answers = answers;
         saveRun(sim.log);
         lastLog = sim.log;
@@ -189,6 +196,7 @@ function onKey(k: string) {
   if (screen === 'end') {
     if (k === 'Enter') {
       screen = 'title';
+      selected = scheduled() ?? selected;
       newDemo();
     } else if ((k === 'd' || k === 'D') && lastLog) download(`hordeweave-run-${lastLog.setting}-s${lastLog.seed}-${stamp()}.json`, lastLog);
     else if (k === 'l' || k === 'L') download(`hordeweave-runs-${stamp()}.json`, loadRuns());
@@ -236,6 +244,7 @@ function advance() {
       } else {
         qIndex = 0;
         answers = {};
+        activeQuestions = QUESTIONS.filter((q) => !q.settings || q.settings.includes(sim.setting));
         screen = 'questions';
       }
     }
@@ -379,8 +388,8 @@ function drawQuestions(u: number, ox: number, oy: number, w: number) {
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   const res = sim.log.result === 'clear' ? '3분을 버텼습니다' : '쓰러졌습니다';
   text(`${res} · ${mmss(sim.t)}`, ox + w / 2, oy + 80 * u, 18 * u, '#ffffff', 'center', 800);
-  const q = QUESTIONS[qIndex];
-  text(`질문 ${qIndex + 1}/${QUESTIONS.length}`, ox + w / 2, oy + 130 * u, 10 * u, '#9aa6c4', 'center', 600);
+  const q = activeQuestions[qIndex];
+  text(`질문 ${qIndex + 1}/${activeQuestions.length}`, ox + w / 2, oy + 130 * u, 10 * u, '#9aa6c4', 'center', 600);
   text(q.text, ox + w / 2, oy + 158 * u, 14 * u, '#ffe9a8', 'center', 800);
   q.options.forEach((o, i) => text(`[${i + 1}] ${o}`, ox + w / 2, oy + (198 + i * 24) * u, 13 * u, '#eef3ff', 'center', 600));
 }
@@ -398,7 +407,10 @@ function drawEnd(u: number, ox: number, oy: number, w: number) {
 
 // ---------- boot
 if (botParam) startRun();
-else newDemo();
+else {
+  selected = scheduled() ?? selected;
+  newDemo();
+}
 requestAnimationFrame(tick);
 
 // expose for debugging in the browser console

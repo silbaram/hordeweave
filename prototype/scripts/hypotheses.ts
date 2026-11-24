@@ -11,7 +11,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { BASELINE_POLICIES, runBot } from '../src/bots';
 import { BUILD, CFG } from '../src/config';
-import { analyze, DEFINITIONS, fmt, median, RunMetrics } from '../src/metrics';
+import { analyze, analyzeMoves, DEFINITIONS, fmt, median, MOVE_DEFINITIONS, RunMetrics } from '../src/metrics';
 import type { RunLog } from '../src/sim';
 
 const files: string[] = [];
@@ -32,12 +32,14 @@ for (const f of files) {
 }
 logs.sort((a, b) => a.startedAt.localeCompare(b.startedAt));
 const runs = logs.map((l, i) => ({ n: i + 1, log: l, m: analyze(l) }));
+/** proto-0.1 runs: the first test (herd_and_burst, readable_burst, move_reshapes_route before the retest) */
+const v1 = runs.filter((r) => r.log.build === "proto-0.1");
 const nn = (v: (number | null)[]) => v.filter((x): x is number => x !== null);
 const pct = (a: number | null, b: number | null) => (a === null || b === null || b === 0 ? null : ((a - b) / b) * 100);
 const count = (rs: typeof runs, q: string, a: string) => rs.filter((r) => r.log.answers?.[q] === a).length;
 
 console.log(`# Hordeweave hypothesis metrics`);
-console.log(`build ${BUILD}; human runs ${runs.length}; files ${files.length}`);
+console.log(`script build ${BUILD}; log builds ${[...new Set(logs.map((l) => l.build))].join(", ")}; human runs ${runs.length}; files ${files.length}`);
 console.log(`window ${CFG.analysis.windowStart}-${CFG.analysis.windowEnd}s; glow window ${CFG.analysis.glowWindow}s; min hits for ratio ${CFG.analysis.minHitsForRatio}`);
 console.log('\n## Definitions');
 for (const [k, v] of Object.entries(DEFINITIONS)) console.log(`- ${k}: ${v}`);
@@ -60,7 +62,7 @@ const botHits = Object.fromEntries(BASELINE_POLICIES.map((p) => [p, median(nn(bo
 const botBest = Math.max(...Object.values(botHits).filter((v): v is number => v !== null));
 
 // ---- herd_and_burst
-const none = runs.filter((r) => r.m.setting === 'none');
+const none = v1.filter((r) => r.m.setting === 'none');
 const noneVals = nn(none.map((r) => r.m.hitsPerPulse));
 const noneMed = median(noneVals);
 console.log('\n## herd_and_burst (no-move runs)');
@@ -75,10 +77,10 @@ console.log(`human runs with the same range-upgrade count as kite median: ${same
 console.log(`question herd_moment: 있었다 ${count(none, 'herd_moment', '있었다')}, 없었다 ${count(none, 'herd_moment', '없었다')} of ${none.length}`);
 
 // ---- readable_burst
-const first10 = runs.slice(0, 10);
+const first10 = v1.slice(0, 10);
 const kiteBySeed = new Map(bots.kite.map((m) => [m.seed, m.glowHitRatio]));
 console.log('\n## readable_burst (first 10 runs; all runs shown for reference)');
-for (const [label, rs] of [['first 10', first10], [`all ${runs.length}`, runs]] as const) {
+for (const [label, rs] of [['first 10', first10], [`all ${v1.length}`, v1]] as const) {
   console.log(`${label}: range_readable 몰랐다 ${count(rs, 'range_readable', '몰랐다')}/${rs.length}; saw_attacker 못 봤다 ${count(rs, 'saw_attacker', '못 봤다')}/${rs.length} (안 맞았다 ${count(rs, 'saw_attacker', '안 맞았다')})`);
 }
 let ratioRuns = 0;
@@ -117,7 +119,7 @@ console.log(`glow-ratio runs counted: ${ratioRuns}; runs meeting the ratio signa
 }
 
 // ---- move_reshapes_route
-const first12 = runs.slice(0, 12);
+const first12 = v1.slice(0, 12);
 console.log('\n## move_reshapes_route (first 12 runs)');
 const per: Record<string, { hits: number | null; gem: number | null; moves: number; esc: number; runs: number[] }> = {};
 for (const s of ['none', 'jump', 'teleport']) {
@@ -151,3 +153,25 @@ for (const s of ['jump', 'teleport']) {
 const allMoves = per.jump.moves + per.teleport.moves;
 const allEsc = per.jump.esc + per.teleport.esc;
 console.log(`escape share, jump+teleport: ${allMoves ? fmt((allEsc / allMoves) * 100, 1) + '%' : '-'} (${allEsc}/${allMoves})`);
+
+// ---- move_reshapes_route retest (proto-0.2: arrival shockwave)
+const v2 = runs.filter((r) => r.log.build === 'proto-0.2' && r.log.result !== 'quit');
+if (v2.length) {
+  console.log('\n## move_reshapes_route retest (proto-0.2)');
+  for (const [k, v] of Object.entries(MOVE_DEFINITIONS)) console.log(`- ${k}: ${v}`);
+  console.log(`runs: ${v2.map((r) => `#${r.n} ${r.m.setting}`).join(', ')}`);
+  for (const s of ['jump', 'teleport']) {
+    const rs = v2.filter((r) => r.m.setting === s);
+    const mm = rs.map((r) => analyzeMoves(r.log));
+    const moves = mm.reduce((a, m) => a + m.moves, 0);
+    const crowdN = mm.reduce((a, m) => a + m.crowdUses, 0);
+    const toward = mm.reduce((a, m) => a + m.towardUses, 0);
+    const attack = mm.reduce((a, m) => a + m.attackUses, 0);
+    const escapeAns = rs.filter((r) => r.log.answers?.move_use === '피하거나 빠져나갈 때').length;
+    const ans: Record<string, number> = {};
+    for (const r of rs) if (r.log.answers?.move_use) ans[r.log.answers.move_use] = (ans[r.log.answers.move_use] ?? 0) + 1;
+    console.log(
+      `${s.padEnd(9)} runs ${rs.length} (${rs.map((r) => r.n).join(',')}) | moves ${moves}, with crowd ${crowdN}, toward ${toward} -> toward share ${crowdN ? fmt(toward / crowdN) : '-'} | per-run toward ${mm.map((m) => (m.crowdUses ? fmt(m.towardUses / m.crowdUses) : '-')).join(', ')} | attack share ${moves ? fmt(attack / moves) : '-'} | shock hits/use median ${fmt(median(nn(mm.map((m) => m.shockHitsMedian))))} | move_use ${JSON.stringify(ans)} ('피하거나 빠져나갈 때' ${escapeAns}/${rs.length})`,
+    );
+  }
+}

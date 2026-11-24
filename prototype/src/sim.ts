@@ -47,6 +47,7 @@ export interface Pulse {
 
 export type Fx =
   | { kind: 'hit' | 'kill' | 'hurt' | 'pickup' | 'fire' | 'land' | 'levelup'; x: number; y: number }
+  | { kind: 'shock'; x: number; y: number; r: number }
   | { kind: 'jump' | 'teleport'; x: number; y: number; tx: number; ty: number };
 
 export interface PulseLog { t: number; x: number; y: number; radius: number; hits: number; kills: number }
@@ -60,6 +61,13 @@ export interface MoveLog {
   nearestEnemy: number;
   /** player was hit within analysis.escapeHitWindow seconds before use */
   hitWithin: boolean;
+  /** proto-0.2: enemies within analysis.crowdRadius of the start point */
+  crowdCount?: number;
+  /** proto-0.2: cosine between the move direction and the direction to that crowd's centre (null if no crowd) */
+  crowdDot?: number | null;
+  /** proto-0.2: enemies the arrival shockwave hit / killed (null until it bursts) */
+  shockHits?: number | null;
+  shockKills?: number | null;
 }
 export interface GemLog { dropT: number; pickT: number | null }
 export interface LevelLog { t: number; level: number; choice: UpgradeKind | null }
@@ -88,7 +96,7 @@ const r1 = (v: number) => Math.round(v * 10) / 10;
 const r3 = (v: number) => Math.round(v * 1000) / 1000;
 export const easeOutCubic = (k: number) => 1 - Math.pow(1 - k, 3);
 
-interface Jump { sx: number; sy: number; tx: number; ty: number; age: number; dur: number }
+interface Jump { sx: number; sy: number; tx: number; ty: number; age: number; dur: number; move: number }
 
 /** Deterministic game rules. No DOM; shared by the browser game and the headless bot baseline. */
 export class Sim {
@@ -235,6 +243,7 @@ export class Sim {
         p.jump = null;
         p.z = 0;
         this.emit({ kind: 'land', x: p.x, y: p.y });
+        this.shockwave(p.x, p.y, j.move);
       }
     } else if (p.moving) {
       p.x += ix * CFG.player.speed * dt;
@@ -253,6 +262,24 @@ export class Sim {
     const dist = kind === 'jump' ? CFG.move.jump.distance : CFG.move.teleport.distance;
     const tx = p.x + dx * dist;
     const ty = p.y + dy * dist;
+    // crowd around the start point, to tell "toward the horde" from "away from it"
+    let cx = 0;
+    let cy = 0;
+    let n = 0;
+    for (const e of this.enemies) {
+      if (Math.hypot(e.x - p.x, e.y - p.y) > CFG.analysis.crowdRadius) continue;
+      cx += e.x;
+      cy += e.y;
+      n++;
+    }
+    let crowdDot: number | null = null;
+    if (n > 0) {
+      const vx = cx / n - p.x;
+      const vy = cy / n - p.y;
+      const l = Math.hypot(vx, vy);
+      crowdDot = l > 1e-6 ? Math.round(((vx * dx + vy * dy) / l) * 1000) / 1000 : 0;
+    }
+    const move = this.log.moves.length;
     this.log.moves.push({
       t: r3(this.t),
       kind,
@@ -260,17 +287,42 @@ export class Sim {
       to: [r1(tx), r1(ty)],
       nearestEnemy: r1(Math.min(9999, this.nearestEnemyDist(p.x, p.y))),
       hitWithin: this.t - p.lastHitT <= CFG.analysis.escapeHitWindow,
+      crowdCount: n,
+      crowdDot,
+      shockHits: null,
+      shockKills: null,
     });
     if (kind === 'jump') {
-      p.jump = { sx: p.x, sy: p.y, tx, ty, age: 0, dur: CFG.move.jump.duration };
+      p.jump = { sx: p.x, sy: p.y, tx, ty, age: 0, dur: CFG.move.jump.duration, move };
       this.emit({ kind: 'jump', x: p.x, y: p.y, tx, ty });
     } else {
       this.emit({ kind: 'teleport', x: p.x, y: p.y, tx, ty });
       p.x = tx;
       p.y = ty;
       p.iframe = Math.max(p.iframe, CFG.move.teleport.invulnerable);
+      this.shockwave(tx, ty, move);
     }
     p.moveCd = CFG.move.cooldown;
+  }
+
+  /** Arrival shockwave: hits every enemy within its radius once, with the ring's current damage. */
+  private shockwave(x: number, y: number, move: number) {
+    const S = CFG.move.shockwave;
+    let hits = 0;
+    let kills = 0;
+    for (const e of this.enemies) {
+      if (e.hp <= 0) continue;
+      if (Math.hypot(e.x - x, e.y - y) > S.radius + CFG.enemy.radius) continue;
+      hits++;
+      if (this.damageEnemy(e, x, y, this.ring.damage * S.damageScale, S.knockback)) kills++;
+    }
+    this.emit({ kind: 'shock', x, y, r: S.radius });
+    const m = this.log.moves[move];
+    if (m) {
+      m.shockHits = hits;
+      m.shockKills = kills;
+    }
+    if (kills > 0) this.enemies = this.enemies.filter((e) => e.hp > 0);
   }
 
   private updateRing(dt: number) {
@@ -304,7 +356,7 @@ export class Sim {
         if (Math.hypot(e.x - pu.x, e.y - pu.y) <= cur + CFG.enemy.radius) {
           pu.hit.add(e.id);
           pu.hits++;
-          this.damageEnemy(e, pu);
+          if (this.damageEnemy(e, pu.x, pu.y, this.ring.damage, CFG.ring.knockback)) pu.kills++;
         }
       }
       if (k >= 1) {
@@ -316,19 +368,19 @@ export class Sim {
     if (this.enemies.some((e) => e.hp <= 0)) this.enemies = this.enemies.filter((e) => e.hp > 0);
   }
 
-  private damageEnemy(e: Enemy, pu: Pulse) {
-    e.hp -= this.ring.damage;
+  /** Damages and knocks back an enemy from (cx, cy). Returns true if this hit killed it. */
+  private damageEnemy(e: Enemy, cx: number, cy: number, dmg: number, knock: number): boolean {
+    e.hp -= dmg;
     e.flash = 0.1;
-    const d = Math.hypot(e.x - pu.x, e.y - pu.y) || 1;
-    e.kx += ((e.x - pu.x) / d) * CFG.ring.knockback;
-    e.ky += ((e.y - pu.y) / d) * CFG.ring.knockback;
+    const d = Math.hypot(e.x - cx, e.y - cy) || 1;
+    e.kx += ((e.x - cx) / d) * knock;
+    e.ky += ((e.y - cy) / d) * knock;
     this.emit({ kind: 'hit', x: e.x, y: e.y });
-    if (e.hp <= 0) {
-      this.kills++;
-      pu.kills++;
-      this.gems.push({ id: this.nextId++, x: e.x, y: e.y, dropT: this.t, value: CFG.enemy.xp, pulled: false });
-      this.emit({ kind: 'kill', x: e.x, y: e.y });
-    }
+    if (e.hp > 0) return false;
+    this.kills++;
+    this.gems.push({ id: this.nextId++, x: e.x, y: e.y, dropT: this.t, value: CFG.enemy.xp, pulled: false });
+    this.emit({ kind: 'kill', x: e.x, y: e.y });
+    return true;
   }
 
   private perimeterPoint(): [number, number] {

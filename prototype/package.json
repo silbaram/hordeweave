@@ -9,7 +9,8 @@
     "typecheck": "tsc --noEmit",
     "baseline": "tsx scripts/baseline.ts",
     "summarize": "tsx scripts/summarize.ts",
-    "hypotheses": "tsx scripts/hypotheses.ts"
+    "hypotheses": "tsx scripts/hypotheses.ts",
+    "movebaseline": "tsx scripts/movebaseline.ts"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",

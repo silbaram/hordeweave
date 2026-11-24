@@ -1,6 +1,6 @@
 {
- "build": "proto-0.1",
- "generated": "2026-11-24T14:18:40.897Z",
+ "build": "proto-0.2",
+ "generated": "2026-11-24T14:45:17.537Z",
  "setting": "none",
  "seeds": "1..20",
  "definitions": {
@@ -15,7 +15,9 @@
   "glowWindow": 0.6,
   "minHitsForRatio": 5,
   "escapeHitWindow": 0.5,
-  "escapeDistanceTiles": 1.5
+  "escapeDistanceTiles": 1.5,
+  "attackUseHits": 3,
+  "crowdRadius": 160
  },
  "baseline_policies": [
   "idle",

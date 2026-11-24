@@ -3,7 +3,7 @@
  * (the brief in design/concepts.json is the source of the test criteria, not this file).
  * Distances are world pixels; the view is 640x360 world pixels.
  */
-export const BUILD = 'proto-0.1';
+export const BUILD = 'proto-0.2';
 
 export const CFG = {
   runSeconds: 180,
@@ -52,6 +52,8 @@ export const CFG = {
     cooldown: 2.4,
     jump: { distance: 104, duration: 0.36, height: 22, invulnerable: true },
     teleport: { distance: 96, invulnerable: 0.12 },
+    /** proto-0.2: a shockwave bursts where the jump lands / the teleport arrives */
+    shockwave: { radius: 48, damageScale: 1, knockback: 200 },
   },
   /** Metric definitions shared by the game log summary and the bot baseline (see brief). */
   analysis: {
@@ -61,6 +63,10 @@ export const CFG = {
     minHitsForRatio: 5,
     escapeHitWindow: 0.5,
     escapeDistanceTiles: 1.5,
+    /** proto-0.2: a special move counts as an attack use when its shockwave hits at least this many enemies */
+    attackUseHits: 3,
+    /** proto-0.2: enemies within this distance of the start point form the crowd whose centre gives the "toward" direction */
+    crowdRadius: 160,
   },
 };
 

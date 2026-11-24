@@ -19,11 +19,12 @@ interface Particle {
   homing?: boolean;
 }
 interface Burst {
-  kind: 'hit' | 'fire' | 'teleport' | 'land' | 'levelup' | 'pickup';
+  kind: 'hit' | 'fire' | 'teleport' | 'land' | 'levelup' | 'pickup' | 'shock';
   x: number;
   y: number;
   age: number;
   max: number;
+  r?: number;
 }
 interface Flake { x: number; y: number; z: number; sway: number }
 
@@ -119,6 +120,10 @@ export class Renderer {
           break;
         case 'levelup':
           this.bursts.push({ kind: 'levelup', x: f.x, y: f.y, age: 0, max: 0.6 });
+          break;
+        case 'shock':
+          this.bursts.push({ kind: 'shock', x: f.x, y: f.y, age: 0, max: 0.22, r: f.r });
+          this.sparks(f.x, f.y - 2, 8, ['#ffffff', '#bff4ff', '#dfe8f5'], 70, 0.25);
           break;
         case 'jump':
           this.sparks(f.x, f.y, 5, ['#dfe8f5'], 35, 0.25);
@@ -265,6 +270,18 @@ export class Renderer {
         s.stroke();
       }
     }
+    for (const bu of this.bursts) {
+      if (bu.kind !== 'shock') continue;
+      // floor flash under the shockwave
+      const a = 1 - bu.age / bu.max;
+      const r = (bu.r ?? 40) * easeOutCubic(Math.min(1, bu.age / (bu.max * 0.6)));
+      const g = s.createRadialGradient(bu.x, bu.y, 0, bu.x, bu.y, r + 4);
+      g.addColorStop(0, `rgba(200, 240, 255, ${0.25 * a})`);
+      g.addColorStop(1, 'rgba(120, 200, 255, 0)');
+      s.fillStyle = g;
+      circle(s, bu.x, bu.y, r + 4);
+      s.fill();
+    }
     if (charge > 0) {
       const g = s.createRadialGradient(p.x, p.y, 0, p.x, p.y, 10 + 16 * charge);
       g.addColorStop(0, `rgba(120, 200, 255, ${0.35 * charge})`);
@@ -281,6 +298,20 @@ export class Renderer {
     s.strokeStyle = `rgba(185, 230, 255, ${0.16 + 0.5 * charge})`;
     circle(s, Math.round(p.x) + 0.5, Math.round(p.y) + 0.5, sim.ring.radius);
     s.stroke();
+    // landing marker: where the special move would arrive and how wide its shockwave is
+    if (sim.setting !== 'none' && p.moveCd <= 0 && !p.jump) {
+      const dist = sim.setting === 'jump' ? CFG.move.jump.distance : CFG.move.teleport.distance;
+      const lx = Math.round(p.x + p.fx * dist) + 0.5;
+      const ly = Math.round(p.y + p.fy * dist) + 0.5;
+      s.setLineDash([1, 3]);
+      s.strokeStyle = 'rgba(235, 245, 255, 0.45)';
+      circle(s, lx, ly, CFG.move.shockwave.radius);
+      s.stroke();
+      s.setLineDash([]);
+      s.fillStyle = 'rgba(235, 245, 255, 0.45)';
+      s.fillRect(Math.round(lx - 2), Math.round(ly), 5, 1);
+      s.fillRect(Math.round(lx), Math.round(ly - 2), 1, 5);
+    }
     s.setLineDash([]);
 
     // ---- gems
@@ -368,6 +399,23 @@ export class Renderer {
         l.fillStyle = g;
         const w = 3 + 6 * a;
         l.fillRect(Math.round(bu.x - w / 2), Math.round(bu.y - 40), Math.round(w), 40);
+      } else if (bu.kind === 'shock') {
+        // small, fast ring: crisp white edge = the real hit radius, soft band behind it
+        const r = (bu.r ?? 40) * easeOutCubic(Math.min(1, bu.age / (bu.max * 0.6)));
+        l.strokeStyle = `rgba(90, 170, 255, ${0.45 * a})`;
+        l.lineWidth = 6;
+        circle(l, bu.x, bu.y, Math.max(0, r - 2));
+        l.stroke();
+        l.strokeStyle = `rgba(245, 252, 255, ${0.95 * a})`;
+        l.lineWidth = 2;
+        circle(l, bu.x, bu.y, r);
+        l.stroke();
+        const g = l.createRadialGradient(bu.x, bu.y - 3, 0, bu.x, bu.y - 3, 14);
+        g.addColorStop(0, `rgba(255, 255, 255, ${0.8 * a})`);
+        g.addColorStop(1, 'rgba(140, 210, 255, 0)');
+        l.fillStyle = g;
+        circle(l, bu.x, bu.y - 3, 14);
+        l.fill();
       } else if (bu.kind === 'pickup') {
         l.fillStyle = `rgba(140, 255, 120, ${0.7 * a})`;
         circle(l, bu.x, bu.y - 2, 2 + 3 * (1 - a));

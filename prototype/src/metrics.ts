@@ -81,3 +81,42 @@ export function analyze(log: RunLog): RunMetrics {
 }
 
 export const fmt = (v: number | null | undefined, d = 2) => (v === null || v === undefined ? '-' : v.toFixed(d));
+
+/** proto-0.2 special-move metrics (move_reshapes_route retest). */
+export const MOVE_DEFINITIONS = {
+  attack_share: `공격 사용 비율: 특수 이동 중 도착 충격파가 적을 ${CFG.analysis.attackUseHits}마리 이상 맞힌 사용의 비율(설정의 모든 사용을 합쳐 셈)`,
+  shock_hits_per_use: '충격파 한 번당 맞힌 적 수: 판마다 사용별 맞힌 수의 중앙값, 설정 값은 판별 값의 중앙값',
+  toward_share: `무리 쪽 사용 비율: 출발점에서 ${CFG.analysis.crowdRadius}px 안의 적이 1마리 이상일 때 쓴 사용 중, 이동 방향과 그 적들의 중심 방향의 코사인이 0보다 큰 사용의 비율`,
+};
+
+export interface MoveMetrics {
+  policy: string;
+  setting: string;
+  seed: number;
+  result: string | null;
+  duration: number;
+  moves: number;
+  attackUses: number;
+  shockHitsMedian: number | null;
+  crowdUses: number;
+  towardUses: number;
+  hitsPerPulse: number | null;
+}
+
+export function analyzeMoves(log: RunLog): MoveMetrics {
+  const shock = log.moves.map((m) => m.shockHits).filter((v): v is number => typeof v === 'number');
+  const crowdMoves = log.moves.filter((m) => (m.crowdCount ?? 0) > 0 && typeof m.crowdDot === 'number');
+  return {
+    policy: log.policy,
+    setting: log.setting,
+    seed: log.seed,
+    result: log.result,
+    duration: log.duration,
+    moves: log.moves.length,
+    attackUses: shock.filter((h) => h >= CFG.analysis.attackUseHits).length,
+    shockHitsMedian: median(shock),
+    crowdUses: crowdMoves.length,
+    towardUses: crowdMoves.filter((m) => (m.crowdDot as number) > 0).length,
+    hitsPerPulse: analyze(log).hitsPerPulse,
+  };
+}
