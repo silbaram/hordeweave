@@ -1,0 +1,157 @@
+{
+  "playtests": [
+    {
+      "id": "pt_20261123_1",
+      "date": "2026-11-23",
+      "concept": "hordeweave",
+      "build": "c91ca48 + 커밋 안 한 prototype/ (src sha256 0c4f6a27)",
+      "game_build": "proto-0.1",
+      "players": ["self"],
+      "runs": 3,
+      "started_at": "2026-11-23T13:43:29.996Z",
+      "logs": [
+        "playtests/pt_20261123_1/hordeweave-run-none-s1-2026-11-23T14-03-40.json",
+        "playtests/pt_20261123_1/hordeweave-run-jump-s2-2026-11-23T14-07-46.json",
+        "playtests/pt_20261123_1/hordeweave-run-teleport-s3-2026-11-23T14-11-31.json"
+      ],
+      "excluded_runs": {
+        "herd_and_burst": { "runs": 2, "reason": "test가 특수 이동 없는 판만 센다(점프 1판, 순간이동 1판)" }
+      },
+      "observations": [
+        {
+          "hypothesis": "herd_and_burst",
+          "metric": "특수 이동 없는 판의 60~180초 고리 한 번당 맞힌 적 수(판별 중앙값), 기준선 봇 최고값, 판 끝 질문 herd_moment",
+          "value": "특수 이동 없는 1판(1번째): 16.00, 기준선 봇 최고 3.00(kite), 질문 '없었다' 1 / 1판",
+          "n": 1,
+          "source": "playtests/pt_20261123_1/summary.txt",
+          "note": "[계산: prototype/scripts/hypotheses.ts]"
+        },
+        {
+          "hypothesis": "readable_burst",
+          "metric": "판 끝 질문 range_readable·saw_attacker, 판별 잔광 피격 비율과 같은 시드 kite 봇 비율",
+          "value": "3판: '몰랐다' 0/3, '못 봤다' 0/3. 잔광 피격 비율 0.24, 0.30, 0.00(같은 시드 kite 0.40, 0.40, 0.41), 신호 판 0",
+          "n": 3,
+          "source": "playtests/pt_20261123_1/summary.txt",
+          "note": "[계산: prototype/scripts/hypotheses.ts]"
+        },
+        {
+          "hypothesis": "move_reshapes_route",
+          "metric": "설정별 고리 한 번당 맞힌 적 수, 보석 회수 시간, 특수 이동 중 탈출 비율",
+          "value": "없음·점프·순간이동 1판씩: 고리 한 번당 맞힌 적 16.00 / 13.50 / 18.00, 보석 회수 시간 15.47 / 11.27 / 10.47초, 탈출 비율 점프 90.5%(19/21), 순간이동 83.3%(15/18)",
+          "n": 3,
+          "source": "playtests/pt_20261123_1/summary.txt",
+          "note": "[계산: prototype/scripts/hypotheses.ts]"
+        }
+      ],
+      "notes": [
+        {
+          "kind": "deviation",
+          "text": "판정 잣대(구간, 문턱, 판 수)를 플레이 전에 정하지 않았다. 13판을 모두 마친 뒤, 지표 결과를 보기 전인 2026-11-24에 사용자가 제안값 그대로 확정했다. 플레이 중에는 지표를 보지 않았다(게임이 판 끝에 시간·레벨·처치만 보인다)"
+        },
+        {
+          "kind": "observation",
+          "text": "플레이 전 화면 문구 점검(가설의 말이 화면에 보이는지 인용 표로 확인)은 하지 않았다. 판 끝 질문 문장은 브리프 test 문장과 같다"
+        }
+      ]
+    },
+    {
+      "id": "pt_20261124_1",
+      "date": "2026-11-24",
+      "concept": "hordeweave",
+      "build": "c91ca48 + 커밋 안 한 prototype/ (src sha256 0c4f6a27)",
+      "game_build": "proto-0.1",
+      "players": ["self"],
+      "runs": 10,
+      "started_at": "2026-11-24T13:05:25.196Z",
+      "logs": [
+        "playtests/pt_20261124_1/hordeweave-run-none-s4-2026-11-24T13-08-54.json",
+        "playtests/pt_20261124_1/hordeweave-run-teleport-s5-2026-11-24T13-11-59.json",
+        "playtests/pt_20261124_1/hordeweave-run-jump-s6-2026-11-24T13-15-21.json",
+        "playtests/pt_20261124_1/hordeweave-run-none-s7-2026-11-24T13-18-45.json",
+        "playtests/pt_20261124_1/hordeweave-run-jump-s8-2026-11-24T13-22-13.json",
+        "playtests/pt_20261124_1/hordeweave-run-teleport-s9-2026-11-24T13-27-28.json",
+        "playtests/pt_20261124_1/hordeweave-run-none-s10-2026-11-24T13-29-44.json",
+        "playtests/pt_20261124_1/hordeweave-run-teleport-s11-2026-11-24T13-39-12.json",
+        "playtests/pt_20261124_1/hordeweave-run-jump-s12-2026-11-24T13-56-55.json",
+        "playtests/pt_20261124_1/hordeweave-run-none-s13-2026-11-24T14-00-27.json"
+      ],
+      "excluded_runs": {
+        "herd_and_burst": { "runs": 6, "reason": "test가 특수 이동 없는 판만 센다(점프 3판, 순간이동 3판)" },
+        "readable_burst": { "runs": 3, "reason": "test의 10판(플레이 순서 앞 10판)만 센다. 11~13번째 판은 계획 밖이라 뺐다(그 3판도 '몰랐다'·'못 봤다' 0)" },
+        "move_reshapes_route": { "runs": 1, "reason": "test의 12판(4묶음)만 센다. 13번째 판(특수 이동 없음)은 herd_and_burst의 다섯째 판이다" }
+      },
+      "observations": [
+        {
+          "hypothesis": "herd_and_burst",
+          "metric": "특수 이동 없는 판의 60~180초 고리 한 번당 맞힌 적 수(판별 중앙값의 중앙값), 기준선 봇 최고값, 범위 강화 횟수, 판 끝 질문 herd_moment",
+          "value": "특수 이동 없는 5판(1·4·7·10·13번째) 판별 16.00, 13.00, 10.00, 13.00, 7.00, 중앙값 13.00. 기준선 봇 kite 3.00(idle·random은 60초 전에 쓰러져 값 없음), 사람 값이 333.3% 높다. 범위 강화 3, 3, 1, 3, 0회(kite 중앙값 1회와 같은 7번째 판 10.00). 질문 '있었다' 4, '없었다' 1 / 5판. 60초 전에 쓰러진 판 0",
+          "n": 5,
+          "source": "playtests/pt_20261124_1/summary.txt",
+          "note": "[계산: prototype/scripts/hypotheses.ts] pt_20261123_1 + pt_20261124_1 합침"
+        },
+        {
+          "hypothesis": "readable_burst",
+          "metric": "앞 10판의 판 끝 질문 range_readable·saw_attacker, 판별 잔광 피격 비율과 같은 시드 kite 봇 비율",
+          "value": "앞 10판: '몰랐다' 0/10, '못 봤다' 0/10('안 맞았다' 0). 잔광 피격 비율 10판 모두 값 있음, 1.5배 이상이면서 kite보다 높은 판 0(판별 최고 0.45). 합친 잔광 피격 비율 0.22, kite 중앙값 0.30. 13판 전체도 '몰랐다' 0/13, '못 봤다' 0/13",
+          "n": 10,
+          "source": "playtests/pt_20261124_1/summary.txt",
+          "note": "[계산: prototype/scripts/hypotheses.ts] pt_20261123_1 + pt_20261124_1 합침"
+        },
+        {
+          "hypothesis": "move_reshapes_route",
+          "metric": "앞 12판의 설정별 고리 한 번당 맞힌 적 수 중앙값, 보석 회수 시간 중앙값, 특수 이동 중 탈출 비율",
+          "value": "설정마다 4판. 고리 한 번당 맞힌 적: 없음 13.00, 점프 11.00(-15.4%), 순간이동 9.00(-30.8%). 보석 회수 시간: 없음 9.53초, 점프 2.82초(-70.4%), 순간이동 2.05초(-78.4%). 탈출 비율: 점프 71.9%(46/64), 순간이동 79.2%(42/53), 둘을 합쳐 75.2%(88/117). 탈출로 센 사용 중 직전 0.5초 안에 피격한 것은 점프 3, 순간이동 3이고 나머지(점프 43, 순간이동 39)는 가장 가까운 적이 48px 이내였던 사용",
+          "n": 12,
+          "source": "playtests/pt_20261124_1/summary.txt",
+          "note": "[계산: prototype/scripts/hypotheses.ts] pt_20261123_1 + pt_20261124_1 합침"
+        }
+      ],
+      "notes": [
+        {
+          "kind": "deviation",
+          "text": "판정 잣대(구간, 문턱, 판 수)를 플레이 전에 정하지 않았다. 13판을 모두 마친 뒤, 지표 결과를 보기 전인 2026-11-24에 사용자가 제안값 그대로 확정했다. 플레이 중에는 지표를 보지 않았다"
+        },
+        {
+          "kind": "observation",
+          "hypotheses": ["move_reshapes_route"],
+          "text": "보석 회수 시간은 특수 이동 없는 판에서도 판 순서대로 줄었다(1·4·7·10·13번째 판 15.47, 9.88, 9.18, 2.19, 0.87초). 계획한 순서에서 각 묶음의 첫 판은 늘 특수 이동 없는 판이었다"
+        },
+        {
+          "kind": "observation",
+          "hypotheses": ["readable_burst"],
+          "text": "판 끝 질문 range_readable은 13판 모두 '알았다', saw_attacker는 13판 모두 '봤다'였다. 같은 질문을 판마다 되풀이했고 플레이한 사람이 만든 사람과 같은 쪽이다"
+        }
+      ]
+    }
+  ],
+  "verdicts": [
+    {
+      "concept": "hordeweave",
+      "hypothesis": "herd_and_burst",
+      "result": "holds",
+      "sessions": ["pt_20261123_1", "pt_20261124_1"],
+      "reason": "특수 이동 없는 5판(1·4·7·10·13번째)의 60~180초 고리 한 번당 맞힌 적 수 판별 값 16.00, 13.00, 10.00, 13.00, 7.00의 중앙값 13.00이 값이 있는 유일한 기준선 봇 kite 3.00(idle·random은 60초 전에 쓰러져 값 없음)의 1.2배인 3.60보다 높다(+333.3%). 판 끝 질문 '없었다'는 5판 중 1판으로 3판에 못 미친다. 두 신호 모두 나오지 않았고 자기 보고만이 아니라 로그 지표도 신호를 내지 않았다. test가 적은 범위 강화의 영향은 kite 중앙값과 같은 1회인 7번째 판 10.00, 0회인 13번째 판 7.00도 3.60보다 높아 갈랐다. 같은 시드 kite 값(시드 1·4·7·10·13: 3, 0, 8, 2, 0)보다도 판마다 높다. 60초 전에 쓰러진 판 0. 중앙값은 판별 중앙값의 중앙값으로 읽었다. 절차 이탈(판정 잣대를 13판 뒤, 지표 결과를 보기 전에 확정, 플레이 중 지표 안 봄)은 판정을 바꾸지 않는다.",
+      "criteria": "2471cd62",
+      "status": "approved"
+    },
+    {
+      "concept": "hordeweave",
+      "hypothesis": "readable_burst",
+      "result": "unknown",
+      "sessions": ["pt_20261123_1", "pt_20261124_1"],
+      "reason": "적힌 신호는 나오지 않았다. 앞 10판의 판 끝 질문은 '몰랐다' 0/10, '못 봤다' 0/10으로 3판에 못 미치고, 잔광 피격 비율은 10판 모두 값이 있으며 판별 최고 0.45(합친 값 0.22)로 1.5배에 못 미친다. 그러나 로그 지표가 신호를 내지 않은 것은 test가 적은 다른 까닭(고리가 적을 밀어내 잔광 구간 피격이 원래 낮다)으로도 설명된다. 화면을 보지 않는 기준선 kite 봇도 같은 시드 1~10에서 0.00~0.73(시드 1~20 최고 0.98)이고 idle·random·circle 60판도 최고 1.08로, 봇 80판이 모두 1.5배에 못 미친다. 화면을 읽지 않아도 이 지표는 신호를 내지 않으므로 기록으로 읽힘과 가를 수 없다. 남는 근거는 판 끝 질문뿐이고, 자기 보고만으로는 버팀을 내지 않는다(같은 질문을 만든 사람이 13판 되풀이해 답했다고 기록됨). 절차 이탈(잣대를 플레이 뒤, 결과를 보기 전에 확정)은 판정을 바꾸지 않는다.",
+      "next_needs": "잔광 피격 비율 1.5배 문턱은 화면을 보지 않는 기준선 봇 80판이 모두 넘지 못해(최고 1.08) 읽힘을 가르지 못한다. 사용자가 정한다: 화면을 읽을 때와 읽지 않을 때 값이 갈리는 행동·로그 지표와 문턱을, 기준선 봇 값이 그 문턱의 어느 쪽에 있는지 먼저 확인한 뒤 플레이 전에 test에 적는다. 사용자가 정한다: 만든 사람이 같은 질문에 되풀이해 답하는 기울기를 test에 적을지, 다른 플레이어를 둘지. 다음 세션에서 기록할 것: 새 지표에 필요한 판 기록과 같은 시드의 봇 값.",
+      "criteria": "b64796bd",
+      "status": "approved"
+    },
+    {
+      "concept": "hordeweave",
+      "hypothesis": "move_reshapes_route",
+      "result": "refuted",
+      "sessions": ["pt_20261123_1", "pt_20261124_1"],
+      "reason": "앞 12판(설정마다 4판, 정한 순서대로 4묶음)에서 특수 이동 사용 중 탈출 비율이 점프 71.9%(46/64), 순간이동 79.2%(42/53), 합쳐 75.2%(88/117)로 설정별로도 합쳐서도 70% 이상이라 둘째 신호가 나왔다. 그래서 두 설정 모두 틀림이다. 점프는 64건 중 70%인 45건을 1건 넘는다. 탈출 88건 중 82건(점프 43, 순간이동 39)은 직전 0.5초 피격 없이 가장 가까운 적이 48px 이내였던 것만으로 셌고, 직전 피격은 점프 3, 순간이동 3이다. 기록에 탈출 판정을 다른 까닭으로 설명하는 것은 없다. 첫째 신호(두 지표 모두 10% 넘게 다르지 않음)는 나오지 않았다: 고리 한 번당 맞힌 적 점프 -15.4%, 순간이동 -30.8%, 보석 회수 시간 -70.4%, -78.4%. 맞힌 적 수는 특수 이동 판에서 줄었다(주장의 '적 무리 옆으로 자리를 바꿈'과 반대 방향일 수 있으나 신호는 방향을 묻지 않는다). 보석 회수 시간의 차이는 기록된 순서 효과(각 묶음 첫 판이 늘 특수 이동 없음, 그 판들이 15.47→0.87초로 줄어듦)와 가를 수 없지만 틀림은 둘째 신호로 나오므로 판정을 바꾸지 않는다. 절차 이탈(잣대를 플레이 뒤, 결과를 보기 전에 확정)은 판정을 바꾸지 않는다.",
+      "criteria": "d7918a9c",
+      "status": "approved"
+    }
+  ]
+}

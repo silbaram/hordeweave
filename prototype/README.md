@@ -1,0 +1,45 @@
+# Hordeweave 첫 3분 프로토타입
+
+`docs/plans/2D_뱀서류_게임_기획_v0.3.md`의 '첫 3분 프로토타입'을 웹으로 만든 시험판이다. 브리프와 가설은 `design/concepts.json`의 `hordeweave`에 있다. 가설 확인이 끝나면 버려도 되는 코드다.
+
+## 실행
+
+```powershell
+cd prototype
+npm install
+npm run dev
+```
+
+브라우저에서 http://localhost:5173 을 연다.
+
+- 이동: WASD 또는 방향키 · 특수 이동: Space(이동 방향으로) · 일시정지: Esc
+- 레벨업: 1/2/3 또는 카드 클릭
+- 타이틀에서 1/2/3으로 설정(특수 이동 없음/점프/순간이동)을 고르고 Enter로 시작한다.
+
+## 플레이 기록
+
+- 타이틀에 브리프의 순서(없음→점프→순간이동, 없음→순간이동→점프를 번갈아 4묶음, 마지막에 없음 1판, 모두 13판)에서 다음 차례가 표시된다. 다른 설정으로 시작하면 기록에 `deviation`으로 남는다.
+- 판이 끝나면 질문 세 개를 묻는다. 문장은 브리프와 같다.
+- 판 기록은 브라우저(localStorage)에 쌓인다. 타이틀에서 **L**을 눌러 모두 내려받는다. 브라우저 데이터를 지우면 사라지므로 자주 내려받는다.
+- 플레이 중에는 지표를 보여 주지 않는다(결과를 보면 행동이 바뀐다).
+
+## 지표와 기준선
+
+```powershell
+npm run baseline              # 봇 기준선(시드 1~20) → ../reports/baseline.json
+npm run summarize -- <내려받은 기록.json>
+```
+
+지표 정의는 `src/metrics.ts`의 `DEFINITIONS`에 있고 두 스크립트가 출력에 찍는다. 조정할 수 있는 수치는 모두 `src/config.ts`에 있다.
+
+보는 용도로 봇 판을 띄우려면 `?bot=circle&seed=3`(idle, kite, random, circle)을 붙인다.
+
+## 파일
+
+| 파일 | 내용 |
+|---|---|
+| `src/sim.ts` | 규칙(DOM 없음, 시드 고정). 게임과 봇이 같이 쓴다 |
+| `src/render.ts`, `src/sprites.ts` | 640×360 도트 렌더, 빛 레이어·블룸·틸트시프트, 읽힘 보정 |
+| `src/main.ts` | 화면 흐름, 입력, 질문, 기록 저장 |
+| `src/bots.ts`, `src/metrics.ts` | 기준선 봇과 지표 |
+| `scripts/` | 기준선, 기록 요약 |

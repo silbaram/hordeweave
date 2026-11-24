@@ -1,0 +1,484 @@
+import { CFG } from './config';
+import { hash2, Rng } from './rng';
+import { easeOutCubic, Sim } from './sim';
+import { buildSprites, Sprite, Sprites } from './sprites';
+
+const W = CFG.view.w;
+const H = CFG.view.h;
+
+interface Particle {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  life: number;
+  max: number;
+  color: string;
+  size: number;
+  /** motes fly toward the player instead of using velocity */
+  homing?: boolean;
+}
+interface Burst {
+  kind: 'hit' | 'fire' | 'teleport' | 'land' | 'levelup' | 'pickup';
+  x: number;
+  y: number;
+  age: number;
+  max: number;
+}
+interface Flake { x: number; y: number; z: number; sway: number }
+
+function layer(w = W, h = H) {
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const x = c.getContext('2d')!;
+  x.imageSmoothingEnabled = false;
+  return [c, x] as const;
+}
+
+function circle(ctx: CanvasRenderingContext2D, x: number, y: number, r: number) {
+  ctx.beginPath();
+  ctx.arc(x, y, Math.max(0, r), 0, Math.PI * 2);
+}
+
+/**
+ * Draws the game at 640x360 and scales it up with nearest-neighbour.
+ * Order follows the brief: ground -> floor light/afterglow (under bodies) -> bodies ->
+ * ring edge, sparks (light layer + bloom) -> readability pass (player and near enemies
+ * redrawn over the light) -> depth haze, tilt-shift, vignette.
+ */
+export class Renderer {
+  private scene = layer();
+  private light = layer();
+  private bloom = layer();
+  private tilt = layer();
+  private ground: CanvasPattern;
+  private sp: Sprites;
+  private parts: Particle[] = [];
+  private bursts: Burst[] = [];
+  private flakes: Flake[] = [];
+  private rng = new Rng(777);
+  private hurt = 0;
+  private time = 0;
+  private lastCam: [number, number] | null = null;
+  /** turn off to compare against the readability pass (debug key) */
+  readabilityPass = true;
+
+  constructor() {
+    this.sp = buildSprites();
+    this.ground = this.makeGround();
+    for (let i = 0; i < 70; i++) {
+      this.flakes.push({ x: this.rng.range(0, W), y: this.rng.range(0, H), z: this.rng.range(0.3, 1), sway: this.rng.range(0, 6) });
+    }
+  }
+
+  private makeGround(): CanvasPattern {
+    const [c, x] = layer(128, 128);
+    const r = new Rng(31);
+    x.fillStyle = '#7f92ae';
+    x.fillRect(0, 0, 128, 128);
+    const tones = ['#7689a6', '#8597b3', '#8b9eba', '#7a8eab'];
+    for (let i = 0; i < 1600; i++) {
+      x.fillStyle = tones[i % tones.length];
+      x.fillRect(Math.floor(r.range(0, 128)), Math.floor(r.range(0, 128)), 1, 1);
+    }
+    for (let i = 0; i < 26; i++) {
+      x.fillStyle = '#93a6c2';
+      x.fillRect(Math.floor(r.range(0, 120)), Math.floor(r.range(0, 128)), Math.floor(r.range(3, 9)), 1);
+    }
+    for (let i = 0; i < 30; i++) {
+      x.fillStyle = '#c7d5e8';
+      x.fillRect(Math.floor(r.range(0, 128)), Math.floor(r.range(0, 128)), 1, 1);
+    }
+    return this.scene[1].createPattern(c, 'repeat')!;
+  }
+
+  /** Turn simulation events into visual bursts and particles. */
+  consume(sim: Sim) {
+    for (const f of sim.fx) {
+      switch (f.kind) {
+        case 'fire':
+          this.bursts.push({ kind: 'fire', x: f.x, y: f.y, age: 0, max: 0.18 });
+          break;
+        case 'hit':
+          this.bursts.push({ kind: 'hit', x: f.x, y: f.y - 5, age: 0, max: 0.12 });
+          this.sparks(f.x, f.y - 5, 2, ['#ffffff', '#bff4ff'], 50, 0.18);
+          break;
+        case 'kill':
+          this.sparks(f.x, f.y - 5, 7, ['#b48cff', '#8ff3ff', '#ffffff'], 80, 0.35);
+          break;
+        case 'hurt':
+          this.hurt = 0.25;
+          break;
+        case 'pickup':
+          this.bursts.push({ kind: 'pickup', x: f.x, y: f.y, age: 0, max: 0.15 });
+          break;
+        case 'land':
+          this.bursts.push({ kind: 'land', x: f.x, y: f.y, age: 0, max: 0.25 });
+          this.sparks(f.x, f.y, 6, ['#dfe8f5', '#b9c8dc'], 40, 0.3);
+          break;
+        case 'levelup':
+          this.bursts.push({ kind: 'levelup', x: f.x, y: f.y, age: 0, max: 0.6 });
+          break;
+        case 'jump':
+          this.sparks(f.x, f.y, 5, ['#dfe8f5'], 35, 0.25);
+          break;
+        case 'teleport':
+          this.bursts.push({ kind: 'teleport', x: f.x, y: f.y, age: 0, max: 0.3 });
+          this.bursts.push({ kind: 'teleport', x: f.tx, y: f.ty, age: 0, max: 0.3 });
+          this.sparks(f.tx, f.ty - 8, 8, ['#8ff3ff', '#ffffff'], 60, 0.3);
+          break;
+      }
+    }
+    sim.fx.length = 0;
+  }
+
+  private sparks(x: number, y: number, n: number, colors: string[], speed: number, life: number) {
+    for (let i = 0; i < n; i++) {
+      const a = this.rng.range(0, Math.PI * 2);
+      const s = this.rng.range(0.4, 1) * speed;
+      this.parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 10, life, max: life, color: colors[i % colors.length], size: this.rng.next() < 0.3 ? 2 : 1 });
+    }
+  }
+
+  /** Advance visuals by one simulation step (frozen while the game is paused). */
+  update(dt: number, sim: Sim) {
+    this.time += dt;
+    this.hurt = Math.max(0, this.hurt - dt);
+    const p = sim.player;
+    // light gathering: motes fly into the caster before the ring fires
+    if (sim.charge > 0) {
+      for (let i = 0; i < 2; i++) {
+        const a = this.rng.range(0, Math.PI * 2);
+        const r = this.rng.range(24, 46);
+        const life = Math.max(0.08, sim.ring.timer);
+        this.parts.push({ x: p.x + Math.cos(a) * r, y: p.y - 6 + Math.sin(a) * r * 0.8, vx: 0, vy: 0, life, max: life, color: i ? '#7fd0ff' : '#d6f6ff', size: 1, homing: true });
+      }
+    }
+    for (const q of this.parts) {
+      q.life -= dt;
+      if (q.homing) {
+        const k = Math.min(1, dt / Math.max(dt, q.life + dt));
+        q.x += (p.x - q.x) * k;
+        q.y += (p.y - 6 - q.y) * k;
+      } else {
+        q.x += q.vx * dt;
+        q.y += q.vy * dt;
+        q.vx *= 0.92;
+        q.vy = q.vy * 0.92 + 40 * dt;
+      }
+    }
+    this.parts = this.parts.filter((q) => q.life > 0);
+    for (const b of this.bursts) b.age += dt;
+    this.bursts = this.bursts.filter((b) => b.age < b.max);
+  }
+
+  private drawSprite(ctx: CanvasRenderingContext2D, s: Sprite, x: number, y: number, opts: { flip?: boolean; white?: boolean; outline?: boolean } = {}) {
+    const dx = Math.round(x - s.w / 2);
+    const dy = Math.round(y - s.h + 1);
+    if (opts.outline) ctx.drawImage(s.outline, dx - 1, dy - 1);
+    ctx.drawImage(opts.white ? s.white : opts.flip ? s.flip : s.img, dx, dy);
+  }
+
+  private shadow(ctx: CanvasRenderingContext2D, x: number, y: number, rx: number) {
+    ctx.fillStyle = 'rgba(18, 22, 48, 0.35)';
+    ctx.beginPath();
+    ctx.ellipse(Math.round(x), Math.round(y), rx, rx * 0.4, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  private drawDecor(ctx: CanvasRenderingContext2D, cx: number, cy: number) {
+    const cell = 72;
+    const gx0 = Math.floor((cx - 40) / cell);
+    const gy0 = Math.floor((cy - 40) / cell);
+    const gx1 = Math.floor((cx + W + 40) / cell);
+    const gy1 = Math.floor((cy + H + 40) / cell);
+    for (let gy = gy0; gy <= gy1; gy++) {
+      for (let gx = gx0; gx <= gx1; gx++) {
+        const h = hash2(gx, gy, 1);
+        if (h > 0.26) continue;
+        const x = gx * cell + hash2(gx, gy, 3) * cell;
+        const y = gy * cell + hash2(gx, gy, 4) * cell;
+        const kind = hash2(gx, gy, 2);
+        if (kind < 0.22) {
+          this.shadow(ctx, x + 3, y, 8);
+          this.drawSprite(ctx, this.sp.pine, x, y);
+        } else if (kind < 0.45) {
+          this.shadow(ctx, x, y, 6);
+          this.drawSprite(ctx, this.sp.rock, x, y);
+        } else if (kind < 0.8) {
+          ctx.fillStyle = 'rgba(214, 226, 242, 0.35)';
+          ctx.beginPath();
+          ctx.ellipse(Math.round(x), Math.round(y), 14 + kind * 10, 5, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = 'rgba(90, 104, 140, 0.25)';
+          ctx.fillRect(Math.round(x - 10), Math.round(y + 4), 20, 1);
+        } else {
+          this.drawSprite(ctx, this.sp.tuft, x, y);
+        }
+      }
+    }
+  }
+
+  draw(sim: Sim, out: CanvasRenderingContext2D, ow: number, oh: number) {
+    const [scene, s] = this.scene;
+    const [light, l] = this.light;
+    const [bloom, b] = this.bloom;
+    const [tilt, tc] = this.tilt;
+    const p = sim.player;
+    const R = CFG.ring;
+    const cx = Math.round(p.x - W / 2);
+    const cy = Math.round(p.y - H / 2);
+    const charge = sim.charge;
+
+    // ---- ground
+    s.globalCompositeOperation = 'source-over';
+    s.globalAlpha = 1;
+    s.save();
+    s.translate(-cx, -cy);
+    s.fillStyle = this.ground;
+    s.fillRect(cx, cy, W, H);
+    this.drawDecor(s, cx, cy);
+
+    // ---- floor light and afterglow, under the bodies
+    s.globalCompositeOperation = 'lighter';
+    for (const pu of sim.pulses) {
+      const k = Math.min(1, pu.age / R.expand);
+      const r = pu.radius * easeOutCubic(k);
+      if (k < 1) {
+        const g = s.createRadialGradient(pu.x, pu.y, 0, pu.x, pu.y, r + 6);
+        g.addColorStop(0, 'rgba(70, 150, 255, 0.10)');
+        g.addColorStop(0.8, 'rgba(80, 170, 255, 0.16)');
+        g.addColorStop(1, 'rgba(80, 170, 255, 0)');
+        s.fillStyle = g;
+        circle(s, pu.x, pu.y, r + 6);
+        s.fill();
+      } else {
+        const a = Math.max(0, 1 - (pu.age - R.expand) / R.afterglow);
+        s.strokeStyle = `rgba(90, 180, 255, ${0.3 * a})`;
+        s.lineWidth = 4;
+        circle(s, pu.x, pu.y, pu.radius - 1);
+        s.stroke();
+        s.strokeStyle = `rgba(90, 180, 255, ${0.1 * a})`;
+        s.lineWidth = 2;
+        circle(s, pu.x, pu.y, pu.radius * 0.6);
+        s.stroke();
+      }
+    }
+    if (charge > 0) {
+      const g = s.createRadialGradient(p.x, p.y, 0, p.x, p.y, 10 + 16 * charge);
+      g.addColorStop(0, `rgba(120, 200, 255, ${0.35 * charge})`);
+      g.addColorStop(1, 'rgba(120, 200, 255, 0)');
+      s.fillStyle = g;
+      circle(s, p.x, p.y, 10 + 16 * charge);
+      s.fill();
+    }
+    s.globalCompositeOperation = 'source-over';
+
+    // ---- range indicator: the real hit radius, brighter while light gathers
+    s.setLineDash([2, 3]);
+    s.lineWidth = 1;
+    s.strokeStyle = `rgba(185, 230, 255, ${0.16 + 0.5 * charge})`;
+    circle(s, Math.round(p.x) + 0.5, Math.round(p.y) + 0.5, sim.ring.radius);
+    s.stroke();
+    s.setLineDash([]);
+
+    // ---- gems
+    for (const g of sim.gems) {
+      const bob = Math.sin(this.time * 5 + g.id) * 1;
+      this.drawSprite(s, this.sp.gem, g.x, g.y + bob);
+    }
+
+    // ---- bodies, y-sorted
+    const bodies: { y: number; draw: () => void }[] = [];
+    const blink = p.iframe > 0 && Math.floor(this.time * 20) % 2 === 0;
+    for (const e of sim.enemies) {
+      if (e.x < cx - 20 || e.x > cx + W + 20 || e.y < cy - 20 || e.y > cy + H + 30) continue;
+      bodies.push({
+        y: e.y,
+        draw: () => {
+          this.shadow(s, e.x, e.y, 6);
+          const frame = Math.floor(e.phase * 4) % 2 ? this.sp.enemyB : this.sp.enemyA;
+          this.drawSprite(s, frame, e.x, e.y, { white: e.flash > 0, flip: e.x > p.x });
+        },
+      });
+    }
+    bodies.push({
+      y: p.y,
+      draw: () => {
+        this.shadow(s, p.x, p.y, 6 - p.z * 0.08);
+        if (!blink) this.drawSprite(s, this.sp.player, p.x, p.y - p.z, { flip: p.fx < 0, outline: true });
+      },
+    });
+    bodies.sort((a, bb) => a.y - bb.y);
+    for (const body of bodies) body.draw();
+    s.restore();
+
+    // ---- light layer: ring edge, bright core, sparks
+    l.globalCompositeOperation = 'source-over';
+    l.clearRect(0, 0, W, H);
+    l.save();
+    l.translate(-cx, -cy);
+    l.globalCompositeOperation = 'lighter';
+    for (const pu of sim.pulses) {
+      const k = Math.min(1, pu.age / R.expand);
+      if (k >= 1) continue;
+      const r = pu.radius * easeOutCubic(k);
+      const fade = 1 - k * 0.5;
+      // bright centre that fades as the ring leaves it
+      const g = l.createRadialGradient(pu.x, pu.y - 4, 0, pu.x, pu.y - 4, Math.max(8, r * 0.55));
+      g.addColorStop(0, `rgba(230, 250, 255, ${0.8 * (1 - k)})`);
+      g.addColorStop(0.4, `rgba(90, 170, 255, ${0.35 * (1 - k)})`);
+      g.addColorStop(1, 'rgba(60, 120, 255, 0)');
+      l.fillStyle = g;
+      circle(l, pu.x, pu.y - 4, Math.max(8, r * 0.55));
+      l.fill();
+      // soft outer band
+      l.strokeStyle = `rgba(40, 120, 255, ${0.45 * fade})`;
+      l.lineWidth = 9;
+      circle(l, pu.x, pu.y, r - 3);
+      l.stroke();
+      // crisp edge = the real hit front
+      l.strokeStyle = `rgba(225, 252, 255, ${0.95 * fade})`;
+      l.lineWidth = 2;
+      circle(l, pu.x, pu.y, r);
+      l.stroke();
+    }
+    for (const bu of this.bursts) {
+      const a = 1 - bu.age / bu.max;
+      if (bu.kind === 'hit') {
+        const len = 3 + 5 * a;
+        l.fillStyle = `rgba(255, 255, 255, ${a})`;
+        l.fillRect(Math.round(bu.x - len), Math.round(bu.y), Math.round(len * 2), 1);
+        l.fillRect(Math.round(bu.x), Math.round(bu.y - len), 1, Math.round(len * 2));
+        l.fillStyle = `rgba(150, 230, 255, ${0.6 * a})`;
+        circle(l, bu.x, bu.y, 3 * a + 1);
+        l.fill();
+      } else if (bu.kind === 'fire') {
+        const g = l.createRadialGradient(bu.x, bu.y - 6, 0, bu.x, bu.y - 6, 22);
+        g.addColorStop(0, `rgba(255, 255, 255, ${0.9 * a})`);
+        g.addColorStop(1, 'rgba(120, 200, 255, 0)');
+        l.fillStyle = g;
+        circle(l, bu.x, bu.y - 6, 22);
+        l.fill();
+      } else if (bu.kind === 'teleport') {
+        const g = l.createLinearGradient(0, bu.y - 40, 0, bu.y);
+        g.addColorStop(0, 'rgba(140, 240, 255, 0)');
+        g.addColorStop(1, `rgba(170, 245, 255, ${0.8 * a})`);
+        l.fillStyle = g;
+        const w = 3 + 6 * a;
+        l.fillRect(Math.round(bu.x - w / 2), Math.round(bu.y - 40), Math.round(w), 40);
+      } else if (bu.kind === 'pickup') {
+        l.fillStyle = `rgba(140, 255, 120, ${0.7 * a})`;
+        circle(l, bu.x, bu.y - 2, 2 + 3 * (1 - a));
+        l.fill();
+      } else if (bu.kind === 'levelup') {
+        l.strokeStyle = `rgba(255, 220, 120, ${0.8 * a})`;
+        l.lineWidth = 2;
+        circle(l, bu.x, bu.y - 8, 8 + 30 * (1 - a));
+        l.stroke();
+      }
+    }
+    for (const q of this.parts) {
+      l.globalAlpha = Math.max(0, q.life / q.max);
+      l.fillStyle = q.color;
+      l.fillRect(Math.round(q.x), Math.round(q.y), q.size, q.size);
+    }
+    l.globalAlpha = 1;
+    l.restore();
+
+    s.globalCompositeOperation = 'lighter';
+    s.drawImage(light, 0, 0);
+    b.clearRect(0, 0, W, H);
+    b.filter = 'blur(5px)';
+    b.drawImage(light, 0, 0);
+    b.filter = 'none';
+    s.globalAlpha = 0.9;
+    s.drawImage(bloom, 0, 0);
+    s.globalAlpha = 1;
+    s.globalCompositeOperation = 'source-over';
+
+    // ---- readability pass: the player and nearby enemies stay legible over the light
+    if (this.readabilityPass) {
+      s.save();
+      s.translate(-cx, -cy);
+      const near = sim.ring.radius + 70;
+      s.globalAlpha = 0.6;
+      for (const e of sim.enemies) {
+        if (e.flash > 0) continue;
+        if (Math.hypot(e.x - p.x, e.y - p.y) > near) continue;
+        const frame = Math.floor(e.phase * 4) % 2 ? this.sp.enemyB : this.sp.enemyA;
+        this.drawSprite(s, frame, e.x, e.y, { flip: e.x > p.x });
+      }
+      s.globalAlpha = 1;
+      if (!blink) this.drawSprite(s, this.sp.player, p.x, p.y - p.z, { flip: p.fx < 0, outline: true });
+      s.restore();
+    }
+
+    // ---- falling snow (screen space, parallax with the camera)
+    if (this.lastCam) {
+      const dx = cx - this.lastCam[0];
+      const dy = cy - this.lastCam[1];
+      for (const f of this.flakes) {
+        f.x -= dx * f.z * 0.5;
+        f.y -= dy * f.z * 0.5;
+      }
+    }
+    this.lastCam = [cx, cy];
+    for (const f of this.flakes) {
+      f.y += 0.25 * f.z + 0.05;
+      f.x += Math.sin(this.time * 0.8 + f.sway) * 0.15 - 0.1 * f.z;
+      f.x = ((f.x % W) + W) % W;
+      f.y = ((f.y % H) + H) % H;
+      s.fillStyle = `rgba(240, 246, 255, ${0.25 + 0.45 * f.z})`;
+      s.fillRect(Math.round(f.x), Math.round(f.y), f.z > 0.8 ? 2 : 1, 1);
+    }
+
+    // ---- depth haze (far = top), tilt-shift blur, vignette
+    const haze = s.createLinearGradient(0, 0, 0, H);
+    haze.addColorStop(0, 'rgba(26, 34, 70, 0.42)');
+    haze.addColorStop(0.35, 'rgba(26, 34, 70, 0)');
+    haze.addColorStop(0.85, 'rgba(20, 20, 40, 0)');
+    haze.addColorStop(1, 'rgba(20, 20, 40, 0.3)');
+    s.fillStyle = haze;
+    s.fillRect(0, 0, W, H);
+
+    tc.globalCompositeOperation = 'source-over';
+    tc.clearRect(0, 0, W, H);
+    tc.filter = 'blur(1.6px)';
+    tc.drawImage(scene, 0, 0);
+    tc.filter = 'none';
+    tc.globalCompositeOperation = 'destination-in';
+    const mask = tc.createLinearGradient(0, 0, 0, H);
+    mask.addColorStop(0, 'rgba(0,0,0,1)');
+    mask.addColorStop(0.22, 'rgba(0,0,0,0)');
+    mask.addColorStop(0.8, 'rgba(0,0,0,0)');
+    mask.addColorStop(1, 'rgba(0,0,0,1)');
+    tc.fillStyle = mask;
+    tc.fillRect(0, 0, W, H);
+    s.drawImage(tilt, 0, 0);
+
+    const vig = s.createRadialGradient(W / 2, H / 2, H * 0.35, W / 2, H / 2, W * 0.62);
+    vig.addColorStop(0, 'rgba(8, 8, 20, 0)');
+    vig.addColorStop(1, 'rgba(8, 8, 20, 0.55)');
+    s.fillStyle = vig;
+    s.fillRect(0, 0, W, H);
+    if (this.hurt > 0) {
+      s.fillStyle = `rgba(200, 30, 40, ${this.hurt * 0.5})`;
+      s.fillRect(0, 0, W, H);
+    }
+
+    // ---- scale to the window
+    const scale = Math.min(ow / W, oh / H);
+    const k = scale >= 1 ? Math.floor(scale) : scale;
+    const dw = W * k;
+    const dh = H * k;
+    const ox = Math.floor((ow - dw) / 2);
+    const oy = Math.floor((oh - dh) / 2);
+    out.imageSmoothingEnabled = false;
+    out.fillStyle = '#0b0e18';
+    out.fillRect(0, 0, ow, oh);
+    out.drawImage(scene, ox, oy, dw, dh);
+    return { ox, oy, scale: k, w: dw, h: dh };
+  }
+}
