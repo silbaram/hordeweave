@@ -87,6 +87,8 @@ export const MOVE_DEFINITIONS = {
   attack_share: `공격 사용 비율: 특수 이동 중 도착 충격파가 적을 ${CFG.analysis.attackUseHits}마리 이상 맞힌 사용의 비율(설정의 모든 사용을 합쳐 셈)`,
   shock_hits_per_use: '충격파 한 번당 맞힌 적 수: 판마다 사용별 맞힌 수의 중앙값, 설정 값은 판별 값의 중앙값',
   toward_share: `무리 쪽 사용 비율: 출발점에서 ${CFG.analysis.crowdRadius}px 안의 적이 1마리 이상일 때 쓴 사용 중, 이동 방향과 그 적들의 중심 방향의 코사인이 0보다 큰 사용의 비율`,
+  danger_share: `위급 사용 비율(proto-0.3): 사용 직전 ${CFG.analysis.dangerHitWindow}초 안에 맞았거나 출발점 ${CFG.analysis.dangerRadius}px 안에 적이 ${CFG.analysis.dangerCount}마리 이상이었던 사용의 비율(설정의 모든 사용을 합쳐 셈)`,
+  escape_gain: '빠져나온 거리(proto-0.3): 사용마다 (도착 직후 가장 가까운 적까지 거리 − 출발 때 가장 가까운 적까지 거리), 설정의 모든 사용의 중앙값',
 };
 
 export interface MoveMetrics {
@@ -101,6 +103,11 @@ export interface MoveMetrics {
   crowdUses: number;
   towardUses: number;
   hitsPerPulse: number | null;
+  /** proto-0.3 */
+  cls: string | null;
+  dangerUses: number;
+  /** per-use (destNearest - nearestEnemy), for pooling across runs */
+  gains: number[];
 }
 
 export function analyzeMoves(log: RunLog): MoveMetrics {
@@ -118,5 +125,10 @@ export function analyzeMoves(log: RunLog): MoveMetrics {
     crowdUses: crowdMoves.length,
     towardUses: crowdMoves.filter((m) => (m.crowdDot as number) > 0).length,
     hitsPerPulse: analyze(log).hitsPerPulse,
+    cls: log.cls ?? null,
+    dangerUses: log.moves.filter((m) => m.hitRecent || (m.nearStart ?? 0) >= CFG.analysis.dangerCount).length,
+    gains: log.moves
+      .filter((m) => typeof m.destNearest === 'number' && m.destNearest < 9999 && m.nearestEnemy < 9999)
+      .map((m) => (m.destNearest as number) - m.nearestEnemy),
   };
 }

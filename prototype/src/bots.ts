@@ -1,6 +1,6 @@
 import { CFG } from './config';
 import { Rng } from './rng';
-import { Input, NO_INPUT, RunLog, Setting, Sim, UPGRADES, UpgradeKind } from './sim';
+import { ClassId, Input, NO_INPUT, RunLog, Setting, Sim, UPGRADES, UpgradeKind } from './sim';
 
 /**
  * Baseline policies.
@@ -159,8 +159,8 @@ export function makeBot(name: PolicyName, seed: number): Bot {
   }
 }
 
-export function runBot(seed: number, setting: Setting, name: PolicyName, dt = 1 / 60): RunLog {
-  const sim = new Sim(seed, setting, name);
+export function runBot(seed: number, setting: Setting, name: PolicyName, dt = 1 / 60, cls: ClassId | null = null): RunLog {
+  const sim = new Sim(seed, setting, name, cls);
   sim.recordFx = false;
   const bot = makeBot(name, seed);
   while (!sim.over) {

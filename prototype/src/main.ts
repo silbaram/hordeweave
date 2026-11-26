@@ -1,7 +1,7 @@
 import { makeBot, PolicyName, Bot } from './bots';
 import { BUILD, CFG } from './config';
 import { Renderer } from './render';
-import { NO_INPUT, RunLog, Setting, Sim, UPGRADES, UpgradeKind } from './sim';
+import { ClassId, CLASSES, NO_INPUT, RunLog, Setting, Sim, UPGRADES, UpgradeKind } from './sim';
 
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 const ctx = canvas.getContext('2d')!;
@@ -10,6 +10,7 @@ const STEP = 1 / 60;
 const FONT = "'Pretendard', 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif";
 
 const SETTING_NAME: Record<Setting, string> = { none: '특수 이동 없음', jump: '점프', teleport: '순간이동' };
+const CLASS_DESC: Record<ClassId, string> = { warrior: '튼튼함 · 점프 돌진(착지 충격파)', mage: '약함 · 순간이동 회피' };
 const UPGRADE_TEXT: Record<UpgradeKind, { name: string; desc: string }> = {
   range: { name: '범위', desc: `고리 반경 +${Math.round((CFG.upgrades.range - 1) * 100)}%` },
   speed: { name: '발동 속도', desc: `대기 시간 -${Math.round((1 - CFG.upgrades.speed) * 100)}%` },
@@ -37,7 +38,7 @@ let activeQuestions: Question[] = QUESTIONS;
  * 4 runs each, in ABBA order so practice affects both settings alike.
  * Only runs of the current build count toward the schedule.
  */
-const SCHEDULE: Setting[] = ['jump', 'teleport', 'teleport', 'jump', 'jump', 'teleport', 'teleport', 'jump'];
+const SCHEDULE: ClassId[] = ['warrior', 'mage', 'mage', 'warrior', 'warrior', 'mage', 'mage', 'warrior'];
 
 // ---------- storage
 const STORE = 'hordeweave.runs.v1';
@@ -76,7 +77,7 @@ const settingParam = params.get('setting') as Setting | null;
 let screen: Screen = 'title';
 let sim: Sim;
 let bot: Bot | null = null;
-let selected: Setting = 'none';
+let selected: ClassId = 'warrior';
 let lastLog: RunLog | null = null;
 let qIndex = 0;
 let answers: Record<string, string> = {};
@@ -84,7 +85,7 @@ let message = '';
 let messageT = 0;
 
 const runsDone = () => loadRuns().filter((r) => r.policy === 'human' && r.result !== 'quit' && r.build === BUILD);
-const scheduled = (): Setting | null => SCHEDULE[runsDone().length] ?? null;
+const scheduled = (): ClassId | null => SCHEDULE[runsDone().length] ?? null;
 const nextSeed = () => (runsDone().length % 20) + 1;
 
 function newDemo() {
@@ -94,10 +95,11 @@ function newDemo() {
 
 function startRun() {
   if (botParam) {
-    sim = new Sim(Number(params.get('seed') ?? 1), settingParam ?? 'none', botParam);
+    const clsParam = params.get('cls') as ClassId | null;
+    sim = new Sim(Number(params.get('seed') ?? 1), settingParam ?? 'none', botParam, clsParam && CLASSES.includes(clsParam) ? clsParam : null);
     bot = makeBot(botParam, sim.seed);
   } else {
-    sim = new Sim(nextSeed(), selected, 'human');
+    sim = new Sim(nextSeed(), CFG.classes[selected].move, 'human', selected);
     bot = null;
     const want = scheduled();
     if (want && want !== selected) sim.log.deviation = `schedule: expected ${want}, played ${selected}`;
@@ -140,9 +142,8 @@ function readInput() {
 
 function onKey(k: string) {
   if (screen === 'title') {
-    if (k === '1') selected = 'none';
-    else if (k === '2') selected = 'jump';
-    else if (k === '3') selected = 'teleport';
+    if (k === '1') selected = 'warrior';
+    else if (k === '2') selected = 'mage';
     else if (k === 'Enter') startRun();
     else if (k === 'l' || k === 'L') {
       const runs = loadRuns();
@@ -306,19 +307,19 @@ function render() {
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     const cxm = ox + w / 2;
     text('HORDEWEAVE', cxm, oy + 70 * u, 34 * u, '#bff4ff', 'center', 800);
-    text('첫 3분 프로토타입 · 설원', cxm, oy + 98 * u, 11 * u, '#cbd6ee', 'center', 500);
+    text('첫 3분 프로토타입 · 넓은 야외 전장(설원) · 직업을 고르세요', cxm, oy + 98 * u, 11 * u, '#cbd6ee', 'center', 500);
     const want = scheduled();
     const done = runsDone();
-    const opts: Setting[] = ['none', 'jump', 'teleport'];
-    opts.forEach((s, i) => {
-      const y = oy + (140 + i * 26) * u;
-      const on = s === selected;
-      const count = done.filter((r) => r.setting === s).length;
-      text(`${on ? '▶ ' : '   '}[${i + 1}] ${SETTING_NAME[s]}`, cxm - 120 * u, y, 13 * u, on ? '#ffe9a8' : '#dfe6f6', 'left', on ? 800 : 500);
-      text(`${count}판${want === s ? ' · 다음 차례' : ''}`, cxm + 120 * u, y, 10 * u, want === s ? '#9ff0b0' : '#9aa6c4', 'right', 500);
+    CLASSES.forEach((c, i) => {
+      const y = oy + (140 + i * 32) * u;
+      const on = c === selected;
+      const count = done.filter((r) => r.cls === c).length;
+      text(`${on ? '▶ ' : '   '}[${i + 1}] ${CFG.classes[c].name}`, cxm - 140 * u, y, 13 * u, on ? '#ffe9a8' : '#dfe6f6', 'left', on ? 800 : 500);
+      text(CLASS_DESC[c], cxm - 118 * u, y + 13 * u, 8.5 * u, '#9aa6c4', 'left', 500);
+      text(`${count}판${want === c ? ' · 다음 차례' : ''}`, cxm + 140 * u, y, 10 * u, want === c ? '#9ff0b0' : '#9aa6c4', 'right', 500);
     });
     text(`Enter: 시작   (시드 ${nextSeed()} · 기록 ${done.length}/${SCHEDULE.length}판)`, cxm, oy + 232 * u, 12 * u, '#ffffff', 'center', 700);
-    if (want && want !== selected) text(`계획한 순서는 '${SETTING_NAME[want]}'입니다. 그대로 시작하면 기록에 어긋남으로 남습니다`, cxm, oy + 252 * u, 9 * u, '#ffb38a', 'center', 500);
+    if (want && want !== selected) text(`계획한 순서는 '${CFG.classes[want].name}'입니다. 그대로 시작하면 기록에 어긋남으로 남습니다`, cxm, oy + 252 * u, 9 * u, '#ffb38a', 'center', 500);
     text('이동 WASD/방향키 · 특수 이동 Space · 일시정지 Esc · 강화 1/2/3', cxm, oy + 290 * u, 9.5 * u, '#b8c4df', 'center', 500);
     text('L: 기록 모두 내려받기 · Delete: 기록 지우기', cxm, oy + 308 * u, 9 * u, '#8d99b8', 'center', 500);
     text(BUILD, ox + w - 8 * u, oy + 350 * u, 8 * u, '#6f7a99', 'right', 500);
@@ -347,10 +348,10 @@ function drawHud(u: number, ox: number, oy: number, w: number) {
   text(`${mmss(sim.t)} / ${mmss(CFG.runSeconds)}`, ox + w / 2, oy + 18 * u, 13 * u, '#ffffff', 'center', 800);
   text(`처치 ${sim.kills}`, ox + w / 2, oy + 33 * u, 8.5 * u, '#cbd6ee', 'center', 500);
   const tag = bot ? `봇: ${bot.name}` : `시드 ${sim.seed}`;
-  text(`${SETTING_NAME[sim.setting]} · ${tag}`, ox + w - 10 * u, oy + 18 * u, 8.5 * u, '#9aa6c4', 'right', 500);
+  text(`${sim.cls ? CFG.classes[sim.cls].name : SETTING_NAME[sim.setting]} · ${tag}`, ox + w - 10 * u, oy + 18 * u, 8.5 * u, '#9aa6c4', 'right', 500);
   if (sim.setting !== 'none') {
     const ready = p.moveCd <= 0 && !p.jump;
-    const k = 1 - p.moveCd / CFG.move.cooldown;
+    const k = 1 - p.moveCd / sim.moveCooldown;
     const x = ox + 12 * u;
     const y = oy + 330 * u;
     bar(x, y, 70 * u, 8 * u, k, ready ? '#8ff3ff' : '#4c6a8a');

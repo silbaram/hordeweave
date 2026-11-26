@@ -2,6 +2,9 @@ import { BUILD, CFG } from './config';
 import { Rng } from './rng';
 
 export type Setting = 'none' | 'jump' | 'teleport';
+/** proto-0.3: the class decides body (hp) and special move */
+export type ClassId = 'warrior' | 'mage';
+export const CLASSES: ClassId[] = ['warrior', 'mage'];
 export type UpgradeKind = 'range' | 'speed' | 'damage';
 export const UPGRADES: UpgradeKind[] = ['range', 'speed', 'damage'];
 
@@ -68,6 +71,14 @@ export interface MoveLog {
   /** proto-0.2: enemies the arrival shockwave hit / killed (null until it bursts) */
   shockHits?: number | null;
   shockKills?: number | null;
+  /** proto-0.3: enemies within analysis.dangerRadius of the start point */
+  nearStart?: number;
+  /** proto-0.3: player was hit within analysis.dangerHitWindow seconds before use */
+  hitRecent?: boolean;
+  /** proto-0.3: player hp / max hp at use */
+  hpFrac?: number;
+  /** proto-0.3: distance to the nearest enemy right after arriving (null until arrival) */
+  destNearest?: number | null;
 }
 export interface GemLog { dropT: number; pickT: number | null }
 export interface LevelLog { t: number; level: number; choice: UpgradeKind | null }
@@ -77,6 +88,8 @@ export interface RunLog {
   build: string;
   policy: string;
   setting: Setting;
+  /** proto-0.3: chosen class (absent in earlier builds) */
+  cls?: ClassId;
   seed: number;
   startedAt: string;
   duration: number;
@@ -132,14 +145,20 @@ export class Sim {
   private spawnAcc = 0;
   private grid = new Map<number, Enemy[]>();
 
-  constructor(public seed: number, public setting: Setting, policy = 'human') {
+  constructor(public seed: number, public setting: Setting, policy = 'human', public cls: ClassId | null = null) {
     this.rng = new Rng(seed);
+    if (cls) {
+      const c = CFG.classes[cls];
+      this.setting = c.move;
+      this.player.hp = this.player.maxHp = c.hp;
+    }
     this.log = {
       format: 'hordeweave-run',
       version: 1,
       build: BUILD,
       policy,
-      setting,
+      setting: this.setting,
+      ...(cls ? { cls } : {}),
       seed,
       startedAt: new Date().toISOString(),
       duration: 0,
@@ -243,7 +262,7 @@ export class Sim {
         p.jump = null;
         p.z = 0;
         this.emit({ kind: 'land', x: p.x, y: p.y });
-        this.shockwave(p.x, p.y, j.move);
+        this.arrive(p.x, p.y, j.move, CFG.move.jump.shockwave);
       }
     } else if (p.moving) {
       p.x += ix * CFG.player.speed * dt;
@@ -291,18 +310,35 @@ export class Sim {
       crowdDot,
       shockHits: null,
       shockKills: null,
+      nearStart: this.enemies.filter((e) => Math.hypot(e.x - p.x, e.y - p.y) <= CFG.analysis.dangerRadius).length,
+      hitRecent: this.t - p.lastHitT <= CFG.analysis.dangerHitWindow,
+      hpFrac: Math.round((Math.max(0, p.hp) / p.maxHp) * 1000) / 1000,
+      destNearest: null,
     });
     if (kind === 'jump') {
       p.jump = { sx: p.x, sy: p.y, tx, ty, age: 0, dur: CFG.move.jump.duration, move };
       this.emit({ kind: 'jump', x: p.x, y: p.y, tx, ty });
+      p.moveCd = CFG.move.jump.cooldown;
     } else {
       this.emit({ kind: 'teleport', x: p.x, y: p.y, tx, ty });
       p.x = tx;
       p.y = ty;
       p.iframe = Math.max(p.iframe, CFG.move.teleport.invulnerable);
-      this.shockwave(tx, ty, move);
+      p.moveCd = CFG.move.teleport.cooldown;
+      this.arrive(tx, ty, move, CFG.move.teleport.shockwave);
     }
-    p.moveCd = CFG.move.cooldown;
+  }
+
+  /** Arrival: record how far the nearest enemy is, then burst the shockwave if this move has one. */
+  private arrive(x: number, y: number, move: number, shock: boolean) {
+    const m = this.log.moves[move];
+    if (m) m.destNearest = r1(Math.min(9999, this.nearestEnemyDist(x, y)));
+    if (shock) this.shockwave(x, y, move);
+  }
+
+  /** seconds the current class's special move takes to recharge */
+  get moveCooldown(): number {
+    return this.setting === 'teleport' ? CFG.move.teleport.cooldown : CFG.move.jump.cooldown;
   }
 
   /** Arrival shockwave: hits every enemy within its radius once, with the ring's current damage. */

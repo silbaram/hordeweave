@@ -14,18 +14,19 @@ npm run dev
 
 - 이동: WASD 또는 방향키 · 특수 이동: Space(이동 방향으로) · 일시정지: Esc
 - 레벨업: 1/2/3 또는 카드 클릭
-- 타이틀에서 1/2/3으로 설정(특수 이동 없음/점프/순간이동)을 고르고 Enter로 시작한다.
+- 타이틀에서 1/2로 직업(전사/마법사)을 고르고 Enter로 시작한다. 특수 이동(전사 점프, 마법사 순간이동)은 Space.
 
 ## 빌드
 
 | 빌드 | 내용 | 플레이 기록 |
 |---|---|---|
 | proto-0.1 (커밋 0a20c6e) | 첫 시험. 특수 이동은 이동만 한다 | `playtests/pt_20261123_1`, `pt_20261124_1` (13판) |
-| proto-0.2 | 가설 move_reshapes_route 재시험. 점프 착지·순간이동 도착 지점에 충격파, 도착 지점 표시, 특수 이동 판의 질문 하나 | 아직 없음 |
+| proto-0.2 (커밋 4d81dc8) | 가설 move_reshapes_route 재시험. 점프 착지·순간이동 도착 지점에 충격파, 도착 지점 표시, 특수 이동 판의 질문 하나 | `playtests/pt_20261125_1` (8판) |
+| proto-0.3 | 가설 class_roles. 직업 2개: 전사(체력 130, 점프 돌진·착지 충격파), 마법사(체력 80, 순간이동 회피: 충격파 없음·무적 0.4초·대기 4초). 직업 선택 화면, 전사 임시 스프라이트 | 아직 없음 |
 
 ## 플레이 기록
 
-- 타이틀에 브리프의 순서에서 다음 차례가 표시되고 미리 골라져 있다. proto-0.2는 점프→순간이동→순간이동→점프를 두 번(8판). 지금 빌드의 판만 센다. 다른 설정으로 시작하면 기록에 `deviation`으로 남는다.
+- 타이틀에서 직업(1 전사, 2 마법사)을 고른다. 브리프의 순서에서 다음 차례가 표시되고 미리 골라져 있다. proto-0.3은 전사→마법사→마법사→전사를 두 번(8판). 지금 빌드의 판만 센다. 다른 설정으로 시작하면 기록에 `deviation`으로 남는다.
 - 판이 끝나면 질문을 묻는다(특수 이동 판은 넷, 없는 판은 셋). 문장은 브리프와 같다.
 - 판 기록은 브라우저(localStorage)에 쌓인다. 타이틀에서 **L**을 눌러 모두 내려받는다. 브라우저 데이터를 지우면 사라지므로 자주 내려받는다.
 - 플레이 중에는 지표를 보여 주지 않는다(결과를 보면 행동이 바뀐다).
@@ -34,14 +35,15 @@ npm run dev
 
 ```powershell
 npm run baseline              # 고리 봇 기준선(시드 1~20) → ../reports/baseline.json
-npm run movebaseline          # 특수 이동 봇 기준선(escape, randuse, dive) → ../reports/move_baseline.json
+npm run movebaseline          # 특수 이동 봇 기준선(proto-0.2는 ../reports/move_baseline.json, 그 뒤 빌드는 move_baseline_<빌드>.json)
+npm run classbaseline         # 직업별 봇 기준선 → ../reports/class_baseline.json
 npm run hypotheses -- <기록 폴더나 파일 ...>   # 브리프 가설의 지표
 npm run summarize -- <내려받은 기록.json>
 ```
 
 지표 정의는 `src/metrics.ts`의 `DEFINITIONS`에 있고 두 스크립트가 출력에 찍는다. 조정할 수 있는 수치는 모두 `src/config.ts`에 있다.
 
-보는 용도로 봇 판을 띄우려면 `?bot=circle&seed=3`(idle, kite, random, circle)을 붙인다.
+보는 용도로 봇 판을 띄우려면 `?bot=circle&seed=3`(idle, kite, random, circle, escape, randuse, dive)을 붙인다. 직업은 `&cls=warrior` 또는 `&cls=mage`.
 
 ## 파일
 

@@ -1,6 +1,6 @@
 {
- "build": "proto-0.2",
- "generated": "2026-11-24T14:45:17.537Z",
+ "build": "proto-0.3",
+ "generated": "2026-11-24T16:01:22.061Z",
  "setting": "none",
  "seeds": "1..20",
  "definitions": {
@@ -17,7 +17,10 @@
   "escapeHitWindow": 0.5,
   "escapeDistanceTiles": 1.5,
   "attackUseHits": 3,
-  "crowdRadius": 160
+  "crowdRadius": 160,
+  "dangerHitWindow": 1,
+  "dangerRadius": 40,
+  "dangerCount": 3
  },
  "baseline_policies": [
   "idle",

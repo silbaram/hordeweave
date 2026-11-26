@@ -9,6 +9,7 @@
  */
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { BASELINE_POLICIES, runBot } from '../src/bots';
 import { BUILD, CFG } from '../src/config';
 import { analyze, analyzeMoves, DEFINITIONS, fmt, median, MOVE_DEFINITIONS, RunMetrics } from '../src/metrics';
@@ -172,6 +173,38 @@ if (v2.length) {
     for (const r of rs) if (r.log.answers?.move_use) ans[r.log.answers.move_use] = (ans[r.log.answers.move_use] ?? 0) + 1;
     console.log(
       `${s.padEnd(9)} runs ${rs.length} (${rs.map((r) => r.n).join(',')}) | moves ${moves}, with crowd ${crowdN}, toward ${toward} -> toward share ${crowdN ? fmt(toward / crowdN) : '-'} | per-run toward ${mm.map((m) => (m.crowdUses ? fmt(m.towardUses / m.crowdUses) : '-')).join(', ')} | attack share ${moves ? fmt(attack / moves) : '-'} | shock hits/use median ${fmt(median(nn(mm.map((m) => m.shockHitsMedian))))} | move_use ${JSON.stringify(ans)} ('피하거나 빠져나갈 때' ${escapeAns}/${rs.length})`,
+    );
+  }
+}
+
+// ---- class_roles (proto-0.3: warrior jump dive vs mage teleport escape)
+const v3 = runs.filter((r) => r.log.build === 'proto-0.3' && r.log.result !== 'quit');
+if (v3.length) {
+  console.log('\n## class_roles (proto-0.3)');
+  for (const [k, v] of Object.entries(MOVE_DEFINITIONS)) console.log(`- ${k}: ${v}`);
+  console.log(`- hits_per_pulse: ${DEFINITIONS.hits_per_pulse}; 직업 값은 판별 값의 중앙값`);
+  console.log(`runs: ${v3.map((r) => `#${r.n} ${r.log.cls ?? r.m.setting}`).join(', ')}`);
+  const classBase = JSON.parse(readFileSync(fileURLToPath(new URL('../../reports/class_baseline.json', import.meta.url)), 'utf8'));
+  console.log(`class herd baseline (${classBase.build}, reports/class_baseline.json herd): ${classBase.herd.note}`);
+  for (const c of ['warrior', 'mage']) {
+    const rs = v3.filter((r) => r.log.cls === c);
+    const mm = rs.map((r) => analyzeMoves(r.log));
+    const moves = mm.reduce((a, m) => a + m.moves, 0);
+    const crowdN = mm.reduce((a, m) => a + m.crowdUses, 0);
+    const toward = mm.reduce((a, m) => a + m.towardUses, 0);
+    const danger = mm.reduce((a, m) => a + m.dangerUses, 0);
+    const ans: Record<string, number> = {};
+    for (const r of rs) if (r.log.answers?.move_use) ans[r.log.answers.move_use] = (ans[r.log.answers.move_use] ?? 0) + 1;
+    const hp = rs.map((r) => r.m.hitsPerPulse);
+    console.log(
+      `${c.padEnd(8)} runs ${rs.length} (${rs.map((r) => r.n).join(',')}) results ${rs.map((r) => `${r.m.result}@${fmt(r.m.duration, 0)}`).join(', ')}` +
+        ` | moves ${moves}` +
+        ` | toward ${toward}/${crowdN} = ${crowdN ? fmt(toward / crowdN) : '-'} (per run ${mm.map((m) => (m.crowdUses ? fmt(m.towardUses / m.crowdUses) : '-')).join(', ')})` +
+        ` | danger ${danger}/${moves} = ${moves ? fmt(danger / moves) : '-'} (per run ${mm.map((m) => (m.moves ? fmt(m.dangerUses / m.moves) : '-')).join(', ')})` +
+        ` | escape gain median ${fmt(median(mm.flatMap((m) => m.gains)), 1)}px` +
+        ` | hits/pulse per run ${hp.map((v) => fmt(v)).join(', ')} -> median ${fmt(median(nn(hp)))} (runs without window value ${hp.filter((v) => v === null).length})` +
+        ` vs class baseline ${fmt(classBase.herd.baseline_best_hits_per_pulse[c])} target ${fmt(classBase.herd.target_hits_per_pulse[c])}` +
+        ` | move_use ${JSON.stringify(ans)}`,
     );
   }
 }

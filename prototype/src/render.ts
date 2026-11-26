@@ -303,11 +303,14 @@ export class Renderer {
       const dist = sim.setting === 'jump' ? CFG.move.jump.distance : CFG.move.teleport.distance;
       const lx = Math.round(p.x + p.fx * dist) + 0.5;
       const ly = Math.round(p.y + p.fy * dist) + 0.5;
-      s.setLineDash([1, 3]);
-      s.strokeStyle = 'rgba(235, 245, 255, 0.45)';
-      circle(s, lx, ly, CFG.move.shockwave.radius);
-      s.stroke();
-      s.setLineDash([]);
+      const shock = sim.setting === 'jump' ? CFG.move.jump.shockwave : CFG.move.teleport.shockwave;
+      if (shock) {
+        s.setLineDash([1, 3]);
+        s.strokeStyle = 'rgba(235, 245, 255, 0.45)';
+        circle(s, lx, ly, CFG.move.shockwave.radius);
+        s.stroke();
+        s.setLineDash([]);
+      }
       s.fillStyle = 'rgba(235, 245, 255, 0.45)';
       s.fillRect(Math.round(lx - 2), Math.round(ly), 5, 1);
       s.fillRect(Math.round(lx), Math.round(ly - 2), 1, 5);
@@ -338,7 +341,7 @@ export class Renderer {
       y: p.y,
       draw: () => {
         this.shadow(s, p.x, p.y, 6 - p.z * 0.08);
-        if (!blink) this.drawSprite(s, this.sp.player, p.x, p.y - p.z, { flip: p.fx < 0, outline: true });
+        if (!blink) this.drawSprite(s, sim.cls === 'warrior' ? this.sp.warrior : this.sp.player, p.x, p.y - p.z, { flip: p.fx < 0, outline: true });
       },
     });
     bodies.sort((a, bb) => a.y - bb.y);
@@ -459,7 +462,7 @@ export class Renderer {
         this.drawSprite(s, frame, e.x, e.y, { flip: e.x > p.x });
       }
       s.globalAlpha = 1;
-      if (!blink) this.drawSprite(s, this.sp.player, p.x, p.y - p.z, { flip: p.fx < 0, outline: true });
+      if (!blink) this.drawSprite(s, sim.cls === 'warrior' ? this.sp.warrior : this.sp.player, p.x, p.y - p.z, { flip: p.fx < 0, outline: true });
       s.restore();
     }
 

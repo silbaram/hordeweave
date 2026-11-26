@@ -3,7 +3,7 @@
  * (the brief in design/concepts.json is the source of the test criteria, not this file).
  * Distances are world pixels; the view is 640x360 world pixels.
  */
-export const BUILD = 'proto-0.2';
+export const BUILD = 'proto-0.3';
 
 export const CFG = {
   runSeconds: 180,
@@ -49,11 +49,19 @@ export const CFG = {
   level: { base: 5, exponent: 1.35 },
   upgrades: { range: 1.15, speed: 0.88, damage: 1.25 },
   move: {
-    cooldown: 2.4,
-    jump: { distance: 104, duration: 0.36, height: 22, invulnerable: true },
-    teleport: { distance: 96, invulnerable: 0.12 },
-    /** proto-0.2: a shockwave bursts where the jump lands / the teleport arrives */
+    jump: { distance: 104, duration: 0.36, height: 22, invulnerable: true, cooldown: 2.4, shockwave: true },
+    /**
+     * proto-0.3: teleport is the mage's emergency escape — no shockwave, a little longer
+     * invulnerability on arrival, a longer cooldown. (proto-0.2: shockwave, 0.12s, 2.4s)
+     */
+    teleport: { distance: 112, invulnerable: 0.4, cooldown: 4.0, shockwave: false },
+    /** proto-0.2: a shockwave bursts where the jump lands (and, in proto-0.2, where the teleport arrived) */
     shockwave: { radius: 48, damageScale: 1, knockback: 200 },
+  },
+  /** proto-0.3: two classes that differ only in body (hp) and special move; both use the magic ring */
+  classes: {
+    warrior: { name: '전사', hp: 130, move: 'jump' as const },
+    mage: { name: '마법사', hp: 80, move: 'teleport' as const },
   },
   /** Metric definitions shared by the game log summary and the bot baseline (see brief). */
   analysis: {
@@ -67,6 +75,11 @@ export const CFG = {
     attackUseHits: 3,
     /** proto-0.2: enemies within this distance of the start point form the crowd whose centre gives the "toward" direction */
     crowdRadius: 160,
+    /** proto-0.3: a special move is an emergency use if the player was hit within dangerHitWindow
+     * seconds before it, or at least dangerCount enemies stood within dangerRadius of the start point */
+    dangerHitWindow: 1.0,
+    dangerRadius: 40,
+    dangerCount: 3,
   },
 };
 

@@ -44,6 +44,9 @@ const PAL: Record<string, string> = {
   R: '#808aa0',
   t: '#4a3a2e',
   y: '#9a8f6a',
+  // warrior
+  F: '#9c7a52', // fur
+  A: '#c9d2e0', // axe blade
 };
 
 const PLAYER = [
@@ -63,6 +66,26 @@ const PLAYER = [
   '..kddkkkddk..',
   '..kbbk.kbbk..',
   '..kkk...kkk..',
+];
+
+/** proto-0.3 warrior: bare-headed, bearded, fur-shouldered, with a hand axe (warm colours like the mage) */
+const WARRIOR = [
+  '....kkkkk.....',
+  '...ksssssk....',
+  '..kssssssskk..',
+  '..ksekssekskAk',
+  '..kssssssskAAk',
+  '..kbbsssbbkkAk',
+  '.kFbbbbbbbFkmk',
+  'kFFFcccccFFFmk',
+  'kFccCCCCccFkm.',
+  'kscccccccccsm.',
+  'kskcccccccksk.',
+  '.kkddmmmdddk..',
+  '..kdddkkddk...',
+  '..kddk.kddk...',
+  '..kbbk.kbbk...',
+  '..kkk...kkk...',
 ];
 
 const ENEMY_A = [
@@ -157,6 +180,7 @@ function build(rows: string[]): Sprite {
 export function buildSprites() {
   return {
     player: build(PLAYER),
+    warrior: build(WARRIOR),
     enemyA: build(ENEMY_A),
     enemyB: build(ENEMY_B),
     gem: build(GEM),

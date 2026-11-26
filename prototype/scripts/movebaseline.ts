@@ -14,7 +14,8 @@ import { fmt, median } from '../src/metrics';
 
 const runs = Number(process.argv[2] ?? 20);
 const here = dirname(fileURLToPath(import.meta.url));
-const outPath = resolve(here, '../../reports/move_baseline.json');
+// proto-0.2's file is the evidence of a confirmed verdict; other builds write their own file
+const outPath = resolve(here, (BUILD as string) === 'proto-0.2' ? '../../reports/move_baseline.json' : `../../reports/move_baseline_${BUILD}.json`);
 const nn = (v: (number | null)[]) => v.filter((x): x is number => x !== null);
 
 const result: Record<string, Record<string, { summary: Record<string, number | null>; runs: MoveMetrics[] }>> = {};
