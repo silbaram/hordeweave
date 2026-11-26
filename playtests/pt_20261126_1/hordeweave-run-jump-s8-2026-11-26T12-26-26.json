@@ -1,0 +1,4564 @@
+{
+ "format": "hordeweave-run",
+ "version": 1,
+ "build": "proto-0.3",
+ "policy": "human",
+ "setting": "jump",
+ "cls": "warrior",
+ "seed": 8,
+ "startedAt": "2026-11-26T12:23:08.550Z",
+ "duration": 180,
+ "result": "clear",
+ "level": 11,
+ "kills": 701,
+ "pulses": [
+  {
+   "t": 1.517,
+   "x": 84.3,
+   "y": 0,
+   "radius": 64,
+   "hits": 0,
+   "kills": 0
+  },
+  {
+   "t": 3.717,
+   "x": 160.3,
+   "y": 125.1,
+   "radius": 64,
+   "hits": 2,
+   "kills": 0
+  },
+  {
+   "t": 5.917,
+   "x": 116.4,
+   "y": 249.7,
+   "radius": 64,
+   "hits": 3,
+   "kills": 2
+  },
+  {
+   "t": 8.117,
+   "x": 109,
+   "y": 295.8,
+   "radius": 64,
+   "hits": 2,
+   "kills": 1
+  },
+  {
+   "t": 10.317,
+   "x": 317.7,
+   "y": 206.4,
+   "radius": 64,
+   "hits": 4,
+   "kills": 4
+  },
+  {
+   "t": 12.517,
+   "x": 203.3,
+   "y": 88.9,
+   "radius": 64,
+   "hits": 4,
+   "kills": 4
+  },
+  {
+   "t": 14.717,
+   "x": 66.7,
+   "y": 147.7,
+   "radius": 64,
+   "hits": 2,
+   "kills": 2
+  },
+  {
+   "t": 16.917,
+   "x": 130.8,
+   "y": 281.8,
+   "radius": 64,
+   "hits": 3,
+   "kills": 3
+  },
+  {
+   "t": 19.117,
+   "x": 192.8,
+   "y": 188.4,
+   "radius": 64,
+   "hits": 5,
+   "kills": 5
+  },
+  {
+   "t": 21.317,
+   "x": 18.7,
+   "y": 211,
+   "radius": 64,
+   "hits": 2,
+   "kills": 2
+  },
+  {
+   "t": 23.517,
+   "x": -59.5,
+   "y": 108.9,
+   "radius": 64,
+   "hits": 4,
+   "kills": 4
+  },
+  {
+   "t": 25.717,
+   "x": -73.8,
+   "y": 62.8,
+   "radius": 64,
+   "hits": 0,
+   "kills": 0
+  },
+  {
+   "t": 27.917,
+   "x": -208.7,
+   "y": 107.4,
+   "radius": 64,
+   "hits": 3,
+   "kills": 3
+  },
+  {
+   "t": 30.117,
+   "x": -204.9,
+   "y": 171.8,
+   "radius": 64,
+   "hits": 0,
+   "kills": 0
+  },
+  {
+   "t": 32.317,
+   "x": -146.9,
+   "y": 171.8,
+   "radius": 64,
+   "hits": 2,
+   "kills": 2
+  },
+  {
+   "t": 34.517,
+   "x": -137.7,
+   "y": 133.1,
+   "radius": 64,
+   "hits": 7,
+   "kills": 7
+  },
+  {
+   "t": 36.717,
+   "x": -176,
+   "y": 174.9,
+   "radius": 64,
+   "hits": 5,
+   "kills": 5
+  },
+  {
+   "t": 38.917,
+   "x": -261.8,
+   "y": 196.6,
+   "radius": 64,
+   "hits": 0,
+   "kills": 0
+  },
+  {
+   "t": 41.117,
+   "x": -286.3,
+   "y": 188.1,
+   "radius": 64,
+   "hits": 0,
+   "kills": 0
+  },
+  {
+   "t": 43.317,
+   "x": -101.7,
+   "y": 161.3,
+   "radius": 64,
+   "hits": 6,
+   "kills": 6
+  },
+  {
+   "t": 45.517,
+   "x": -117.3,
+   "y": 309.5,
+   "radius": 64,
+   "hits": 4,
+   "kills": 4
+  },
+  {
+   "t": 47.717,
+   "x": -297.6,
+   "y": 297.6,
+   "radius": 64,
+   "hits": 2,
+   "kills": 2
+  },
+  {
+   "t": 49.917,
+   "x": -238.5,
+   "y": 243.1,
+   "radius": 64,
+   "hits": 7,
+   "kills": 7
+  },
+  {
+   "t": 52.117,
+   "x": -206.1,
+   "y": 180.6,
+   "radius": 64,
+   "hits": 4,
+   "kills": 4
+  },
+  {
+   "t": 54.317,
+   "x": -300.3,
+   "y": 208.2,
+   "radius": 64,
+   "hits": 5,
+   "kills": 5
+  },
+  {
+   "t": 56.517,
+   "x": -293.2,
+   "y": 240,
+   "radius": 64,
+   "hits": 4,
+   "kills": 4
+  },
+  {
+   "t": 58.717,
+   "x": -184.4,
+   "y": 346.6,
+   "radius": 64,
+   "hits": 3,
+   "kills": 3
+  },
+  {
+   "t": 60.917,
+   "x": 32.7,
+   "y": 212.3,
+   "radius": 64,
+   "hits": 3,
+   "kills": 3
+  },
+  {
+   "t": 63.117,
+   "x": 102.5,
+   "y": 185.8,
+   "radius": 64,
+   "hits": 3,
+   "kills": 3
+  },
+  {
+   "t": 65.317,
+   "x": -72.8,
+   "y": 172.1,
+   "radius": 64,
+   "hits": 10,
+   "kills": 10
+  },
+  {
+   "t": 67.517,
+   "x": -275.2,
+   "y": 172.1,
+   "radius": 64,
+   "hits": 3,
+   "kills": 3
+  },
+  {
+   "t": 69.717,
+   "x": -240.2,
+   "y": 172.1,
+   "radius": 64,
+   "hits": 3,
+   "kills": 3
+  },
+  {
+   "t": 71.917,
+   "x": -489.9,
+   "y": 172.1,
+   "radius": 64,
+   "hits": 2,
+   "kills": 2
+  },
+  {
+   "t": 74.117,
+   "x": -397.8,
+   "y": 285.3,
+   "radius": 64,
+   "hits": 13,
+   "kills": 13
+  },
+  {
+   "t": 76.317,
+   "x": -358.9,
+   "y": 205.1,
+   "radius": 64,
+   "hits": 3,
+   "kills": 3
+  },
+  {
+   "t": 78.517,
+   "x": -142.8,
+   "y": 177.1,
+   "radius": 64,
+   "hits": 0,
+   "kills": 0
+  },
+  {
+   "t": 80.717,
+   "x": -315.7,
+   "y": 114.6,
+   "radius": 64,
+   "hits": 2,
+   "kills": 2
+  },
+  {
+   "t": 82.917,
+   "x": -479.3,
+   "y": 158.5,
+   "radius": 64,
+   "hits": 6,
+   "kills": 6
+  },
+  {
+   "t": 85.117,
+   "x": -299.4,
+   "y": 201.1,
+   "radius": 64,
+   "hits": 3,
+   "kills": 3
+  },
+  {
+   "t": 87.317,
+   "x": -192.1,
+   "y": 160.3,
+   "radius": 64,
+   "hits": 13,
+   "kills": 13
+  },
+  {
+   "t": 89.517,
+   "x": -356.4,
+   "y": 177.6,
+   "radius": 73.6,
+   "hits": 6,
+   "kills": 6
+  },
+  {
+   "t": 91.717,
+   "x": -463.9,
+   "y": 10.6,
+   "radius": 73.6,
+   "hits": 0,
+   "kills": 0
+  },
+  {
+   "t": 93.917,
+   "x": -281.4,
+   "y": -30.9,
+   "radius": 73.6,
+   "hits": 7,
+   "kills": 7
+  },
+  {
+   "t": 96.117,
+   "x": -92.7,
+   "y": 124.1,
+   "radius": 73.6,
+   "hits": 3,
+   "kills": 3
+  },
+  {
+   "t": 98.317,
+   "x": -268.4,
+   "y": 168.4,
+   "radius": 73.6,
+   "hits": 7,
+   "kills": 7
+  },
+  {
+   "t": 100.517,
+   "x": -404.6,
+   "y": 252.4,
+   "radius": 73.6,
+   "hits": 3,
+   "kills": 3
+  },
+  {
+   "t": 102.717,
+   "x": -527.8,
+   "y": 97.2,
+   "radius": 73.6,
+   "hits": 8,
+   "kills": 8
+  },
+  {
+   "t": 104.917,
+   "x": -371.5,
+   "y": 9.9,
+   "radius": 73.6,
+   "hits": 16,
+   "kills": 16
+  },
+  {
+   "t": 107.117,
+   "x": -201.8,
+   "y": 152.2,
+   "radius": 73.6,
+   "hits": 1,
+   "kills": 1
+  },
+  {
+   "t": 109.317,
+   "x": -216,
+   "y": 120.8,
+   "radius": 73.6,
+   "hits": 5,
+   "kills": 5
+  },
+  {
+   "t": 111.517,
+   "x": -330.9,
+   "y": 203.3,
+   "radius": 73.6,
+   "hits": 15,
+   "kills": 15
+  },
+  {
+   "t": 113.717,
+   "x": -279,
+   "y": 214.8,
+   "radius": 73.6,
+   "hits": 8,
+   "kills": 8
+  },
+  {
+   "t": 115.917,
+   "x": -317.7,
+   "y": 26.6,
+   "radius": 73.6,
+   "hits": 4,
+   "kills": 4
+  },
+  {
+   "t": 118.117,
+   "x": -149.3,
+   "y": 143.5,
+   "radius": 73.6,
+   "hits": 13,
+   "kills": 13
+  },
+  {
+   "t": 120.317,
+   "x": -148.7,
+   "y": 194.2,
+   "radius": 73.6,
+   "hits": 3,
+   "kills": 3
+  },
+  {
+   "t": 122.517,
+   "x": -351.4,
+   "y": 290.5,
+   "radius": 73.6,
+   "hits": 6,
+   "kills": 6
+  },
+  {
+   "t": 124.717,
+   "x": -425.5,
+   "y": 223.4,
+   "radius": 73.6,
+   "hits": 9,
+   "kills": 9
+  },
+  {
+   "t": 126.917,
+   "x": -282.8,
+   "y": 202.8,
+   "radius": 73.6,
+   "hits": 3,
+   "kills": 3
+  },
+  {
+   "t": 129.117,
+   "x": -301.5,
+   "y": 81.6,
+   "radius": 73.6,
+   "hits": 10,
+   "kills": 10
+  },
+  {
+   "t": 131.317,
+   "x": -166.6,
+   "y": 162.2,
+   "radius": 73.6,
+   "hits": 7,
+   "kills": 7
+  },
+  {
+   "t": 133.517,
+   "x": -226.4,
+   "y": 200.4,
+   "radius": 73.6,
+   "hits": 5,
+   "kills": 5
+  },
+  {
+   "t": 135.717,
+   "x": -382.1,
+   "y": 313.2,
+   "radius": 73.6,
+   "hits": 8,
+   "kills": 8
+  },
+  {
+   "t": 137.917,
+   "x": -400.4,
+   "y": 117.8,
+   "radius": 73.6,
+   "hits": 10,
+   "kills": 10
+  },
+  {
+   "t": 140.117,
+   "x": -388.1,
+   "y": 208.3,
+   "radius": 73.6,
+   "hits": 6,
+   "kills": 6
+  },
+  {
+   "t": 142.317,
+   "x": -123.5,
+   "y": 227.8,
+   "radius": 73.6,
+   "hits": 18,
+   "kills": 18
+  },
+  {
+   "t": 144.517,
+   "x": -151.4,
+   "y": 195.7,
+   "radius": 73.6,
+   "hits": 10,
+   "kills": 10
+  },
+  {
+   "t": 146.717,
+   "x": -348.1,
+   "y": 99.4,
+   "radius": 73.6,
+   "hits": 3,
+   "kills": 3
+  },
+  {
+   "t": 148.65,
+   "x": -484.6,
+   "y": -0.4,
+   "radius": 73.6,
+   "hits": 3,
+   "kills": 3
+  },
+  {
+   "t": 150.583,
+   "x": -600.8,
+   "y": 83.6,
+   "radius": 73.6,
+   "hits": 5,
+   "kills": 5
+  },
+  {
+   "t": 152.517,
+   "x": -475.7,
+   "y": 182.2,
+   "radius": 73.6,
+   "hits": 8,
+   "kills": 8
+  },
+  {
+   "t": 154.45,
+   "x": -430.3,
+   "y": 123.1,
+   "radius": 73.6,
+   "hits": 18,
+   "kills": 18
+  },
+  {
+   "t": 156.383,
+   "x": -236.9,
+   "y": 71.3,
+   "radius": 73.6,
+   "hits": 2,
+   "kills": 2
+  },
+  {
+   "t": 158.317,
+   "x": -134,
+   "y": 274.1,
+   "radius": 73.6,
+   "hits": 6,
+   "kills": 6
+  },
+  {
+   "t": 160.267,
+   "x": -282,
+   "y": 304.5,
+   "radius": 73.6,
+   "hits": 10,
+   "kills": 10
+  },
+  {
+   "t": 162.2,
+   "x": -328.2,
+   "y": 291.1,
+   "radius": 73.6,
+   "hits": 9,
+   "kills": 9
+  },
+  {
+   "t": 164.133,
+   "x": -391.9,
+   "y": 175.3,
+   "radius": 73.6,
+   "hits": 10,
+   "kills": 10
+  },
+  {
+   "t": 166.067,
+   "x": -255.7,
+   "y": 94.3,
+   "radius": 73.6,
+   "hits": 18,
+   "kills": 18
+  },
+  {
+   "t": 168,
+   "x": -307.1,
+   "y": 199.2,
+   "radius": 73.6,
+   "hits": 15,
+   "kills": 15
+  },
+  {
+   "t": 169.933,
+   "x": -432.2,
+   "y": 138,
+   "radius": 73.6,
+   "hits": 10,
+   "kills": 10
+  },
+  {
+   "t": 171.883,
+   "x": -323.2,
+   "y": 48.3,
+   "radius": 73.6,
+   "hits": 10,
+   "kills": 10
+  },
+  {
+   "t": 173.817,
+   "x": -299.5,
+   "y": -40,
+   "radius": 73.6,
+   "hits": 2,
+   "kills": 2
+  },
+  {
+   "t": 175.75,
+   "x": -187.5,
+   "y": 122.2,
+   "radius": 73.6,
+   "hits": 9,
+   "kills": 9
+  },
+  {
+   "t": 177.683,
+   "x": -214,
+   "y": 115.7,
+   "radius": 73.6,
+   "hits": 6,
+   "kills": 6
+  },
+  {
+   "t": 179.617,
+   "x": -202.9,
+   "y": 202.9,
+   "radius": 73.6,
+   "hits": 6,
+   "kills": 6
+  }
+ ],
+ "hits": [
+  {
+   "t": 10,
+   "dmg": 7,
+   "enemy": 14,
+   "hpAfter": 123
+  },
+  {
+   "t": 12.333,
+   "dmg": 7,
+   "enemy": 26,
+   "hpAfter": 116
+  },
+  {
+   "t": 106.133,
+   "dmg": 7,
+   "enemy": 493,
+   "hpAfter": 109
+  },
+  {
+   "t": 110.817,
+   "dmg": 7,
+   "enemy": 639,
+   "hpAfter": 102
+  },
+  {
+   "t": 111.417,
+   "dmg": 7,
+   "enemy": 632,
+   "hpAfter": 95
+  },
+  {
+   "t": 144.117,
+   "dmg": 7,
+   "enemy": 905,
+   "hpAfter": 88
+  },
+  {
+   "t": 153.917,
+   "dmg": 7,
+   "enemy": 1006,
+   "hpAfter": 81
+  },
+  {
+   "t": 155.2,
+   "dmg": 7,
+   "enemy": 1135,
+   "hpAfter": 74
+  },
+  {
+   "t": 159.683,
+   "dmg": 7,
+   "enemy": 1111,
+   "hpAfter": 67
+  },
+  {
+   "t": 161.133,
+   "dmg": 7,
+   "enemy": 1118,
+   "hpAfter": 60
+  },
+  {
+   "t": 165.433,
+   "dmg": 7,
+   "enemy": 1190,
+   "hpAfter": 53
+  },
+  {
+   "t": 167.883,
+   "dmg": 7,
+   "enemy": 1260,
+   "hpAfter": 46
+  },
+  {
+   "t": 171.833,
+   "dmg": 7,
+   "enemy": 1387,
+   "hpAfter": 39
+  },
+  {
+   "t": 177.017,
+   "dmg": 7,
+   "enemy": 1469,
+   "hpAfter": 32
+  }
+ ],
+ "moves": [
+  {
+   "t": 9.433,
+   "kind": "jump",
+   "from": [
+    181.8,
+    224.6
+   ],
+   "to": [
+    285.8,
+    224.6
+   ],
+   "nearestEnemy": 45.1,
+   "hitWithin": false,
+   "crowdCount": 5,
+   "crowdDot": 0.996,
+   "shockHits": 3,
+   "shockKills": 0,
+   "nearStart": 0,
+   "hitRecent": false,
+   "hpFrac": 1,
+   "destNearest": 16
+  },
+  {
+   "t": 20.583,
+   "kind": "jump",
+   "from": [
+    143.7,
+    197.6
+   ],
+   "to": [
+    39.7,
+    197.6
+   ],
+   "nearestEnemy": 132.9,
+   "hitWithin": false,
+   "crowdCount": 3,
+   "crowdDot": 0.997,
+   "shockHits": 3,
+   "shockKills": 3,
+   "nearStart": 0,
+   "hitRecent": false,
+   "hpFrac": 0.892,
+   "destNearest": 11.5
+  },
+  {
+   "t": 25.683,
+   "kind": "jump",
+   "from": [
+    -67,
+    69.6
+   ],
+   "to": [
+    -140.5,
+    -3.9
+   ],
+   "nearestEnemy": 112.9,
+   "hitWithin": false,
+   "crowdCount": 3,
+   "crowdDot": 0.999,
+   "shockHits": 3,
+   "shockKills": 3,
+   "nearStart": 0,
+   "hitRecent": false,
+   "hpFrac": 0.892,
+   "destNearest": 6
+  },
+  {
+   "t": 31.25,
+   "kind": "jump",
+   "from": [
+    -252.5,
+    171.8
+   ],
+   "to": [
+    -148.5,
+    171.8
+   ],
+   "nearestEnemy": 104.4,
+   "hitWithin": false,
+   "crowdCount": 7,
+   "crowdDot": 0.853,
+   "shockHits": 5,
+   "shockKills": 5,
+   "nearStart": 0,
+   "hitRecent": false,
+   "hpFrac": 0.892,
+   "destNearest": 24.9
+  },
+  {
+   "t": 34.25,
+   "kind": "jump",
+   "from": [
+    -137.7,
+    210.1
+   ],
+   "to": [
+    -137.7,
+    106.1
+   ],
+   "nearestEnemy": 43.1,
+   "hitWithin": false,
+   "crowdCount": 13,
+   "crowdDot": 0.571,
+   "shockHits": 1,
+   "shockKills": 1,
+   "nearStart": 0,
+   "hitRecent": false,
+   "hpFrac": 0.892,
+   "destNearest": 50.1
+  },
+  {
+   "t": 38.367,
+   "kind": "jump",
+   "from": [
+    -157.8,
+    196.6
+   ],
+   "to": [
+    -261.8,
+    196.6
+   ],
+   "nearestEnemy": 106.1,
+   "hitWithin": false,
+   "crowdCount": 4,
+   "crowdDot": 0.998,
+   "shockHits": 3,
+   "shockKills": 3,
+   "nearStart": 0,
+   "hitRecent": false,
+   "hpFrac": 0.892,
+   "destNearest": 25.7
+  },
+  {
+   "t": 41.467,
+   "kind": "jump",
+   "from": [
+    -257.3,
+    180.5
+   ],
+   "to": [
+    -153.3,
+    180.5
+   ],
+   "nearestEnemy": 56.8,
+   "hitWithin": false,
+   "crowdCount": 6,
+   "crowdDot": 0.966,
+   "shockHits": 4,
+   "shockKills": 4,
+   "nearStart": 0,
+   "hitRecent": false,
+   "hpFrac": 0.892,
+   "destNearest": 3.4
+  },
+  {
+   "t": 46.967,
+   "kind": "jump",
+   "from": [
+    -172.2,
+    297.6
+   ],
+   "to": [
+    -276.2,
+    297.6
+   ],
+   "nearestEnemy": 29.5,
+   "hitWithin": false,
+   "crowdCount": 7,
+   "crowdDot": 0.893,
+   "shockHits": 4,
+   "shockKills": 4,
+   "nearStart": 1,
+   "hitRecent": false,
+   "hpFrac": 0.892,
+   "destNearest": 38.7
+  },
+  {
+   "t": 54.483,
+   "kind": "jump",
+   "from": [
+    -306.8,
+    220.8
+   ],
+   "to": [
+    -306.8,
+    324.8
+   ],
+   "nearestEnemy": 72.7,
+   "hitWithin": false,
+   "crowdCount": 6,
+   "crowdDot": 0.845,
+   "shockHits": 3,
+   "shockKills": 3,
+   "nearStart": 0,
+   "hitRecent": false,
+   "hpFrac": 0.892,
+   "destNearest": 32.5
+  },
+  {
+   "t": 59.6,
+   "kind": "jump",
+   "from": [
+    -126.9,
+    289.1
+   ],
+   "to": [
+    -53.4,
+    215.6
+   ],
+   "nearestEnemy": 71.3,
+   "hitWithin": false,
+   "crowdCount": 8,
+   "crowdDot": 0.58,
+   "shockHits": 2,
+   "shockKills": 2,
+   "nearStart": 0,
+   "hitRecent": false,
+   "hpFrac": 0.892,
+   "destNearest": 17.2
+  },
+  {
+   "t": 63.067,
+   "kind": "jump",
+   "from": [
+    116.9,
+    185.8
+   ],
+   "to": [
+    12.9,
+    185.8
+   ],
+   "nearestEnemy": 60.2,
+   "hitWithin": false,
+   "crowdCount": 5,
+   "crowdDot": 0.834,
+   "shockHits": 1,
+   "shockKills": 1,
+   "nearStart": 0,
+   "hitRecent": false,
+   "hpFrac": 0.892,
+   "destNearest": 6.8
+  },
+  {
+   "t": 68.167,
+   "kind": "jump",
+   "from": [
+    -295.2,
+    172.1
+   ],
+   "to": [
+    -191.2,
+    172.1
+   ],
+   "nearestEnemy": 102.9,
+   "hitWithin": false,
+   "crowdCount": 6,
+   "crowdDot": 0.94,
+   "shockHits": 6,
+   "shockKills": 6,
+   "nearStart": 0,
+   "hitRecent": false,
+   "hpFrac": 0.892,
+   "destNearest": 16.1
+  },
+  {
+   "t": 71.3,
+   "kind": "jump",
+   "from": [
+    -385.9,
+    172.1
+   ],
+   "to": [
+    -489.9,
+    172.1
+   ],
+   "nearestEnemy": 42.6,
+   "hitWithin": false,
+   "crowdCount": 12,
+   "crowdDot": 0.751,
+   "shockHits": 3,
+   "shockKills": 3,
+   "nearStart": 0,
+   "hitRecent": false,
+   "hpFrac": 0.892,
+   "destNearest": 23.5
+  },
+  {
+   "t": 76.567,
+   "kind": "jump",
+   "from": [
+    -339.5,
+    196.4
+   ],
+   "to": [
+    -266,
+    122.9
+   ],
+   "nearestEnemy": 87.9,
+   "hitWithin": false,
+   "crowdCount": 6,
+   "crowdDot": 0.708,
+   "shockHits": 4,
+   "shockKills": 4,
+   "nearStart": 0,
+   "hitRecent": false,
+   "hpFrac": 0.892,
+   "destNearest": 25.4
+  },
+  {
+   "t": 79.983,
+   "kind": "jump",
+   "from": [
+    -193.3,
+    114.6
+   ],
+   "to": [
+    -297.3,
+    114.6
+   ],
+   "nearestEnemy": 87.4,
+   "hitWithin": false,
+   "crowdCount": 13,
+   "crowdDot": 0.859,
+   "shockHits": 6,
+   "shockKills": 6,
+   "nearStart": 0,
+   "hitRecent": false,
+   "hpFrac": 0.892,
+   "destNearest": 7.8
+  },
+  {
+   "t": 83.683,
+   "kind": "jump",
+   "from": [
+    -494.8,
+    184.8
+   ],
+   "to": [
+    -390.8,
+    184.8
+   ],
+   "nearestEnemy": 75,
+   "hitWithin": false,
+   "crowdCount": 9,
+   "crowdDot": 0.936,
+   "shockHits": 8,
+   "shockKills": 8,
+   "nearStart": 0,
+   "hitRecent": false,
+   "hpFrac": 0.892,
+   "destNearest": 14.4
+  },
+  {
+   "t": 88.033,
+   "kind": "jump",
+   "from": [
+    -172.2,
+    160.3
+   ],
+   "to": [
+    -276.2,
+    160.3
+   ],
+   "nearestEnemy": 62.4,
+   "hitWithin": false,
+   "crowdCount": 10,
+   "crowdDot": 0.986,
+   "shockHits": 7,
+   "shockKills": 7,
+   "nearStart": 0,
+   "hitRecent": false,
+   "hpFrac": 0.892,
+   "destNearest": 6.9
+  },
+  {
+   "t": 91.05,
+   "kind": "jump",
+   "from": [
+    -463.9,
+    142.2
+   ],
+   "to": [
+    -463.9,
+    38.2
+   ],
+   "nearestEnemy": 71.4,
+   "hitWithin": false,
+   "crowdCount": 4,
+   "crowdDot": 0.923,
+   "shockHits": 3,
+   "shockKills": 3,
+   "nearStart": 0,
+   "hitRecent": false,
+   "hpFrac": 0.892,
+   "destNearest": 14.7
+  },
+  {
+   "t": 94.9,
+   "kind": "jump",
+   "from": [
+    -197.7,
+    -14.6
+   ],
+   "to": [
+    -124.1,
+    58.9
+   ],
+   "nearestEnemy": 79.5,
+   "hitWithin": false,
+   "crowdCount": 7,
+   "crowdDot": 0.485,
+   "shockHits": 1,
+   "shockKills": 1,
+   "nearStart": 0,
+   "hitRecent": false,
+   "hpFrac": 0.892,
+   "destNearest": 36.9
+  },
+  {
+   "t": 97.6,
+   "kind": "jump",
+   "from": [
+    -134,
+    164
+   ],
+   "to": [
+    -238,
+    164
+   ],
+   "nearestEnemy": 42.2,
+   "hitWithin": false,
+   "crowdCount": 10,
+   "crowdDot": 0.958,
+   "shockHits": 6,
+   "shockKills": 6,
+   "nearStart": 0,
+   "hitRecent": false,
+   "hpFrac": 0.892,
+   "destNearest": 9.8
+  },
+  {
+   "t": 102.017,
+   "kind": "jump",
+   "from": [
+    -527.8,
+    231.9
+   ],
+   "to": [
+    -527.8,
+    127.9
+   ],
+   "nearestEnemy": 37.1,
+   "hitWithin": false,
+   "crowdCount": 11,
+   "crowdDot": -0.81,
+   "shockHits": 2,
+   "shockKills": 2,
+   "nearStart": 2,
+   "hitRecent": false,
+   "hpFrac": 0.892,
+   "destNearest": 11.5
+  },
+  {
+   "t": 106.183,
+   "kind": "jump",
+   "from": [
+    -320.7,
+    66.8
+   ],
+   "to": [
+    -247.2,
+    140.3
+   ],
+   "nearestEnemy": 7.5,
+   "hitWithin": true,
+   "crowdCount": 19,
+   "crowdDot": 0.887,
+   "shockHits": 12,
+   "shockKills": 12,
+   "nearStart": 1,
+   "hitRecent": true,
+   "hpFrac": 0.838,
+   "destNearest": 7.6
+  },
+  {
+   "t": 109,
+   "kind": "jump",
+   "from": [
+    -124.5,
+    120.8
+   ],
+   "to": [
+    -228.5,
+    120.8
+   ],
+   "nearestEnemy": 56.4,
+   "hitWithin": false,
+   "crowdCount": 15,
+   "crowdDot": 0.869,
+   "shockHits": 2,
+   "shockKills": 2,
+   "nearStart": 0,
+   "hitRecent": false,
+   "hpFrac": 0.838,
+   "destNearest": 27
+  },
+  {
+   "t": 113.567,
+   "kind": "jump",
+   "from": [
+    -279,
+    258.1
+   ],
+   "to": [
+    -279,
+    154.1
+   ],
+   "nearestEnemy": 34.2,
+   "hitWithin": false,
+   "crowdCount": 12,
+   "crowdDot": 0.969,
+   "shockHits": 3,
+   "shockKills": 3,
+   "nearStart": 2,
+   "hitRecent": false,
+   "hpFrac": 0.731,
+   "destNearest": 29.3
+  },
+  {
+   "t": 117.183,
+   "kind": "jump",
+   "from": [
+    -272.7,
+    75.4
+   ],
+   "to": [
+    -199.1,
+    148.9
+   ],
+   "nearestEnemy": 48.9,
+   "hitWithin": false,
+   "crowdCount": 14,
+   "crowdDot": 0.96,
+   "shockHits": 7,
+   "shockKills": 7,
+   "nearStart": 0,
+   "hitRecent": false,
+   "hpFrac": 0.731,
+   "destNearest": 4.9
+  },
+  {
+   "t": 121.367,
+   "kind": "jump",
+   "from": [
+    -224.2,
+    245.2
+   ],
+   "to": [
+    -328.2,
+    245.2
+   ],
+   "nearestEnemy": 57.2,
+   "hitWithin": false,
+   "crowdCount": 12,
+   "crowdDot": 0.609,
+   "shockHits": 5,
+   "shockKills": 5,
+   "nearStart": 0,
+   "hitRecent": false,
+   "hpFrac": 0.731,
+   "destNearest": 19.2
+  },
+  {
+   "t": 126.25,
+   "kind": "jump",
+   "from": [
+    -412.6,
+    207.1
+   ],
+   "to": [
+    -308.6,
+    207.1
+   ],
+   "nearestEnemy": 26.5,
+   "hitWithin": false,
+   "crowdCount": 12,
+   "crowdDot": 0.782,
+   "shockHits": 8,
+   "shockKills": 8,
+   "nearStart": 2,
+   "hitRecent": false,
+   "hpFrac": 0.731,
+   "destNearest": 15
+  },
+  {
+   "t": 129.617,
+   "kind": "jump",
+   "from": [
+    -261,
+    92.9
+   ],
+   "to": [
+    -261,
+    196.9
+   ],
+   "nearestEnemy": 34.7,
+   "hitWithin": false,
+   "crowdCount": 14,
+   "crowdDot": 0.973,
+   "shockHits": 11,
+   "shockKills": 11,
+   "nearStart": 1,
+   "hitRecent": false,
+   "hpFrac": 0.731,
+   "destNearest": 12.5
+  },
+  {
+   "t": 132.567,
+   "kind": "jump",
+   "from": [
+    -97.1,
+    168.9
+   ],
+   "to": [
+    -201.1,
+    168.9
+   ],
+   "nearestEnemy": 88.3,
+   "hitWithin": false,
+   "crowdCount": 10,
+   "crowdDot": 0.982,
+   "shockHits": 5,
+   "shockKills": 5,
+   "nearStart": 0,
+   "hitRecent": false,
+   "hpFrac": 0.731,
+   "destNearest": 20.5
+  },
+  {
+   "t": 136.5,
+   "kind": "jump",
+   "from": [
+    -400.2,
+    291.4
+   ],
+   "to": [
+    -400.2,
+    187.4
+   ],
+   "nearestEnemy": 40.6,
+   "hitWithin": false,
+   "crowdCount": 16,
+   "crowdDot": 0.991,
+   "shockHits": 12,
+   "shockKills": 12,
+   "nearStart": 0,
+   "hitRecent": false,
+   "hpFrac": 0.731,
+   "destNearest": 6.2
+  },
+  {
+   "t": 140.15,
+   "kind": "jump",
+   "from": [
+    -385,
+    208.3
+   ],
+   "to": [
+    -281,
+    208.3
+   ],
+   "nearestEnemy": 52.5,
+   "hitWithin": false,
+   "crowdCount": 11,
+   "crowdDot": 0.999,
+   "shockHits": 2,
+   "shockKills": 2,
+   "nearStart": 0,
+   "hitRecent": false,
+   "hpFrac": 0.731,
+   "destNearest": 20.3
+  },
+  {
+   "t": 143.383,
+   "kind": "jump",
+   "from": [
+    -88.7,
+    210.5
+   ],
+   "to": [
+    -162.2,
+    137
+   ],
+   "nearestEnemy": 74.5,
+   "hitWithin": false,
+   "crowdCount": 11,
+   "crowdDot": 0.869,
+   "shockHits": 6,
+   "shockKills": 6,
+   "nearStart": 0,
+   "hitRecent": false,
+   "hpFrac": 0.731,
+   "destNearest": 1.7
+  },
+  {
+   "t": 146.183,
+   "kind": "jump",
+   "from": [
+    -263.7,
+    183.8
+   ],
+   "to": [
+    -337.2,
+    110.2
+   ],
+   "nearestEnemy": 24,
+   "hitWithin": false,
+   "crowdCount": 20,
+   "crowdDot": 0.992,
+   "shockHits": 7,
+   "shockKills": 7,
+   "nearStart": 1,
+   "hitRecent": false,
+   "hpFrac": 0.677,
+   "destNearest": 5.3
+  },
+  {
+   "t": 151.333,
+   "kind": "jump",
+   "from": [
+    -595.6,
+    128
+   ],
+   "to": [
+    -491.6,
+    128
+   ],
+   "nearestEnemy": 31.8,
+   "hitWithin": false,
+   "crowdCount": 12,
+   "crowdDot": 0.996,
+   "shockHits": 9,
+   "shockKills": 9,
+   "nearStart": 1,
+   "hitRecent": false,
+   "hpFrac": 0.677,
+   "destNearest": 6.4
+  },
+  {
+   "t": 154.467,
+   "kind": "jump",
+   "from": [
+    -429.2,
+    122
+   ],
+   "to": [
+    -355.6,
+    48.5
+   ],
+   "nearestEnemy": 24.1,
+   "hitWithin": false,
+   "crowdCount": 28,
+   "crowdDot": 0.623,
+   "shockHits": 3,
+   "shockKills": 3,
+   "nearStart": 3,
+   "hitRecent": true,
+   "hpFrac": 0.623,
+   "destNearest": 34.2
+  },
+  {
+   "t": 156.883,
+   "kind": "jump",
+   "from": [
+    -204.3,
+    103.8
+   ],
+   "to": [
+    -130.8,
+    177.3
+   ],
+   "nearestEnemy": 81.8,
+   "hitWithin": false,
+   "crowdCount": 12,
+   "crowdDot": 0.704,
+   "shockHits": 3,
+   "shockKills": 3,
+   "nearStart": 0,
+   "hitRecent": false,
+   "hpFrac": 0.569,
+   "destNearest": 18.4
+  },
+  {
+   "t": 160.367,
+   "kind": "jump",
+   "from": [
+    -288.5,
+    298
+   ],
+   "to": [
+    -362,
+    224.4
+   ],
+   "nearestEnemy": 50.9,
+   "hitWithin": false,
+   "crowdCount": 20,
+   "crowdDot": 0.971,
+   "shockHits": 8,
+   "shockKills": 8,
+   "nearStart": 0,
+   "hitRecent": true,
+   "hpFrac": 0.515,
+   "destNearest": 8.7
+  },
+  {
+   "t": 163.05,
+   "kind": "jump",
+   "from": [
+    -297.8,
+    306.2
+   ],
+   "to": [
+    -371.3,
+    232.7
+   ],
+   "nearestEnemy": 37.9,
+   "hitWithin": false,
+   "crowdCount": 23,
+   "crowdDot": 0.998,
+   "shockHits": 4,
+   "shockKills": 4,
+   "nearStart": 1,
+   "hitRecent": false,
+   "hpFrac": 0.462,
+   "destNearest": 5.8
+  },
+  {
+   "t": 166.983,
+   "kind": "jump",
+   "from": [
+    -207,
+    94.5
+   ],
+   "to": [
+    -280.6,
+    168.1
+   ],
+   "nearestEnemy": 31.6,
+   "hitWithin": false,
+   "crowdCount": 24,
+   "crowdDot": 1,
+   "shockHits": 10,
+   "shockKills": 10,
+   "nearStart": 1,
+   "hitRecent": false,
+   "hpFrac": 0.408,
+   "destNearest": 7.2
+  },
+  {
+   "t": 171.05,
+   "kind": "jump",
+   "from": [
+    -444.5,
+    66.1
+   ],
+   "to": [
+    -340.5,
+    66.1
+   ],
+   "nearestEnemy": 41.8,
+   "hitWithin": false,
+   "crowdCount": 11,
+   "crowdDot": 0.476,
+   "shockHits": 2,
+   "shockKills": 2,
+   "nearStart": 0,
+   "hitRecent": false,
+   "hpFrac": 0.354,
+   "destNearest": 46.4
+  },
+  {
+   "t": 173.883,
+   "kind": "jump",
+   "from": [
+    -299.5,
+    -33.9
+   ],
+   "to": [
+    -299.5,
+    70.1
+   ],
+   "nearestEnemy": 87,
+   "hitWithin": false,
+   "crowdCount": 16,
+   "crowdDot": 0.876,
+   "shockHits": 13,
+   "shockKills": 13,
+   "nearStart": 0,
+   "hitRecent": false,
+   "hpFrac": 0.3,
+   "destNearest": 12.5
+  },
+  {
+   "t": 177.283,
+   "kind": "jump",
+   "from": [
+    -137.4,
+    189.2
+   ],
+   "to": [
+    -210.9,
+    115.7
+   ],
+   "nearestEnemy": 7.1,
+   "hitWithin": true,
+   "crowdCount": 12,
+   "crowdDot": 0.949,
+   "shockHits": 10,
+   "shockKills": 10,
+   "nearStart": 2,
+   "hitRecent": true,
+   "hpFrac": 0.246,
+   "destNearest": 21.6
+  }
+ ],
+ "gems": [
+  {
+   "dropT": 5.967,
+   "pickT": 6.517
+  },
+  {
+   "dropT": 8.15,
+   "pickT": 8.267
+  },
+  {
+   "dropT": 5.983,
+   "pickT": 9.133
+  },
+  {
+   "dropT": 10.317,
+   "pickT": 10.317
+  },
+  {
+   "dropT": 10.317,
+   "pickT": 10.317
+  },
+  {
+   "dropT": 10.317,
+   "pickT": 10.317
+  },
+  {
+   "dropT": 12.517,
+   "pickT": 12.517
+  },
+  {
+   "dropT": 12.533,
+   "pickT": 12.583
+  },
+  {
+   "dropT": 12.533,
+   "pickT": 12.6
+  },
+  {
+   "dropT": 12.617,
+   "pickT": 13.1
+  },
+  {
+   "dropT": 14.75,
+   "pickT": 14.85
+  },
+  {
+   "dropT": 14.817,
+   "pickT": 15.217
+  },
+  {
+   "dropT": 16.983,
+   "pickT": 17.367
+  },
+  {
+   "dropT": 16.983,
+   "pickT": 17.383
+  },
+  {
+   "dropT": 17,
+   "pickT": 17.517
+  },
+  {
+   "dropT": 19.167,
+   "pickT": 19.283
+  },
+  {
+   "dropT": 19.167,
+   "pickT": 19.883
+  },
+  {
+   "dropT": 19.167,
+   "pickT": 19.933
+  },
+  {
+   "dropT": 19.3,
+   "pickT": 20.45
+  },
+  {
+   "dropT": 20.95,
+   "pickT": 20.95
+  },
+  {
+   "dropT": 20.95,
+   "pickT": 21
+  },
+  {
+   "dropT": 20.95,
+   "pickT": 21.017
+  },
+  {
+   "dropT": 21.383,
+   "pickT": 22.2
+  },
+  {
+   "dropT": 21.417,
+   "pickT": 22.3
+  },
+  {
+   "dropT": 23.55,
+   "pickT": 23.633
+  },
+  {
+   "dropT": 23.55,
+   "pickT": 23.683
+  },
+  {
+   "dropT": 23.633,
+   "pickT": 24.5
+  },
+  {
+   "dropT": 23.7,
+   "pickT": 24.617
+  },
+  {
+   "dropT": 26.05,
+   "pickT": 26.05
+  },
+  {
+   "dropT": 26.05,
+   "pickT": 26.05
+  },
+  {
+   "dropT": 26.05,
+   "pickT": 26.05
+  },
+  {
+   "dropT": 27.967,
+   "pickT": 28.05
+  },
+  {
+   "dropT": 27.983,
+   "pickT": 28.45
+  },
+  {
+   "dropT": 27.983,
+   "pickT": 28.533
+  },
+  {
+   "dropT": 31.617,
+   "pickT": 31.667
+  },
+  {
+   "dropT": 31.617,
+   "pickT": 31.7
+  },
+  {
+   "dropT": 31.617,
+   "pickT": 31.7
+  },
+  {
+   "dropT": 31.617,
+   "pickT": 31.7
+  },
+  {
+   "dropT": 31.617,
+   "pickT": 31.783
+  },
+  {
+   "dropT": 34.533,
+   "pickT": 34.567
+  },
+  {
+   "dropT": 34.55,
+   "pickT": 34.6
+  },
+  {
+   "dropT": 34.567,
+   "pickT": 34.65
+  },
+  {
+   "dropT": 34.533,
+   "pickT": 34.683
+  },
+  {
+   "dropT": 32.567,
+   "pickT": 35.35
+  },
+  {
+   "dropT": 34.617,
+   "pickT": 35.433
+  },
+  {
+   "dropT": 32.567,
+   "pickT": 35.483
+  },
+  {
+   "dropT": 34.567,
+   "pickT": 36.333
+  },
+  {
+   "dropT": 36.733,
+   "pickT": 36.783
+  },
+  {
+   "dropT": 36.75,
+   "pickT": 36.833
+  },
+  {
+   "dropT": 36.783,
+   "pickT": 37.083
+  },
+  {
+   "dropT": 36.833,
+   "pickT": 37.233
+  },
+  {
+   "dropT": 34.617,
+   "pickT": 37.333
+  },
+  {
+   "dropT": 36.867,
+   "pickT": 37.433
+  },
+  {
+   "dropT": 34.65,
+   "pickT": 37.45
+  },
+  {
+   "dropT": 38.733,
+   "pickT": 38.783
+  },
+  {
+   "dropT": 38.733,
+   "pickT": 38.833
+  },
+  {
+   "dropT": 38.733,
+   "pickT": 39.4
+  },
+  {
+   "dropT": 41.833,
+   "pickT": 41.833
+  },
+  {
+   "dropT": 41.833,
+   "pickT": 41.833
+  },
+  {
+   "dropT": 41.833,
+   "pickT": 41.867
+  },
+  {
+   "dropT": 43.333,
+   "pickT": 43.367
+  },
+  {
+   "dropT": 43.35,
+   "pickT": 43.417
+  },
+  {
+   "dropT": 43.367,
+   "pickT": 43.45
+  },
+  {
+   "dropT": 43.383,
+   "pickT": 44
+  },
+  {
+   "dropT": 43.383,
+   "pickT": 44.067
+  },
+  {
+   "dropT": 43.417,
+   "pickT": 44.117
+  },
+  {
+   "dropT": 45.567,
+   "pickT": 46.517
+  },
+  {
+   "dropT": 45.583,
+   "pickT": 46.7
+  },
+  {
+   "dropT": 47.75,
+   "pickT": 47.85
+  },
+  {
+   "dropT": 47.333,
+   "pickT": 48.667
+  },
+  {
+   "dropT": 47.333,
+   "pickT": 48.733
+  },
+  {
+   "dropT": 47.333,
+   "pickT": 48.867
+  },
+  {
+   "dropT": 47.333,
+   "pickT": 48.883
+  },
+  {
+   "dropT": 49.95,
+   "pickT": 50.033
+  },
+  {
+   "dropT": 49.967,
+   "pickT": 51.05
+  },
+  {
+   "dropT": 49.983,
+   "pickT": 51.167
+  },
+  {
+   "dropT": 50,
+   "pickT": 51.283
+  },
+  {
+   "dropT": 50.05,
+   "pickT": 51.65
+  },
+  {
+   "dropT": 50.083,
+   "pickT": 51.7
+  },
+  {
+   "dropT": 50.117,
+   "pickT": 51.75
+  },
+  {
+   "dropT": 41.833,
+   "pickT": 52.133
+  },
+  {
+   "dropT": 52.167,
+   "pickT": 52.25
+  },
+  {
+   "dropT": 54.367,
+   "pickT": 54.433
+  },
+  {
+   "dropT": 54.35,
+   "pickT": 54.483
+  },
+  {
+   "dropT": 54.383,
+   "pickT": 54.567
+  },
+  {
+   "dropT": 54.417,
+   "pickT": 54.567
+  },
+  {
+   "dropT": 54.85,
+   "pickT": 54.933
+  },
+  {
+   "dropT": 54.85,
+   "pickT": 55.467
+  },
+  {
+   "dropT": 54.85,
+   "pickT": 55.5
+  },
+  {
+   "dropT": 56.533,
+   "pickT": 56.583
+  },
+  {
+   "dropT": 52.317,
+   "pickT": 56.733
+  },
+  {
+   "dropT": 52.283,
+   "pickT": 56.85
+  },
+  {
+   "dropT": 56.65,
+   "pickT": 57.333
+  },
+  {
+   "dropT": 56.617,
+   "pickT": 57.417
+  },
+  {
+   "dropT": 47.85,
+   "pickT": 57.433
+  },
+  {
+   "dropT": 59.967,
+   "pickT": 60
+  },
+  {
+   "dropT": 59.967,
+   "pickT": 60.067
+  },
+  {
+   "dropT": 60.95,
+   "pickT": 61.067
+  },
+  {
+   "dropT": 63.183,
+   "pickT": 63.2
+  },
+  {
+   "dropT": 63.2,
+   "pickT": 63.233
+  },
+  {
+   "dropT": 63.267,
+   "pickT": 63.3
+  },
+  {
+   "dropT": 60.983,
+   "pickT": 63.383
+  },
+  {
+   "dropT": 60.967,
+   "pickT": 63.4
+  },
+  {
+   "dropT": 63.433,
+   "pickT": 63.433
+  },
+  {
+   "dropT": 65.35,
+   "pickT": 65.483
+  },
+  {
+   "dropT": 65.417,
+   "pickT": 65.567
+  },
+  {
+   "dropT": 65.4,
+   "pickT": 65.583
+  },
+  {
+   "dropT": 52.183,
+   "pickT": 66.067
+  },
+  {
+   "dropT": 67.517,
+   "pickT": 67.533
+  },
+  {
+   "dropT": 67.65,
+   "pickT": 68.417
+  },
+  {
+   "dropT": 67.717,
+   "pickT": 68.417
+  },
+  {
+   "dropT": 68.533,
+   "pickT": 68.55
+  },
+  {
+   "dropT": 68.533,
+   "pickT": 68.567
+  },
+  {
+   "dropT": 68.533,
+   "pickT": 68.567
+  },
+  {
+   "dropT": 68.533,
+   "pickT": 68.6
+  },
+  {
+   "dropT": 68.533,
+   "pickT": 68.633
+  },
+  {
+   "dropT": 54.55,
+   "pickT": 70.75
+  },
+  {
+   "dropT": 71.667,
+   "pickT": 71.717
+  },
+  {
+   "dropT": 71.667,
+   "pickT": 71.75
+  },
+  {
+   "dropT": 74.133,
+   "pickT": 74.183
+  },
+  {
+   "dropT": 74.15,
+   "pickT": 74.267
+  },
+  {
+   "dropT": 74.167,
+   "pickT": 74.517
+  },
+  {
+   "dropT": 74.167,
+   "pickT": 75.017
+  },
+  {
+   "dropT": 74.2,
+   "pickT": 75.133
+  },
+  {
+   "dropT": 74.2,
+   "pickT": 75.133
+  },
+  {
+   "dropT": 74.167,
+   "pickT": 75.15
+  },
+  {
+   "dropT": 74.183,
+   "pickT": 75.183
+  },
+  {
+   "dropT": 74.3,
+   "pickT": 75.583
+  },
+  {
+   "dropT": 76.317,
+   "pickT": 76.333
+  },
+  {
+   "dropT": 76.35,
+   "pickT": 76.45
+  },
+  {
+   "dropT": 76.933,
+   "pickT": 76.983
+  },
+  {
+   "dropT": 69.883,
+   "pickT": 77.083
+  },
+  {
+   "dropT": 69.8,
+   "pickT": 77.867
+  },
+  {
+   "dropT": 69.85,
+   "pickT": 77.933
+  },
+  {
+   "dropT": 68.533,
+   "pickT": 78.283
+  },
+  {
+   "dropT": 65.45,
+   "pickT": 78.883
+  },
+  {
+   "dropT": 65.417,
+   "pickT": 78.95
+  },
+  {
+   "dropT": 80.35,
+   "pickT": 80.35
+  },
+  {
+   "dropT": 80.35,
+   "pickT": 80.35
+  },
+  {
+   "dropT": 80.35,
+   "pickT": 80.4
+  },
+  {
+   "dropT": 80.35,
+   "pickT": 80.4
+  },
+  {
+   "dropT": 80.35,
+   "pickT": 80.417
+  },
+  {
+   "dropT": 80.35,
+   "pickT": 80.417
+  },
+  {
+   "dropT": 71.983,
+   "pickT": 82.3
+  },
+  {
+   "dropT": 72,
+   "pickT": 82.35
+  },
+  {
+   "dropT": 82.933,
+   "pickT": 82.983
+  },
+  {
+   "dropT": 71.667,
+   "pickT": 83.017
+  },
+  {
+   "dropT": 82.967,
+   "pickT": 83.117
+  },
+  {
+   "dropT": 83,
+   "pickT": 83.733
+  },
+  {
+   "dropT": 83,
+   "pickT": 83.833
+  },
+  {
+   "dropT": 84.05,
+   "pickT": 84.067
+  },
+  {
+   "dropT": 84.05,
+   "pickT": 84.1
+  },
+  {
+   "dropT": 84.05,
+   "pickT": 84.1
+  },
+  {
+   "dropT": 83.05,
+   "pickT": 84.117
+  },
+  {
+   "dropT": 84.05,
+   "pickT": 84.133
+  },
+  {
+   "dropT": 84.05,
+   "pickT": 84.15
+  },
+  {
+   "dropT": 84.05,
+   "pickT": 84.167
+  },
+  {
+   "dropT": 84.05,
+   "pickT": 84.183
+  },
+  {
+   "dropT": 85.25,
+   "pickT": 85.533
+  },
+  {
+   "dropT": 85.183,
+   "pickT": 86.1
+  },
+  {
+   "dropT": 76.933,
+   "pickT": 86.217
+  },
+  {
+   "dropT": 85.217,
+   "pickT": 86.233
+  },
+  {
+   "dropT": 76.933,
+   "pickT": 86.283
+  },
+  {
+   "dropT": 76.933,
+   "pickT": 86.383
+  },
+  {
+   "dropT": 87.35,
+   "pickT": 87.45
+  },
+  {
+   "dropT": 87.35,
+   "pickT": 87.467
+  },
+  {
+   "dropT": 87.35,
+   "pickT": 87.467
+  },
+  {
+   "dropT": 87.367,
+   "pickT": 88.167
+  },
+  {
+   "dropT": 87.383,
+   "pickT": 88.183
+  },
+  {
+   "dropT": 87.417,
+   "pickT": 88.233
+  },
+  {
+   "dropT": 87.417,
+   "pickT": 88.267
+  },
+  {
+   "dropT": 80.8,
+   "pickT": 88.35
+  },
+  {
+   "dropT": 80.8,
+   "pickT": 88.367
+  },
+  {
+   "dropT": 88.4,
+   "pickT": 88.4
+  },
+  {
+   "dropT": 88.4,
+   "pickT": 88.417
+  },
+  {
+   "dropT": 87.533,
+   "pickT": 88.433
+  },
+  {
+   "dropT": 87.367,
+   "pickT": 88.45
+  },
+  {
+   "dropT": 88.4,
+   "pickT": 88.45
+  },
+  {
+   "dropT": 88.4,
+   "pickT": 88.467
+  },
+  {
+   "dropT": 88.4,
+   "pickT": 88.483
+  },
+  {
+   "dropT": 88.4,
+   "pickT": 88.483
+  },
+  {
+   "dropT": 89.55,
+   "pickT": 89.667
+  },
+  {
+   "dropT": 84.05,
+   "pickT": 90
+  },
+  {
+   "dropT": 82.967,
+   "pickT": 90.833
+  },
+  {
+   "dropT": 91.417,
+   "pickT": 91.433
+  },
+  {
+   "dropT": 91.417,
+   "pickT": 91.5
+  },
+  {
+   "dropT": 91.417,
+   "pickT": 91.517
+  },
+  {
+   "dropT": 93.967,
+   "pickT": 94.15
+  },
+  {
+   "dropT": 96.15,
+   "pickT": 96.283
+  },
+  {
+   "dropT": 65.367,
+   "pickT": 96.4
+  },
+  {
+   "dropT": 65.4,
+   "pickT": 96.483
+  },
+  {
+   "dropT": 65.4,
+   "pickT": 96.55
+  },
+  {
+   "dropT": 65.383,
+   "pickT": 96.667
+  },
+  {
+   "dropT": 88.4,
+   "pickT": 97.883
+  },
+  {
+   "dropT": 97.967,
+   "pickT": 97.967
+  },
+  {
+   "dropT": 97.967,
+   "pickT": 97.983
+  },
+  {
+   "dropT": 97.967,
+   "pickT": 98
+  },
+  {
+   "dropT": 97.967,
+   "pickT": 98.017
+  },
+  {
+   "dropT": 97.967,
+   "pickT": 98.017
+  },
+  {
+   "dropT": 97.967,
+   "pickT": 98.05
+  },
+  {
+   "dropT": 89.75,
+   "pickT": 98.15
+  },
+  {
+   "dropT": 98.35,
+   "pickT": 98.467
+  },
+  {
+   "dropT": 98.5,
+   "pickT": 99.267
+  },
+  {
+   "dropT": 98.467,
+   "pickT": 99.317
+  },
+  {
+   "dropT": 89.683,
+   "pickT": 99.867
+  },
+  {
+   "dropT": 76.367,
+   "pickT": 99.95
+  },
+  {
+   "dropT": 89.7,
+   "pickT": 99.967
+  },
+  {
+   "dropT": 74.233,
+   "pickT": 100.867
+  },
+  {
+   "dropT": 102.383,
+   "pickT": 102.383
+  },
+  {
+   "dropT": 102.383,
+   "pickT": 102.383
+  },
+  {
+   "dropT": 104.933,
+   "pickT": 104.983
+  },
+  {
+   "dropT": 104.933,
+   "pickT": 104.983
+  },
+  {
+   "dropT": 104.95,
+   "pickT": 105.033
+  },
+  {
+   "dropT": 94.017,
+   "pickT": 105.067
+  },
+  {
+   "dropT": 104.95,
+   "pickT": 105.1
+  },
+  {
+   "dropT": 93.983,
+   "pickT": 105.15
+  },
+  {
+   "dropT": 93.983,
+   "pickT": 105.267
+  },
+  {
+   "dropT": 105.017,
+   "pickT": 105.3
+  },
+  {
+   "dropT": 105.017,
+   "pickT": 105.517
+  },
+  {
+   "dropT": 105,
+   "pickT": 105.583
+  },
+  {
+   "dropT": 104.967,
+   "pickT": 105.983
+  },
+  {
+   "dropT": 87.6,
+   "pickT": 106.483
+  },
+  {
+   "dropT": 87.467,
+   "pickT": 106.5
+  },
+  {
+   "dropT": 98.417,
+   "pickT": 106.5
+  },
+  {
+   "dropT": 106.55,
+   "pickT": 106.55
+  },
+  {
+   "dropT": 106.55,
+   "pickT": 106.567
+  },
+  {
+   "dropT": 106.55,
+   "pickT": 106.6
+  },
+  {
+   "dropT": 106.55,
+   "pickT": 106.6
+  },
+  {
+   "dropT": 106.55,
+   "pickT": 106.633
+  },
+  {
+   "dropT": 106.55,
+   "pickT": 106.65
+  },
+  {
+   "dropT": 106.55,
+   "pickT": 106.683
+  },
+  {
+   "dropT": 98.467,
+   "pickT": 106.733
+  },
+  {
+   "dropT": 98.467,
+   "pickT": 106.8
+  },
+  {
+   "dropT": 98.567,
+   "pickT": 106.9
+  },
+  {
+   "dropT": 87.4,
+   "pickT": 107.217
+  },
+  {
+   "dropT": 87.383,
+   "pickT": 107.25
+  },
+  {
+   "dropT": 96.2,
+   "pickT": 107.8
+  },
+  {
+   "dropT": 96.217,
+   "pickT": 107.85
+  },
+  {
+   "dropT": 109.317,
+   "pickT": 109.317
+  },
+  {
+   "dropT": 109.35,
+   "pickT": 109.367
+  },
+  {
+   "dropT": 109.317,
+   "pickT": 109.383
+  },
+  {
+   "dropT": 109.367,
+   "pickT": 109.433
+  },
+  {
+   "dropT": 106.55,
+   "pickT": 109.8
+  },
+  {
+   "dropT": 107.383,
+   "pickT": 109.833
+  },
+  {
+   "dropT": 109.367,
+   "pickT": 109.833
+  },
+  {
+   "dropT": 106.55,
+   "pickT": 109.95
+  },
+  {
+   "dropT": 109.433,
+   "pickT": 109.95
+  },
+  {
+   "dropT": 106.55,
+   "pickT": 109.967
+  },
+  {
+   "dropT": 106.55,
+   "pickT": 110.083
+  },
+  {
+   "dropT": 111.517,
+   "pickT": 111.517
+  },
+  {
+   "dropT": 111.533,
+   "pickT": 111.6
+  },
+  {
+   "dropT": 111.533,
+   "pickT": 111.617
+  },
+  {
+   "dropT": 111.55,
+   "pickT": 111.667
+  },
+  {
+   "dropT": 100.633,
+   "pickT": 111.817
+  },
+  {
+   "dropT": 100.6,
+   "pickT": 111.917
+  },
+  {
+   "dropT": 111.567,
+   "pickT": 112.35
+  },
+  {
+   "dropT": 111.567,
+   "pickT": 112.383
+  },
+  {
+   "dropT": 111.567,
+   "pickT": 112.4
+  },
+  {
+   "dropT": 111.583,
+   "pickT": 112.45
+  },
+  {
+   "dropT": 111.583,
+   "pickT": 112.483
+  },
+  {
+   "dropT": 111.583,
+   "pickT": 112.517
+  },
+  {
+   "dropT": 111.583,
+   "pickT": 112.65
+  },
+  {
+   "dropT": 111.6,
+   "pickT": 112.65
+  },
+  {
+   "dropT": 56.583,
+   "pickT": 112.967
+  },
+  {
+   "dropT": 113.717,
+   "pickT": 113.717
+  },
+  {
+   "dropT": 113.717,
+   "pickT": 113.717
+  },
+  {
+   "dropT": 111.617,
+   "pickT": 113.733
+  },
+  {
+   "dropT": 113.717,
+   "pickT": 113.733
+  },
+  {
+   "dropT": 113.833,
+   "pickT": 113.95
+  },
+  {
+   "dropT": 113.8,
+   "pickT": 113.967
+  },
+  {
+   "dropT": 113.883,
+   "pickT": 114
+  },
+  {
+   "dropT": 113.933,
+   "pickT": 114
+  },
+  {
+   "dropT": 113.933,
+   "pickT": 114.017
+  },
+  {
+   "dropT": 106.55,
+   "pickT": 114.333
+  },
+  {
+   "dropT": 115.967,
+   "pickT": 116.5
+  },
+  {
+   "dropT": 115.967,
+   "pickT": 116.6
+  },
+  {
+   "dropT": 115.983,
+   "pickT": 116.6
+  },
+  {
+   "dropT": 116,
+   "pickT": 116.717
+  },
+  {
+   "dropT": 113.933,
+   "pickT": 117.45
+  },
+  {
+   "dropT": 109.35,
+   "pickT": 117.483
+  },
+  {
+   "dropT": 117.55,
+   "pickT": 117.55
+  },
+  {
+   "dropT": 113.85,
+   "pickT": 117.567
+  },
+  {
+   "dropT": 117.55,
+   "pickT": 117.567
+  },
+  {
+   "dropT": 117.55,
+   "pickT": 117.65
+  },
+  {
+   "dropT": 117.55,
+   "pickT": 117.667
+  },
+  {
+   "dropT": 117.55,
+   "pickT": 117.717
+  },
+  {
+   "dropT": 117.55,
+   "pickT": 117.783
+  },
+  {
+   "dropT": 118.25,
+   "pickT": 118.6
+  },
+  {
+   "dropT": 118.3,
+   "pickT": 118.767
+  },
+  {
+   "dropT": 118.25,
+   "pickT": 119.083
+  },
+  {
+   "dropT": 118.2,
+   "pickT": 119.8
+  },
+  {
+   "dropT": 118.217,
+   "pickT": 119.85
+  },
+  {
+   "dropT": 118.167,
+   "pickT": 120.033
+  },
+  {
+   "dropT": 118.183,
+   "pickT": 120.083
+  },
+  {
+   "dropT": 118.183,
+   "pickT": 120.25
+  },
+  {
+   "dropT": 118.233,
+   "pickT": 120.25
+  },
+  {
+   "dropT": 121.733,
+   "pickT": 121.767
+  },
+  {
+   "dropT": 121.733,
+   "pickT": 121.767
+  },
+  {
+   "dropT": 121.733,
+   "pickT": 121.85
+  },
+  {
+   "dropT": 122.55,
+   "pickT": 122.667
+  },
+  {
+   "dropT": 100.75,
+   "pickT": 122.983
+  },
+  {
+   "dropT": 122.567,
+   "pickT": 123.183
+  },
+  {
+   "dropT": 122.633,
+   "pickT": 123.85
+  },
+  {
+   "dropT": 124.767,
+   "pickT": 126.217
+  },
+  {
+   "dropT": 124.8,
+   "pickT": 126.3
+  },
+  {
+   "dropT": 124.867,
+   "pickT": 126.367
+  },
+  {
+   "dropT": 124.833,
+   "pickT": 126.383
+  },
+  {
+   "dropT": 124.8,
+   "pickT": 126.4
+  },
+  {
+   "dropT": 124.933,
+   "pickT": 126.417
+  },
+  {
+   "dropT": 121.733,
+   "pickT": 126.45
+  },
+  {
+   "dropT": 121.733,
+   "pickT": 126.45
+  },
+  {
+   "dropT": 122.717,
+   "pickT": 126.617
+  },
+  {
+   "dropT": 126.617,
+   "pickT": 126.633
+  },
+  {
+   "dropT": 124.85,
+   "pickT": 126.65
+  },
+  {
+   "dropT": 113.817,
+   "pickT": 126.667
+  },
+  {
+   "dropT": 124.933,
+   "pickT": 126.667
+  },
+  {
+   "dropT": 126.617,
+   "pickT": 126.667
+  },
+  {
+   "dropT": 126.617,
+   "pickT": 126.7
+  },
+  {
+   "dropT": 126.617,
+   "pickT": 126.733
+  },
+  {
+   "dropT": 126.617,
+   "pickT": 126.733
+  },
+  {
+   "dropT": 126.617,
+   "pickT": 126.75
+  },
+  {
+   "dropT": 126.95,
+   "pickT": 127.017
+  },
+  {
+   "dropT": 126.967,
+   "pickT": 127.1
+  },
+  {
+   "dropT": 126.617,
+   "pickT": 127.133
+  },
+  {
+   "dropT": 129.15,
+   "pickT": 129.217
+  },
+  {
+   "dropT": 129.15,
+   "pickT": 129.233
+  },
+  {
+   "dropT": 129.167,
+   "pickT": 129.25
+  },
+  {
+   "dropT": 129.283,
+   "pickT": 129.683
+  },
+  {
+   "dropT": 129.267,
+   "pickT": 129.7
+  },
+  {
+   "dropT": 129.983,
+   "pickT": 129.983
+  },
+  {
+   "dropT": 129.983,
+   "pickT": 130.017
+  },
+  {
+   "dropT": 129.317,
+   "pickT": 130.05
+  },
+  {
+   "dropT": 129.983,
+   "pickT": 130.05
+  },
+  {
+   "dropT": 129.983,
+   "pickT": 130.05
+  },
+  {
+   "dropT": 129.983,
+   "pickT": 130.067
+  },
+  {
+   "dropT": 129.983,
+   "pickT": 130.233
+  },
+  {
+   "dropT": 129.983,
+   "pickT": 130.3
+  },
+  {
+   "dropT": 127.05,
+   "pickT": 130.467
+  },
+  {
+   "dropT": 129.983,
+   "pickT": 130.467
+  },
+  {
+   "dropT": 118.233,
+   "pickT": 130.533
+  },
+  {
+   "dropT": 120.417,
+   "pickT": 130.65
+  },
+  {
+   "dropT": 120.483,
+   "pickT": 131.6
+  },
+  {
+   "dropT": 120.583,
+   "pickT": 131.733
+  },
+  {
+   "dropT": 131.35,
+   "pickT": 132.867
+  },
+  {
+   "dropT": 131.383,
+   "pickT": 132.9
+  },
+  {
+   "dropT": 131.383,
+   "pickT": 132.917
+  },
+  {
+   "dropT": 132.933,
+   "pickT": 132.967
+  },
+  {
+   "dropT": 132.933,
+   "pickT": 132.983
+  },
+  {
+   "dropT": 132.933,
+   "pickT": 133
+  },
+  {
+   "dropT": 131.4,
+   "pickT": 133.133
+  },
+  {
+   "dropT": 131.433,
+   "pickT": 133.267
+  },
+  {
+   "dropT": 132.933,
+   "pickT": 133.267
+  },
+  {
+   "dropT": 131.467,
+   "pickT": 133.283
+  },
+  {
+   "dropT": 133.55,
+   "pickT": 133.65
+  },
+  {
+   "dropT": 129.983,
+   "pickT": 133.7
+  },
+  {
+   "dropT": 129.983,
+   "pickT": 133.7
+  },
+  {
+   "dropT": 122.583,
+   "pickT": 134.367
+  },
+  {
+   "dropT": 135.75,
+   "pickT": 135.9
+  },
+  {
+   "dropT": 74.25,
+   "pickT": 136.017
+  },
+  {
+   "dropT": 136.867,
+   "pickT": 136.867
+  },
+  {
+   "dropT": 136.867,
+   "pickT": 136.867
+  },
+  {
+   "dropT": 136.867,
+   "pickT": 136.867
+  },
+  {
+   "dropT": 136.867,
+   "pickT": 136.883
+  },
+  {
+   "dropT": 136.867,
+   "pickT": 136.883
+  },
+  {
+   "dropT": 136.867,
+   "pickT": 136.9
+  },
+  {
+   "dropT": 136.867,
+   "pickT": 136.9
+  },
+  {
+   "dropT": 136.867,
+   "pickT": 136.9
+  },
+  {
+   "dropT": 136.867,
+   "pickT": 136.933
+  },
+  {
+   "dropT": 136.867,
+   "pickT": 136.933
+  },
+  {
+   "dropT": 136.867,
+   "pickT": 136.95
+  },
+  {
+   "dropT": 89.617,
+   "pickT": 137.817
+  },
+  {
+   "dropT": 129.317,
+   "pickT": 137.917
+  },
+  {
+   "dropT": 89.6,
+   "pickT": 137.933
+  },
+  {
+   "dropT": 137.933,
+   "pickT": 137.983
+  },
+  {
+   "dropT": 129.267,
+   "pickT": 138.017
+  },
+  {
+   "dropT": 137.95,
+   "pickT": 138.033
+  },
+  {
+   "dropT": 137.95,
+   "pickT": 138.067
+  },
+  {
+   "dropT": 111.733,
+   "pickT": 138.083
+  },
+  {
+   "dropT": 111.667,
+   "pickT": 138.417
+  },
+  {
+   "dropT": 137.967,
+   "pickT": 138.7
+  },
+  {
+   "dropT": 129.233,
+   "pickT": 138.767
+  },
+  {
+   "dropT": 137.983,
+   "pickT": 138.8
+  },
+  {
+   "dropT": 137.967,
+   "pickT": 138.883
+  },
+  {
+   "dropT": 138.05,
+   "pickT": 139.15
+  },
+  {
+   "dropT": 138.05,
+   "pickT": 139.217
+  },
+  {
+   "dropT": 138.05,
+   "pickT": 139.317
+  },
+  {
+   "dropT": 138.1,
+   "pickT": 139.317
+  },
+  {
+   "dropT": 136.867,
+   "pickT": 139.883
+  },
+  {
+   "dropT": 140.2,
+   "pickT": 140.25
+  },
+  {
+   "dropT": 140.233,
+   "pickT": 140.283
+  },
+  {
+   "dropT": 140.517,
+   "pickT": 140.55
+  },
+  {
+   "dropT": 126.617,
+   "pickT": 140.567
+  },
+  {
+   "dropT": 140.2,
+   "pickT": 140.583
+  },
+  {
+   "dropT": 140.517,
+   "pickT": 140.783
+  },
+  {
+   "dropT": 133.55,
+   "pickT": 141.2
+  },
+  {
+   "dropT": 65.583,
+   "pickT": 142.6
+  },
+  {
+   "dropT": 142.517,
+   "pickT": 143.683
+  },
+  {
+   "dropT": 132.933,
+   "pickT": 143.7
+  },
+  {
+   "dropT": 143.75,
+   "pickT": 143.75
+  },
+  {
+   "dropT": 143.75,
+   "pickT": 143.75
+  },
+  {
+   "dropT": 143.75,
+   "pickT": 143.75
+  },
+  {
+   "dropT": 143.75,
+   "pickT": 143.767
+  },
+  {
+   "dropT": 142.467,
+   "pickT": 143.783
+  },
+  {
+   "dropT": 143.75,
+   "pickT": 143.783
+  },
+  {
+   "dropT": 143.75,
+   "pickT": 143.8
+  },
+  {
+   "dropT": 142.467,
+   "pickT": 144.167
+  },
+  {
+   "dropT": 142.417,
+   "pickT": 144.217
+  },
+  {
+   "dropT": 142.55,
+   "pickT": 144.283
+  },
+  {
+   "dropT": 142.4,
+   "pickT": 144.483
+  },
+  {
+   "dropT": 142.383,
+   "pickT": 144.517
+  },
+  {
+   "dropT": 144.517,
+   "pickT": 144.517
+  },
+  {
+   "dropT": 144.517,
+   "pickT": 144.517
+  },
+  {
+   "dropT": 144.517,
+   "pickT": 144.533
+  },
+  {
+   "dropT": 142.4,
+   "pickT": 144.6
+  },
+  {
+   "dropT": 142.433,
+   "pickT": 144.617
+  },
+  {
+   "dropT": 142.45,
+   "pickT": 144.617
+  },
+  {
+   "dropT": 142.4,
+   "pickT": 144.717
+  },
+  {
+   "dropT": 142.433,
+   "pickT": 144.717
+  },
+  {
+   "dropT": 142.467,
+   "pickT": 144.733
+  },
+  {
+   "dropT": 142.517,
+   "pickT": 144.733
+  },
+  {
+   "dropT": 142.45,
+   "pickT": 144.817
+  },
+  {
+   "dropT": 142.483,
+   "pickT": 144.833
+  },
+  {
+   "dropT": 144.617,
+   "pickT": 144.917
+  },
+  {
+   "dropT": 142.5,
+   "pickT": 145.2
+  },
+  {
+   "dropT": 144.7,
+   "pickT": 145.317
+  },
+  {
+   "dropT": 129.983,
+   "pickT": 146.133
+  },
+  {
+   "dropT": 133.65,
+   "pickT": 146.25
+  },
+  {
+   "dropT": 133.633,
+   "pickT": 146.283
+  },
+  {
+   "dropT": 133.733,
+   "pickT": 146.283
+  },
+  {
+   "dropT": 129.2,
+   "pickT": 146.367
+  },
+  {
+   "dropT": 146.55,
+   "pickT": 146.55
+  },
+  {
+   "dropT": 146.55,
+   "pickT": 146.567
+  },
+  {
+   "dropT": 146.55,
+   "pickT": 146.583
+  },
+  {
+   "dropT": 146.55,
+   "pickT": 146.633
+  },
+  {
+   "dropT": 146.55,
+   "pickT": 146.633
+  },
+  {
+   "dropT": 146.55,
+   "pickT": 146.65
+  },
+  {
+   "dropT": 105.05,
+   "pickT": 147.3
+  },
+  {
+   "dropT": 105.017,
+   "pickT": 147.333
+  },
+  {
+   "dropT": 105.017,
+   "pickT": 147.45
+  },
+  {
+   "dropT": 105.017,
+   "pickT": 147.567
+  },
+  {
+   "dropT": 105.067,
+   "pickT": 147.567
+  },
+  {
+   "dropT": 105.117,
+   "pickT": 147.85
+  },
+  {
+   "dropT": 148.683,
+   "pickT": 148.8
+  },
+  {
+   "dropT": 102.917,
+   "pickT": 149.033
+  },
+  {
+   "dropT": 102.95,
+   "pickT": 149.167
+  },
+  {
+   "dropT": 102.9,
+   "pickT": 150.117
+  },
+  {
+   "dropT": 102.917,
+   "pickT": 150.5
+  },
+  {
+   "dropT": 150.617,
+   "pickT": 150.717
+  },
+  {
+   "dropT": 150.633,
+   "pickT": 151.333
+  },
+  {
+   "dropT": 150.65,
+   "pickT": 151.333
+  },
+  {
+   "dropT": 151.7,
+   "pickT": 151.7
+  },
+  {
+   "dropT": 151.7,
+   "pickT": 151.7
+  },
+  {
+   "dropT": 151.7,
+   "pickT": 151.717
+  },
+  {
+   "dropT": 151.7,
+   "pickT": 151.733
+  },
+  {
+   "dropT": 151.7,
+   "pickT": 151.75
+  },
+  {
+   "dropT": 151.7,
+   "pickT": 151.75
+  },
+  {
+   "dropT": 151.7,
+   "pickT": 151.783
+  },
+  {
+   "dropT": 151.7,
+   "pickT": 151.817
+  },
+  {
+   "dropT": 102.917,
+   "pickT": 152.533
+  },
+  {
+   "dropT": 152.583,
+   "pickT": 153.817
+  },
+  {
+   "dropT": 152.6,
+   "pickT": 153.85
+  },
+  {
+   "dropT": 152.633,
+   "pickT": 153.95
+  },
+  {
+   "dropT": 152.633,
+   "pickT": 153.967
+  },
+  {
+   "dropT": 152.583,
+   "pickT": 154.017
+  },
+  {
+   "dropT": 152.7,
+   "pickT": 154.117
+  },
+  {
+   "dropT": 154.517,
+   "pickT": 154.55
+  },
+  {
+   "dropT": 154.55,
+   "pickT": 154.617
+  },
+  {
+   "dropT": 146.55,
+   "pickT": 154.9
+  },
+  {
+   "dropT": 154.833,
+   "pickT": 154.983
+  },
+  {
+   "dropT": 154.467,
+   "pickT": 155
+  },
+  {
+   "dropT": 93.983,
+   "pickT": 155.783
+  },
+  {
+   "dropT": 117.55,
+   "pickT": 156.5
+  },
+  {
+   "dropT": 131.55,
+   "pickT": 156.5
+  },
+  {
+   "dropT": 118.267,
+   "pickT": 156.55
+  },
+  {
+   "dropT": 118.233,
+   "pickT": 156.617
+  },
+  {
+   "dropT": 118.2,
+   "pickT": 156.717
+  },
+  {
+   "dropT": 144.75,
+   "pickT": 156.867
+  },
+  {
+   "dropT": 144.667,
+   "pickT": 156.933
+  },
+  {
+   "dropT": 144.6,
+   "pickT": 157.017
+  },
+  {
+   "dropT": 157.25,
+   "pickT": 157.283
+  },
+  {
+   "dropT": 157.25,
+   "pickT": 157.3
+  },
+  {
+   "dropT": 160.283,
+   "pickT": 160.333
+  },
+  {
+   "dropT": 160.283,
+   "pickT": 160.35
+  },
+  {
+   "dropT": 135.817,
+   "pickT": 160.45
+  },
+  {
+   "dropT": 135.817,
+   "pickT": 160.45
+  },
+  {
+   "dropT": 160.4,
+   "pickT": 160.517
+  },
+  {
+   "dropT": 160.467,
+   "pickT": 160.533
+  },
+  {
+   "dropT": 160.483,
+   "pickT": 160.533
+  },
+  {
+   "dropT": 135.8,
+   "pickT": 160.567
+  },
+  {
+   "dropT": 135.783,
+   "pickT": 160.583
+  },
+  {
+   "dropT": 160.733,
+   "pickT": 160.733
+  },
+  {
+   "dropT": 160.733,
+   "pickT": 160.733
+  },
+  {
+   "dropT": 160.733,
+   "pickT": 160.733
+  },
+  {
+   "dropT": 160.733,
+   "pickT": 160.75
+  },
+  {
+   "dropT": 135.783,
+   "pickT": 160.783
+  },
+  {
+   "dropT": 160.733,
+   "pickT": 160.783
+  },
+  {
+   "dropT": 160.733,
+   "pickT": 160.8
+  },
+  {
+   "dropT": 160.733,
+   "pickT": 161.417
+  },
+  {
+   "dropT": 160.733,
+   "pickT": 161.6
+  },
+  {
+   "dropT": 160.367,
+   "pickT": 162
+  },
+  {
+   "dropT": 135.767,
+   "pickT": 162.167
+  },
+  {
+   "dropT": 160.383,
+   "pickT": 162.167
+  },
+  {
+   "dropT": 135.767,
+   "pickT": 162.3
+  },
+  {
+   "dropT": 162.25,
+   "pickT": 163.217
+  },
+  {
+   "dropT": 162.267,
+   "pickT": 163.233
+  },
+  {
+   "dropT": 162.267,
+   "pickT": 163.267
+  },
+  {
+   "dropT": 162.283,
+   "pickT": 163.267
+  },
+  {
+   "dropT": 162.317,
+   "pickT": 163.317
+  },
+  {
+   "dropT": 162.333,
+   "pickT": 163.333
+  },
+  {
+   "dropT": 162.333,
+   "pickT": 163.367
+  },
+  {
+   "dropT": 162.483,
+   "pickT": 163.367
+  },
+  {
+   "dropT": 163.417,
+   "pickT": 163.417
+  },
+  {
+   "dropT": 163.417,
+   "pickT": 163.417
+  },
+  {
+   "dropT": 163.417,
+   "pickT": 163.417
+  },
+  {
+   "dropT": 162.333,
+   "pickT": 163.467
+  },
+  {
+   "dropT": 163.417,
+   "pickT": 163.483
+  },
+  {
+   "dropT": 154.6,
+   "pickT": 163.85
+  },
+  {
+   "dropT": 154.567,
+   "pickT": 163.9
+  },
+  {
+   "dropT": 154.517,
+   "pickT": 164
+  },
+  {
+   "dropT": 154.533,
+   "pickT": 164.017
+  },
+  {
+   "dropT": 154.583,
+   "pickT": 164.033
+  },
+  {
+   "dropT": 154.517,
+   "pickT": 164.05
+  },
+  {
+   "dropT": 154.517,
+   "pickT": 164.133
+  },
+  {
+   "dropT": 154.55,
+   "pickT": 164.133
+  },
+  {
+   "dropT": 154.483,
+   "pickT": 164.15
+  },
+  {
+   "dropT": 154.633,
+   "pickT": 164.167
+  },
+  {
+   "dropT": 140.2,
+   "pickT": 164.483
+  },
+  {
+   "dropT": 140.233,
+   "pickT": 164.917
+  },
+  {
+   "dropT": 146.817,
+   "pickT": 165.083
+  },
+  {
+   "dropT": 146.85,
+   "pickT": 165.217
+  },
+  {
+   "dropT": 146.883,
+   "pickT": 165.233
+  },
+  {
+   "dropT": 166.067,
+   "pickT": 166.083
+  },
+  {
+   "dropT": 166.083,
+   "pickT": 166.133
+  },
+  {
+   "dropT": 166.083,
+   "pickT": 166.15
+  },
+  {
+   "dropT": 166.1,
+   "pickT": 166.15
+  },
+  {
+   "dropT": 166.1,
+   "pickT": 166.167
+  },
+  {
+   "dropT": 166.1,
+   "pickT": 166.2
+  },
+  {
+   "dropT": 166.1,
+   "pickT": 166.2
+  },
+  {
+   "dropT": 166.167,
+   "pickT": 167
+  },
+  {
+   "dropT": 166.133,
+   "pickT": 167.15
+  },
+  {
+   "dropT": 166.117,
+   "pickT": 167.167
+  },
+  {
+   "dropT": 166.15,
+   "pickT": 167.183
+  },
+  {
+   "dropT": 166.233,
+   "pickT": 167.267
+  },
+  {
+   "dropT": 166.233,
+   "pickT": 167.283
+  },
+  {
+   "dropT": 166.333,
+   "pickT": 167.3
+  },
+  {
+   "dropT": 166.267,
+   "pickT": 167.35
+  },
+  {
+   "dropT": 167.35,
+   "pickT": 167.35
+  },
+  {
+   "dropT": 167.35,
+   "pickT": 167.383
+  },
+  {
+   "dropT": 167.35,
+   "pickT": 167.383
+  },
+  {
+   "dropT": 167.35,
+   "pickT": 167.383
+  },
+  {
+   "dropT": 167.35,
+   "pickT": 167.383
+  },
+  {
+   "dropT": 166.2,
+   "pickT": 167.417
+  },
+  {
+   "dropT": 167.35,
+   "pickT": 167.417
+  },
+  {
+   "dropT": 167.35,
+   "pickT": 167.433
+  },
+  {
+   "dropT": 167.35,
+   "pickT": 167.433
+  },
+  {
+   "dropT": 167.35,
+   "pickT": 167.433
+  },
+  {
+   "dropT": 167.35,
+   "pickT": 167.85
+  },
+  {
+   "dropT": 168,
+   "pickT": 168
+  },
+  {
+   "dropT": 164.25,
+   "pickT": 168.05
+  },
+  {
+   "dropT": 168.05,
+   "pickT": 168.167
+  },
+  {
+   "dropT": 164.217,
+   "pickT": 168.383
+  },
+  {
+   "dropT": 164.183,
+   "pickT": 168.517
+  },
+  {
+   "dropT": 164.2,
+   "pickT": 168.683
+  },
+  {
+   "dropT": 164.2,
+   "pickT": 169.533
+  },
+  {
+   "dropT": 164.217,
+   "pickT": 169.633
+  },
+  {
+   "dropT": 164.25,
+   "pickT": 169.717
+  },
+  {
+   "dropT": 169.967,
+   "pickT": 170.033
+  },
+  {
+   "dropT": 102.867,
+   "pickT": 170.167
+  },
+  {
+   "dropT": 154.5,
+   "pickT": 170.183
+  },
+  {
+   "dropT": 154.5,
+   "pickT": 170.2
+  },
+  {
+   "dropT": 154.533,
+   "pickT": 170.467
+  },
+  {
+   "dropT": 154.65,
+   "pickT": 170.633
+  },
+  {
+   "dropT": 154.583,
+   "pickT": 170.8
+  },
+  {
+   "dropT": 154.833,
+   "pickT": 171.4
+  },
+  {
+   "dropT": 154.833,
+   "pickT": 171.467
+  },
+  {
+   "dropT": 171.417,
+   "pickT": 171.667
+  },
+  {
+   "dropT": 171.417,
+   "pickT": 171.717
+  },
+  {
+   "dropT": 171.883,
+   "pickT": 171.883
+  },
+  {
+   "dropT": 104.983,
+   "pickT": 172.733
+  },
+  {
+   "dropT": 94,
+   "pickT": 173.733
+  },
+  {
+   "dropT": 173.85,
+   "pickT": 173.9
+  },
+  {
+   "dropT": 173.867,
+   "pickT": 173.933
+  },
+  {
+   "dropT": 171.933,
+   "pickT": 174.117
+  },
+  {
+   "dropT": 171.95,
+   "pickT": 174.133
+  },
+  {
+   "dropT": 156.433,
+   "pickT": 174.15
+  },
+  {
+   "dropT": 174.25,
+   "pickT": 174.25
+  },
+  {
+   "dropT": 174.25,
+   "pickT": 174.283
+  },
+  {
+   "dropT": 174.25,
+   "pickT": 174.283
+  },
+  {
+   "dropT": 156.433,
+   "pickT": 174.3
+  },
+  {
+   "dropT": 172,
+   "pickT": 174.3
+  },
+  {
+   "dropT": 174.25,
+   "pickT": 174.317
+  },
+  {
+   "dropT": 174.25,
+   "pickT": 174.317
+  },
+  {
+   "dropT": 174.25,
+   "pickT": 174.333
+  },
+  {
+   "dropT": 166.167,
+   "pickT": 174.35
+  },
+  {
+   "dropT": 174.25,
+   "pickT": 174.35
+  },
+  {
+   "dropT": 174.25,
+   "pickT": 174.35
+  },
+  {
+   "dropT": 166.15,
+   "pickT": 174.417
+  },
+  {
+   "dropT": 174.25,
+   "pickT": 174.483
+  },
+  {
+   "dropT": 175.767,
+   "pickT": 175.817
+  },
+  {
+   "dropT": 175.767,
+   "pickT": 175.867
+  },
+  {
+   "dropT": 175.783,
+   "pickT": 175.917
+  },
+  {
+   "dropT": 158.45,
+   "pickT": 176.7
+  },
+  {
+   "dropT": 158.4,
+   "pickT": 177.117
+  },
+  {
+   "dropT": 158.45,
+   "pickT": 177.183
+  },
+  {
+   "dropT": 175.8,
+   "pickT": 177.617
+  },
+  {
+   "dropT": 175.8,
+   "pickT": 177.633
+  },
+  {
+   "dropT": 175.8,
+   "pickT": 177.633
+  },
+  {
+   "dropT": 175.817,
+   "pickT": 177.667
+  },
+  {
+   "dropT": 157.25,
+   "pickT": 177.7
+  },
+  {
+   "dropT": 175.833,
+   "pickT": 177.7
+  },
+  {
+   "dropT": 177.65,
+   "pickT": 177.7
+  },
+  {
+   "dropT": 177.65,
+   "pickT": 177.7
+  },
+  {
+   "dropT": 177.65,
+   "pickT": 177.717
+  },
+  {
+   "dropT": 177.65,
+   "pickT": 177.75
+  },
+  {
+   "dropT": 177.65,
+   "pickT": 177.75
+  },
+  {
+   "dropT": 177.65,
+   "pickT": 177.767
+  },
+  {
+   "dropT": 177.65,
+   "pickT": 177.867
+  },
+  {
+   "dropT": 177.65,
+   "pickT": 177.917
+  },
+  {
+   "dropT": 176.033,
+   "pickT": 177.933
+  },
+  {
+   "dropT": 168.267,
+   "pickT": 177.95
+  },
+  {
+   "dropT": 177.767,
+   "pickT": 178
+  },
+  {
+   "dropT": 177.65,
+   "pickT": 178.517
+  },
+  {
+   "dropT": 168.2,
+   "pickT": 178.55
+  },
+  {
+   "dropT": 177.65,
+   "pickT": 178.567
+  },
+  {
+   "dropT": 168.2,
+   "pickT": 178.617
+  },
+  {
+   "dropT": 168.167,
+   "pickT": 178.883
+  },
+  {
+   "dropT": 168.217,
+   "pickT": 179
+  },
+  {
+   "dropT": 179.633,
+   "pickT": 179.717
+  },
+  {
+   "dropT": 158.417,
+   "pickT": 179.8
+  },
+  {
+   "dropT": 158.4,
+   "pickT": 179.833
+  },
+  {
+   "dropT": 158.383,
+   "pickT": 180
+  },
+  {
+   "dropT": 10.6,
+   "pickT": null
+  },
+  {
+   "dropT": 19.183,
+   "pickT": null
+  },
+  {
+   "dropT": 45.683,
+   "pickT": null
+  },
+  {
+   "dropT": 45.767,
+   "pickT": null
+  },
+  {
+   "dropT": 58.767,
+   "pickT": null
+  },
+  {
+   "dropT": 58.8,
+   "pickT": null
+  },
+  {
+   "dropT": 58.817,
+   "pickT": null
+  },
+  {
+   "dropT": 74.333,
+   "pickT": null
+  },
+  {
+   "dropT": 74.4,
+   "pickT": null
+  },
+  {
+   "dropT": 94.017,
+   "pickT": null
+  },
+  {
+   "dropT": 95.267,
+   "pickT": null
+  },
+  {
+   "dropT": 102.85,
+   "pickT": null
+  },
+  {
+   "dropT": 102.917,
+   "pickT": null
+  },
+  {
+   "dropT": 105,
+   "pickT": null
+  },
+  {
+   "dropT": 122.783,
+   "pickT": null
+  },
+  {
+   "dropT": 124.85,
+   "pickT": null
+  },
+  {
+   "dropT": 140.25,
+   "pickT": null
+  },
+  {
+   "dropT": 142.45,
+   "pickT": null
+  },
+  {
+   "dropT": 144.65,
+   "pickT": null
+  },
+  {
+   "dropT": 144.733,
+   "pickT": null
+  },
+  {
+   "dropT": 148.683,
+   "pickT": null
+  },
+  {
+   "dropT": 148.7,
+   "pickT": null
+  },
+  {
+   "dropT": 150.75,
+   "pickT": null
+  },
+  {
+   "dropT": 150.783,
+   "pickT": null
+  },
+  {
+   "dropT": 151.7,
+   "pickT": null
+  },
+  {
+   "dropT": 152.6,
+   "pickT": null
+  },
+  {
+   "dropT": 152.617,
+   "pickT": null
+  },
+  {
+   "dropT": 160.333,
+   "pickT": null
+  },
+  {
+   "dropT": 160.333,
+   "pickT": null
+  },
+  {
+   "dropT": 160.367,
+   "pickT": null
+  },
+  {
+   "dropT": 164.2,
+   "pickT": null
+  },
+  {
+   "dropT": 164.217,
+   "pickT": null
+  },
+  {
+   "dropT": 164.233,
+   "pickT": null
+  },
+  {
+   "dropT": 168.067,
+   "pickT": null
+  },
+  {
+   "dropT": 168.083,
+   "pickT": null
+  },
+  {
+   "dropT": 168.1,
+   "pickT": null
+  },
+  {
+   "dropT": 168.117,
+   "pickT": null
+  },
+  {
+   "dropT": 168.117,
+   "pickT": null
+  },
+  {
+   "dropT": 168.133,
+   "pickT": null
+  },
+  {
+   "dropT": 168.15,
+   "pickT": null
+  },
+  {
+   "dropT": 168.2,
+   "pickT": null
+  },
+  {
+   "dropT": 169.983,
+   "pickT": null
+  },
+  {
+   "dropT": 169.983,
+   "pickT": null
+  },
+  {
+   "dropT": 170.017,
+   "pickT": null
+  },
+  {
+   "dropT": 170.017,
+   "pickT": null
+  },
+  {
+   "dropT": 170.033,
+   "pickT": null
+  },
+  {
+   "dropT": 170.033,
+   "pickT": null
+  },
+  {
+   "dropT": 170.05,
+   "pickT": null
+  },
+  {
+   "dropT": 170.067,
+   "pickT": null
+  },
+  {
+   "dropT": 170.15,
+   "pickT": null
+  },
+  {
+   "dropT": 171.95,
+   "pickT": null
+  },
+  {
+   "dropT": 171.967,
+   "pickT": null
+  },
+  {
+   "dropT": 171.967,
+   "pickT": null
+  },
+  {
+   "dropT": 172,
+   "pickT": null
+  },
+  {
+   "dropT": 172.083,
+   "pickT": null
+  },
+  {
+   "dropT": 172.133,
+   "pickT": null
+  },
+  {
+   "dropT": 174.25,
+   "pickT": null
+  },
+  {
+   "dropT": 174.25,
+   "pickT": null
+  },
+  {
+   "dropT": 174.25,
+   "pickT": null
+  },
+  {
+   "dropT": 174.25,
+   "pickT": null
+  },
+  {
+   "dropT": 177.817,
+   "pickT": null
+  },
+  {
+   "dropT": 177.867,
+   "pickT": null
+  },
+  {
+   "dropT": 177.883,
+   "pickT": null
+  },
+  {
+   "dropT": 177.883,
+   "pickT": null
+  },
+  {
+   "dropT": 177.917,
+   "pickT": null
+  },
+  {
+   "dropT": 179.717,
+   "pickT": null
+  },
+  {
+   "dropT": 179.767,
+   "pickT": null
+  },
+  {
+   "dropT": 179.783,
+   "pickT": null
+  },
+  {
+   "dropT": 179.8,
+   "pickT": null
+  },
+  {
+   "dropT": 179.833,
+   "pickT": null
+  }
+ ],
+ "levelups": [
+  {
+   "t": 10.317,
+   "level": 2,
+   "choice": "damage"
+  },
+  {
+   "t": 19.933,
+   "level": 3,
+   "choice": "damage"
+  },
+  {
+   "t": 34.567,
+   "level": 4,
+   "choice": "damage"
+  },
+  {
+   "t": 48.867,
+   "level": 5,
+   "choice": "damage"
+  },
+  {
+   "t": 68.633,
+   "level": 6,
+   "choice": "damage"
+  },
+  {
+   "t": 88.35,
+   "level": 7,
+   "choice": "range"
+  },
+  {
+   "t": 109.383,
+   "level": 8,
+   "choice": "damage"
+  },
+  {
+   "t": 127.133,
+   "level": 9,
+   "choice": "damage"
+  },
+  {
+   "t": 144.817,
+   "level": 10,
+   "choice": "speed"
+  },
+  {
+   "t": 166.133,
+   "level": 11,
+   "choice": "damage"
+  }
+ ],
+ "answers": {
+  "herd_moment": "있었다",
+  "range_readable": "알았다",
+  "saw_attacker": "봤다",
+  "move_use": "적 무리로 뛰어들 때"
+ }
+}

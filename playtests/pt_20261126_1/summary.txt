@@ -1,0 +1,59 @@
+# Hordeweave hypothesis metrics
+script build proto-0.3; log builds proto-0.3; human runs 8; files 8
+window 60-180s; glow window 0.6s; min hits for ratio 5
+
+## Definitions
+- hits_per_pulse: 고리 한 번이 맞힌 적 수. 판 경과 60~180초 구간에 발동한 고리의 중앙값(판 하나의 값)
+- glow_hit_ratio: 고리 발동 뒤 0.6초(잔광 구간) 안의 초당 피격 수 ÷ 나머지 시간의 초당 피격 수. 판 전체 피격이 5회 미만이면 값 없음
+- gem_latency: 보석이 떨어진 뒤 주울 때까지 걸린 초. 60~180초 구간에 떨어진 보석 중 주운 것의 중앙값
+- escape_share: 특수 이동 중 탈출로 센 비율: 사용 직전 0.5초 안에 피격했거나 가장 가까운 적이 1.5칸(48px) 이내
+- 설정별 값: 그 설정 판들의 판별 값(위 정의)의 중앙값
+
+## Runs (play order)
+n  setting   seed result dur  lv kills hits/pulse rangeUp glowRatio hits gemLat moves escape | answers
+ 1 jump         1 clear   180  11   713       7.00       2      0.00   13   0.55    44   0.41 | 있었다/알았다/봤다
+ 2 teleport     2 clear   180  11   702       8.00       0      0.00    8   1.43    23   0.70 | 있었다/알았다/봤다
+ 3 teleport     3 clear   180  11   691       9.00       2      0.00   11   1.95    16   0.63 | 있었다/알았다/봤다
+ 4 jump         4 clear   180  11   709       6.00       1      0.38   14   0.84    47   0.28 | 있었다/알았다/봤다
+ 5 jump         5 clear   180  11   708       7.00       2      0.21   12   1.53    45   0.44 | 있었다/알았다/봤다
+ 6 teleport     6 dead    107   7   263       8.50       1      0.20   12   1.55     8   0.88 | 있었다/알았다/봤다
+ 7 teleport     7 dead    129   8   365       8.00       0      0.54   12   0.77     5   1.00 | 있었다/알았다/봤다
+ 8 jump         8 clear   180  11   701       6.00       1      0.00   14   0.82    42   0.43 | 있었다/알았다/봤다
+
+## herd_and_burst (no-move runs)
+runs:  (0); runs without window value: 0
+per-run hits/pulse: 
+human median hits/pulse: -
+bot median hits/pulse: idle=-, kite=3.00, random=- -> best 3.00
+human vs best bot: -% (signal if < +20%)
+range upgrades per run, human: ; kite bot median: 1
+human runs with the same range-upgrade count as kite median: none
+question herd_moment: 있었다 0, 없었다 0 of 0
+
+## readable_burst (first 10 runs; all runs shown for reference)
+first 10: range_readable 몰랐다 0/0; saw_attacker 못 봤다 0/0 (안 맞았다 0)
+all 0: range_readable 몰랐다 0/0; saw_attacker 못 봤다 0/0 (안 맞았다 0)
+glow-ratio runs counted: 0; runs meeting the ratio signal: 0
+pooled glow ratio (first 10): - (hits in glow 0 over 0.0s, outside 0 over 0.0s); kite median 0.30
+
+## move_reshapes_route (first 12 runs)
+none      runs  | hits/pulse - (runs: ) | gem latency - (runs: ) | moves 0, escapes 0
+jump      runs  | hits/pulse - (runs: ) | gem latency - (runs: ) | moves 0, escapes 0
+teleport  runs  | hits/pulse - (runs: ) | gem latency - (runs: ) | moves 0, escapes 0
+jump vs none: hits/pulse -%, gem latency -% -> not changed >10%; escape share - (signal if >= 70%)
+teleport vs none: hits/pulse -%, gem latency -% -> not changed >10%; escape share - (signal if >= 70%)
+jump escape breakdown: hit within 0.5s 0, distance-only (<= 48px, no recent hit) 0, not escape 0; nearest-enemy distance at use: median -px, <=24px 0, <=48px 0, <=64px 0 of 0
+teleport escape breakdown: hit within 0.5s 0, distance-only (<= 48px, no recent hit) 0, not escape 0; nearest-enemy distance at use: median -px, <=24px 0, <=48px 0, <=64px 0 of 0
+escape share, jump+teleport: - (0/0)
+
+## class_roles (proto-0.3)
+- attack_share: 공격 사용 비율: 특수 이동 중 도착 충격파가 적을 3마리 이상 맞힌 사용의 비율(설정의 모든 사용을 합쳐 셈)
+- shock_hits_per_use: 충격파 한 번당 맞힌 적 수: 판마다 사용별 맞힌 수의 중앙값, 설정 값은 판별 값의 중앙값
+- toward_share: 무리 쪽 사용 비율: 출발점에서 160px 안의 적이 1마리 이상일 때 쓴 사용 중, 이동 방향과 그 적들의 중심 방향의 코사인이 0보다 큰 사용의 비율
+- danger_share: 위급 사용 비율(proto-0.3): 사용 직전 1초 안에 맞았거나 출발점 40px 안에 적이 3마리 이상이었던 사용의 비율(설정의 모든 사용을 합쳐 셈)
+- escape_gain: 빠져나온 거리(proto-0.3): 사용마다 (도착 직후 가장 가까운 적까지 거리 − 출발 때 가장 가까운 적까지 거리), 설정의 모든 사용의 중앙값
+- hits_per_pulse: 고리 한 번이 맞힌 적 수. 판 경과 60~180초 구간에 발동한 고리의 중앙값(판 하나의 값); 직업 값은 판별 값의 중앙값
+runs: #1 warrior, #2 mage, #3 mage, #4 warrior, #5 warrior, #6 mage, #7 mage, #8 warrior
+class herd baseline (proto-0.3, reports/class_baseline.json herd): class_roles (다): 직업마다 몰아 잡지 않는 봇(escape, randuse) 가운데 고리 한 번당 맞힌 적 수가 가장 높은 값이 기준선이고, 사람 값이 그보다 20% 이상 높아야 한다(값의 출처는 design/concepts.json 브리프)
+warrior  runs 4 (1,4,5,8) results clear@180, clear@180, clear@180, clear@180 | moves 178 | toward 169/178 = 0.95 (per run 0.93, 0.96, 0.93, 0.98) | danger 20/178 = 0.11 (per run 0.11, 0.06, 0.18, 0.10) | escape gain median -38.0px | hits/pulse per run 7.00, 6.00, 7.00, 6.00 -> median 6.50 (runs without window value 0) vs class baseline 4.00 target 4.80 | move_use {"적 무리로 뛰어들 때":4}
+mage     runs 4 (2,3,6,7) results clear@180, clear@180, dead@107, dead@129 | moves 52 | toward 26/52 = 0.50 (per run 0.39, 0.50, 0.63, 0.80) | danger 17/52 = 0.33 (per run 0.30, 0.19, 0.25, 1.00) | escape gain median 28.5px | hits/pulse per run 8.00, 9.00, 8.50, 8.00 -> median 8.25 (runs without window value 0) vs class baseline 3.00 target 3.60 | move_use {"피하거나 빠져나갈 때":3,"보석을 주우러 갈 때":1}
