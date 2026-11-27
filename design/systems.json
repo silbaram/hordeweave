@@ -61,7 +61,10 @@
         "readable_burst"
       ],
       "status": "approved",
-      "note": "2026-11-26: 사용자 결정으로 HD-2D풍 전장을 readable_burst로 시험하게 되어, 가설 없이 만든다는 확인(system_untested, 사용자 2026-11-25)을 지우고 readable_burst를 이었다"
+      "note": "2026-11-26: 사용자 결정으로 HD-2D풍 전장을 readable_burst로 시험하게 되어, 가설 없이 만든다는 확인(system_untested, 사용자 2026-11-25)을 지우고 readable_burst를 이었다. 2026-11-27: 사용자 결정 \"조정으로 돌리기\"로 readable_burst를 조정으로 돌려 이 시스템을 시험하는 가설이 없어졌고, 사용자 결정 \"시험 없이 만들기\"로 다시 가설 없이 만든다고 확인했다(hypotheses의 readable_burst는 기록으로 둔다)",
+      "acknowledged": {
+        "system_untested": "그림 설정은 조정이라 가설로 시험하지 않고 시험판에서 해 보며 고른다 [결정: 사용자 2026-11-27]"
+      }
     },
     {
       "id": "horde",
