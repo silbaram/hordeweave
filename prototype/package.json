@@ -11,12 +11,18 @@
     "summarize": "tsx scripts/summarize.ts",
     "hypotheses": "tsx scripts/hypotheses.ts",
     "movebaseline": "tsx scripts/movebaseline.ts",
-    "classbaseline": "tsx scripts/classbaseline.ts"
+    "classbaseline": "tsx scripts/classbaseline.ts",
+    "botdump": "tsx scripts/botdump.ts",
+    "lookbaseline": "tsx scripts/lookbaseline.ts"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
+    "@types/three": "0.187.0",
     "tsx": "^4.19.2",
     "typescript": "^5.7.2",
     "vite": "^6.0.7"
+  },
+  "dependencies": {
+    "three": "0.187.0"
   }
 }

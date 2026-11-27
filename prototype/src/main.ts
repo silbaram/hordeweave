@@ -1,11 +1,23 @@
 import { makeBot, PolicyName, Bot } from './bots';
 import { BUILD, CFG } from './config';
+import { Hd2dRenderer } from './hd2d';
 import { Renderer } from './render';
-import { ClassId, CLASSES, NO_INPUT, RunLog, Setting, Sim, UPGRADES, UpgradeKind } from './sim';
+import { ClassId, CLASSES, Look, LOOKS, NO_INPUT, RunLog, Setting, Sim, UPGRADES, UpgradeKind } from './sim';
 
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 const ctx = canvas.getContext('2d')!;
-const renderer = new Renderer();
+
+/** proto-0.4: two ways to draw the same game. Only the active one consumes the simulation's visual events. */
+interface View {
+  readabilityPass: boolean;
+  consume(sim: Sim): void;
+  update(dt: number, sim: Sim): void;
+  draw(sim: Sim, out: CanvasRenderingContext2D, ow: number, oh: number): { ox: number; oy: number; scale: number; w: number; h: number };
+}
+const flatView = new Renderer();
+let hdView: Hd2dRenderer | null = null;
+const viewFor = (l: Look): View => (l === 'hd2d' ? (hdView ??= new Hd2dRenderer()) : flatView);
+const LOOK_NAME: Record<Look, string> = { flat: '평평한 그림', hd2d: 'HD-2D 그림' };
 const STEP = 1 / 60;
 const FONT = "'Pretendard', 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif";
 
@@ -17,28 +29,34 @@ const UPGRADE_TEXT: Record<UpgradeKind, { name: string; desc: string }> = {
   damage: { name: '피해', desc: `고리 피해 +${Math.round((CFG.upgrades.damage - 1) * 100)}%` },
 };
 
-/** Post-run questions. Wording is copied verbatim from the brief (design/concepts.json). */
-interface Question { id: string; hypothesis: string; text: string; options: string[]; settings?: Setting[] }
+/**
+ * Post-run questions (proto-0.4, readable_burst). Wording is copied verbatim from the brief
+ * (design/concepts.json): the two (다) questions, then the look preference question.
+ * The preference answers are recorded but not used for the verdict.
+ */
+interface Question { id: string; hypothesis: string; text: string; options: string[] }
 const QUESTIONS: Question[] = [
-  { id: 'herd_moment', hypothesis: 'herd_and_burst', text: '적을 몰아서 고리 한 번에 잡는 순간이 있었나?', options: ['있었다', '없었다'] },
   { id: 'range_readable', hypothesis: 'readable_burst', text: '고리가 닿는 범위를 터지기 전에 알 수 있었나?', options: ['알았다', '몰랐다'] },
   { id: 'saw_attacker', hypothesis: 'readable_burst', text: '맞았을 때 나를 친 적을 봤나?', options: ['봤다', '못 봤다', '안 맞았다'] },
-  {
-    id: 'move_use',
-    hypothesis: 'move_reshapes_route',
-    text: '특수 이동을 주로 어디에 썼나?',
-    options: ['적 무리로 뛰어들 때', '피하거나 빠져나갈 때', '보석을 주우러 갈 때'],
-    settings: ['jump', 'teleport'],
-  },
+  { id: 'look_like', hypothesis: 'readable_burst (취향, 판정에 쓰지 않음)', text: '이 판의 전장 모습이 마음에 들었나?', options: ['들었다', '보통', '들지 않았다'] },
 ];
+/** asked once, after the last scheduled run; stored with that run's answers */
+const FINAL_QUESTION: Question = {
+  id: 'look_pick',
+  hypothesis: 'readable_burst (취향, 판정에 쓰지 않음)',
+  text: '두 그림 중 어느 쪽으로 계속하고 싶나?',
+  options: ['평평한 그림', 'HD-2D 그림', '상관없음'],
+};
 let activeQuestions: Question[] = QUESTIONS;
 
 /**
- * Play order from the brief (proto-0.2 retest of move_reshapes_route): jump and teleport,
- * 4 runs each, in ABBA order so practice affects both settings alike.
+ * Play order from the brief (proto-0.4 readable_burst test): flat and HD-2D, 4 runs each,
+ * flat -> HD-2D -> HD-2D -> flat twice so practice affects both looks alike. The class is fixed
+ * to the warrior. Both looks use the same seed set (each look's n-th run uses seed n).
  * Only runs of the current build count toward the schedule.
  */
-const SCHEDULE: ClassId[] = ['warrior', 'mage', 'mage', 'warrior', 'warrior', 'mage', 'mage', 'warrior'];
+const SCHEDULE: Look[] = ['flat', 'hd2d', 'hd2d', 'flat', 'flat', 'hd2d', 'hd2d', 'flat'];
+const FIXED_CLASS: ClassId = 'warrior';
 
 // ---------- storage
 const STORE = 'hordeweave.runs.v1';
@@ -73,11 +91,13 @@ type Screen = 'title' | 'play' | 'pause' | 'questions' | 'end';
 const params = new URLSearchParams(location.search);
 const botParam = params.get('bot') as PolicyName | null;
 const settingParam = params.get('setting') as Setting | null;
+const lookParam = params.get('look') as Look | null;
 
 let screen: Screen = 'title';
 let sim: Sim;
 let bot: Bot | null = null;
-let selected: ClassId = 'warrior';
+const selected: ClassId = FIXED_CLASS;
+let look: Look = lookParam && LOOKS.includes(lookParam) ? lookParam : 'flat';
 let lastLog: RunLog | null = null;
 let qIndex = 0;
 let answers: Record<string, string> = {};
@@ -85,8 +105,8 @@ let message = '';
 let messageT = 0;
 
 const runsDone = () => loadRuns().filter((r) => r.policy === 'human' && r.result !== 'quit' && r.build === BUILD);
-const scheduled = (): ClassId | null => SCHEDULE[runsDone().length] ?? null;
-const nextSeed = () => (runsDone().length % 20) + 1;
+const scheduled = (): Look | null => SCHEDULE[runsDone().length] ?? null;
+const nextSeed = (l: Look) => (runsDone().filter((r) => r.look === l).length % 20) + 1;
 
 function newDemo() {
   sim = new Sim(99, 'none', 'demo');
@@ -99,12 +119,13 @@ function startRun() {
     sim = new Sim(Number(params.get('seed') ?? 1), settingParam ?? 'none', botParam, clsParam && CLASSES.includes(clsParam) ? clsParam : null);
     bot = makeBot(botParam, sim.seed);
   } else {
-    sim = new Sim(nextSeed(), CFG.classes[selected].move, 'human', selected);
+    sim = new Sim(nextSeed(look), CFG.classes[selected].move, 'human', selected);
     bot = null;
     const want = scheduled();
-    if (want && want !== selected) sim.log.deviation = `schedule: expected ${want}, played ${selected}`;
+    if (want && want !== look) sim.log.deviation = `schedule: expected ${want}, played ${look}`;
   }
-  renderer.consume(sim);
+  sim.log.look = look;
+  viewFor(look).consume(sim);
   screen = 'play';
 }
 
@@ -142,8 +163,8 @@ function readInput() {
 
 function onKey(k: string) {
   if (screen === 'title') {
-    if (k === '1') selected = 'warrior';
-    else if (k === '2') selected = 'mage';
+    if (k === 'f' || k === 'F') look = 'flat';
+    else if (k === 'h' || k === 'H') look = 'hd2d';
     else if (k === 'Enter') startRun();
     else if (k === 'l' || k === 'L') {
       const runs = loadRuns();
@@ -165,7 +186,7 @@ function onKey(k: string) {
     }
     if (k === ' ') specialQueued = true;
     if (k === 'Escape' || k === 'p' || k === 'P') screen = 'pause';
-    if (k === 'F2') renderer.readabilityPass = !renderer.readabilityPass;
+    if (k === 'F2') viewFor(look).readabilityPass = !viewFor(look).readabilityPass;
     return;
   }
   if (screen === 'pause') {
@@ -197,9 +218,9 @@ function onKey(k: string) {
   if (screen === 'end') {
     if (k === 'Enter') {
       screen = 'title';
-      selected = scheduled() ?? selected;
+      look = scheduled() ?? look;
       newDemo();
-    } else if ((k === 'd' || k === 'D') && lastLog) download(`hordeweave-run-${lastLog.setting}-s${lastLog.seed}-${stamp()}.json`, lastLog);
+    } else if ((k === 'd' || k === 'D') && lastLog) download(`hordeweave-run-${lastLog.look ?? lastLog.setting}-s${lastLog.seed}-${stamp()}.json`, lastLog);
     else if (k === 'l' || k === 'L') download(`hordeweave-runs-${stamp()}.json`, loadRuns());
   }
 }
@@ -245,7 +266,9 @@ function advance() {
       } else {
         qIndex = 0;
         answers = {};
-        activeQuestions = QUESTIONS.filter((q) => !q.settings || q.settings.includes(sim.setting));
+        // the last scheduled run also asks which look to keep (once)
+        const last = runsDone().length === SCHEDULE.length - 1;
+        activeQuestions = last ? [...QUESTIONS, FINAL_QUESTION] : QUESTIONS;
         screen = 'questions';
       }
     }
@@ -256,8 +279,9 @@ function advance() {
     return;
   }
   sim.step(STEP, bot ? bot.act(sim, STEP) : readInput());
-  renderer.consume(sim);
-  renderer.update(STEP, sim);
+  const view = viewFor(look);
+  view.consume(sim);
+  view.update(STEP, sim);
 }
 
 // ---------- drawing
@@ -297,7 +321,7 @@ function panel(x: number, y: number, w: number, h: number) {
 const mmss = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 
 function render() {
-  const view = renderer.draw(sim, ctx, canvas.width, canvas.height);
+  const view = viewFor(look).draw(sim, ctx, canvas.width, canvas.height);
   const u = view.h / 360; // UI unit relative to the game view
   const { ox, oy, w } = view;
   cardRects = [];
@@ -307,20 +331,19 @@ function render() {
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     const cxm = ox + w / 2;
     text('HORDEWEAVE', cxm, oy + 70 * u, 34 * u, '#bff4ff', 'center', 800);
-    text('첫 3분 프로토타입 · 넓은 야외 전장(설원) · 직업을 고르세요', cxm, oy + 98 * u, 11 * u, '#cbd6ee', 'center', 500);
+    text(`그림 견주기 · 넓은 야외 전장(설원) · 직업: ${CFG.classes[FIXED_CLASS].name} 고정 · ${CLASS_DESC[FIXED_CLASS]}`, cxm, oy + 98 * u, 11 * u, '#cbd6ee', 'center', 500);
     const want = scheduled();
     const done = runsDone();
-    CLASSES.forEach((c, i) => {
+    LOOKS.forEach((l, i) => {
       const y = oy + (140 + i * 32) * u;
-      const on = c === selected;
-      const count = done.filter((r) => r.cls === c).length;
-      text(`${on ? '▶ ' : '   '}[${i + 1}] ${CFG.classes[c].name}`, cxm - 140 * u, y, 13 * u, on ? '#ffe9a8' : '#dfe6f6', 'left', on ? 800 : 500);
-      text(CLASS_DESC[c], cxm - 118 * u, y + 13 * u, 8.5 * u, '#9aa6c4', 'left', 500);
-      text(`${count}판${want === c ? ' · 다음 차례' : ''}`, cxm + 140 * u, y, 10 * u, want === c ? '#9ff0b0' : '#9aa6c4', 'right', 500);
+      const on = l === look;
+      const count = done.filter((r) => r.look === l).length;
+      text(`${on ? '▶ ' : '   '}[${l === 'flat' ? 'F' : 'H'}] ${LOOK_NAME[l]}`, cxm - 140 * u, y, 13 * u, on ? '#ffe9a8' : '#dfe6f6', 'left', on ? 800 : 500);
+      text(`${count}판${want === l ? ' · 다음 차례' : ''}`, cxm + 140 * u, y, 10 * u, want === l ? '#9ff0b0' : '#9aa6c4', 'right', 500);
     });
-    text(`Enter: 시작   (시드 ${nextSeed()} · 기록 ${done.length}/${SCHEDULE.length}판)`, cxm, oy + 232 * u, 12 * u, '#ffffff', 'center', 700);
-    if (want && want !== selected) text(`계획한 순서는 '${CFG.classes[want].name}'입니다. 그대로 시작하면 기록에 어긋남으로 남습니다`, cxm, oy + 252 * u, 9 * u, '#ffb38a', 'center', 500);
-    text('이동 WASD/방향키 · 특수 이동 Space · 일시정지 Esc · 강화 1/2/3', cxm, oy + 290 * u, 9.5 * u, '#b8c4df', 'center', 500);
+    text(`Enter: 시작   (시드 ${nextSeed(look)} · 기록 ${done.length}/${SCHEDULE.length}판)`, cxm, oy + 232 * u, 12 * u, '#ffffff', 'center', 700);
+    if (want && want !== look) text(`계획한 순서는 '${LOOK_NAME[want]}'입니다. 그대로 시작하면 기록에 어긋남으로 남습니다`, cxm, oy + 252 * u, 9 * u, '#ffb38a', 'center', 500);
+    text('이동 WASD/방향키 · 점프 Space · 일시정지 Esc · 강화 1/2/3', cxm, oy + 290 * u, 9.5 * u, '#b8c4df', 'center', 500);
     text('L: 기록 모두 내려받기 · Delete: 기록 지우기', cxm, oy + 308 * u, 9 * u, '#8d99b8', 'center', 500);
     text(BUILD, ox + w - 8 * u, oy + 350 * u, 8 * u, '#6f7a99', 'right', 500);
   } else {
@@ -348,7 +371,7 @@ function drawHud(u: number, ox: number, oy: number, w: number) {
   text(`${mmss(sim.t)} / ${mmss(CFG.runSeconds)}`, ox + w / 2, oy + 18 * u, 13 * u, '#ffffff', 'center', 800);
   text(`처치 ${sim.kills}`, ox + w / 2, oy + 33 * u, 8.5 * u, '#cbd6ee', 'center', 500);
   const tag = bot ? `봇: ${bot.name}` : `시드 ${sim.seed}`;
-  text(`${sim.cls ? CFG.classes[sim.cls].name : SETTING_NAME[sim.setting]} · ${tag}`, ox + w - 10 * u, oy + 18 * u, 8.5 * u, '#9aa6c4', 'right', 500);
+  text(`${LOOK_NAME[look]} · ${sim.cls ? CFG.classes[sim.cls].name : SETTING_NAME[sim.setting]} · ${tag}`, ox + w - 10 * u, oy + 18 * u, 8.5 * u, '#9aa6c4', 'right', 500);
   if (sim.setting !== 'none') {
     const ready = p.moveCd <= 0 && !p.jump;
     const k = 1 - p.moveCd / sim.moveCooldown;
@@ -409,7 +432,7 @@ function drawEnd(u: number, ox: number, oy: number, w: number) {
 // ---------- boot
 if (botParam) startRun();
 else {
-  selected = scheduled() ?? selected;
+  if (!lookParam) look = scheduled() ?? look;
   newDemo();
 }
 requestAnimationFrame(tick);
@@ -419,7 +442,12 @@ requestAnimationFrame(tick);
   get sim() {
     return sim;
   },
-  renderer,
+  get view() {
+    return viewFor(look);
+  },
+  get look() {
+    return look;
+  },
   loadRuns,
   NO_INPUT,
   /** advance the current screen by n fixed steps and redraw (for checking visuals without waiting) */

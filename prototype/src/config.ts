@@ -3,7 +3,7 @@
  * (the brief in design/concepts.json is the source of the test criteria, not this file).
  * Distances are world pixels; the view is 640x360 world pixels.
  */
-export const BUILD = 'proto-0.3';
+export const BUILD = 'proto-0.4';
 
 export const CFG = {
   runSeconds: 180,
@@ -80,6 +80,34 @@ export const CFG = {
     dangerHitWindow: 1.0,
     dangerRadius: 40,
     dangerCount: 3,
+    /** proto-0.4 (readable_burst): the miss-simulating bots of the brief's test. Values are the brief's
+     * assumptions (design/concepts.json): a kite bot that notices enemies this many seconds late, and a
+     * circle bot that reads the ring radius as this multiple of the real one */
+    missLateSeconds: 0.3,
+    missRadiusScale: 1.3,
+  },
+  /**
+   * proto-0.4: the HD-2D look (drawing only; the rules above do not read it). The camera distance is not
+   * set here: it is computed so the whole flat view (view.w x view.h world px around the player) fits on
+   * screen at this pitch and field of view, and anything outside that rectangle is hidden as in the flat look.
+   */
+  hd2d: {
+    /** camera pitch below the horizon, degrees (90 = straight down) */
+    pitchDeg: 55,
+    /** vertical field of view, degrees */
+    fovDeg: 25,
+    /** largest render size in pixels (the image is scaled to the window) */
+    maxRenderW: 1920,
+    fog: { color: 0x1a2246, near: 1.04, far: 1.2 },
+    /** dusk light on ground and sprites; ring lights add to it */
+    ambient: { sky: 0x8ea4d8, ground: 0x2a2440, intensity: 2.2 },
+    moon: { color: 0xb8c8ff, intensity: 0.6 },
+    ringLight: { color: 0x7fc4ff, intensity: 9, height: 22, reach: 1.7 },
+    chargeLight: { color: 0x9fd8ff, intensity: 6, height: 16, reach: 46 },
+    shockLight: { color: 0xd8f0ff, intensity: 8, height: 16, reach: 80 },
+    bloom: { strength: 0.85, radius: 0.55, threshold: 0.62 },
+    /** depth blur: pixels of blur at the top and bottom edge of the screen */
+    tiltBlur: 3.2,
   },
 };
 

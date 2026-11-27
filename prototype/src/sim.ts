@@ -2,6 +2,9 @@ import { BUILD, CFG } from './config';
 import { Rng } from './rng';
 
 export type Setting = 'none' | 'jump' | 'teleport';
+/** proto-0.4: how the battlefield is drawn. Drawing only: the rules never read it. */
+export type Look = 'flat' | 'hd2d';
+export const LOOKS: Look[] = ['flat', 'hd2d'];
 /** proto-0.3: the class decides body (hp) and special move */
 export type ClassId = 'warrior' | 'mage';
 export const CLASSES: ClassId[] = ['warrior', 'mage'];
@@ -90,6 +93,8 @@ export interface RunLog {
   setting: Setting;
   /** proto-0.3: chosen class (absent in earlier builds) */
   cls?: ClassId;
+  /** proto-0.4: how the battlefield was drawn (absent in earlier builds and in headless bot runs) */
+  look?: Look;
   seed: number;
   startedAt: string;
   duration: number;

@@ -132,3 +132,41 @@ export function analyzeMoves(log: RunLog): MoveMetrics {
       .map((m) => (m.destNearest as number) - m.nearestEnemy),
   };
 }
+
+/** proto-0.4 readable_burst metrics (flat vs HD-2D look). Both are per-run values; a look's value is the median of its runs. */
+export const LOOK_DEFINITIONS = {
+  hits_per_minute: `분당 받은 피격 수: 판 경과 ${CFG.analysis.windowStart}~${CFG.analysis.windowEnd}초 구간에서 받은 피격 수 ÷ 그 구간에서 버틴 시간(분). ${CFG.analysis.windowStart}초 전에 끝난 판은 값 없음. 그림의 값은 판별 값의 중앙값`,
+  hits_per_pulse: `고리 한 번당 맞힌 적 수: 같은 구간에 발동한 고리가 맞힌 적 수의 판별 중앙값. 그림의 값은 판별 중앙값의 중앙값`,
+};
+
+export interface LookMetrics {
+  policy: string;
+  look: string | null;
+  seed: number;
+  result: string | null;
+  duration: number;
+  hitsPerMinute: number | null;
+  hitsInWindow: number;
+  hitsPerPulse: number | null;
+  answers?: Record<string, string>;
+  deviation?: string;
+}
+
+export function analyzeLook(log: RunLog): LookMetrics {
+  const A = CFG.analysis;
+  const end = Math.min(log.duration, A.windowEnd);
+  const span = end - A.windowStart;
+  const hitsInWindow = log.hits.filter((h) => h.t >= A.windowStart && h.t < A.windowEnd).length;
+  return {
+    policy: log.policy,
+    look: log.look ?? null,
+    seed: log.seed,
+    result: log.result,
+    duration: log.duration,
+    hitsPerMinute: span > 0 ? hitsInWindow / (span / 60) : null,
+    hitsInWindow,
+    hitsPerPulse: analyze(log).hitsPerPulse,
+    answers: log.answers,
+    deviation: log.deviation,
+  };
+}
