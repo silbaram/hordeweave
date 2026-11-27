@@ -106,3 +106,9 @@
 - 다듬기(사용자 결정 2026-11-27, "이대로 두기"): 앞쪽 베기를 고치지 않고 이 모양으로 넘긴다. 대기 시간마다 저절로, 이동 중인 방향(멈추면 바라보는 방향)으로 앞쪽 넓은 부채꼴을 베고, 맞은 적은 앞으로 밀려나며, 벨 곳은 앞쪽에 점선으로 늘 보인다. 남은 위험(등 뒤의 적을 못 벤다, 이동 키 하나로 피하기와 겨누기를 함께 한다)은 플레이로 가린다.
 ### 뺀 것
 없음
+
+## 넘긴 곳
+- 가설: 더하지 않음. 앞쪽 베기는 공격의 종류라 조정이다(brief.md '재미가 무너지는 주장만 가설로 삼는다'). 적 몰기(hordeweave.herd_and_burst, 버팀)는 사용자 결정(2026-11-27, "그대로 두기")으로 그대로 둔다. 그 시험은 직업이 생기기 전 특수 이동 없이 마력 고리로 했고, 고리는 마법사가 그대로 쓴다. 이동이 길을 바꿈(hordeweave.move_reshapes_route, 버팀)은 이미 builds로 그 시험 빌드만 센다
+- 규칙: system-design의 classes(shared_ring → attack_by_class, slash_fire, slash_hit, slash_marker, slash_light), growth의 upgrade_ring(강화가 앞쪽 베기에 닿는 법), special_move의 arrival_shockwave(직업의 자동 공격과 같은 피해), magic_ring의 note(마법사의 자동 공격)
+- 수치: 정하지 않음(사용자 결정 "이대로 두기"의 '이번에 정하지 않을 것'). 시험판을 만들 때 가정 값으로 둔다. 지금 data/에는 게임 수치 파일이 없고 수치는 prototype/src/config.ts에 있다
+- 나머지: 기록에만 둠(이름 '앞쪽 베기'는 가칭)
