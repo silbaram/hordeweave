@@ -2,7 +2,7 @@ import { makeBot, PolicyName, Bot } from './bots';
 import { BUILD, CFG } from './config';
 import { Hd2dRenderer } from './hd2d';
 import { Renderer } from './render';
-import { ClassId, CLASSES, Input, Look, LOOKS, NO_INPUT, RunLog, Setting, Sim, UPGRADES, UpgradeKind } from './sim';
+import { ClassId, CLASSES, Input, isBranch, Look, LOOKS, NO_INPUT, Pick, RunLog, Setting, Sim, UpgradeKind } from './sim';
 
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 const ctx = canvas.getContext('2d')!;
@@ -24,7 +24,7 @@ const STEP = 1 / 60;
 const FONT = "'Pretendard', 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif";
 
 const SETTING_NAME: Record<Setting, string> = { none: '특수 이동 없음', jump: '점프', teleport: '순간이동' };
-const CLASS_DESC: Record<ClassId, string> = { warrior: '튼튼함 · 마우스 쪽 베기 · 마우스 쪽 점프', mage: '약함 · 마력 고리 · 순간이동 회피' };
+const CLASS_DESC: Record<ClassId, string> = { warrior: '튼튼함 · 마우스 쪽 베기(검·도끼·창) · 점프', mage: '약함 · 마력 고리(냉기·불·전기) · 순간이동' };
 const UPGRADE_TEXT: Record<UpgradeKind, { name: string; desc: string }> = {
   range: { name: '범위', desc: `공격 범위 +${Math.round((CFG.upgrades.range - 1) * 100)}%` },
   speed: { name: '발동 속도', desc: `대기 시간 -${Math.round((1 - CFG.upgrades.speed) * 100)}%` },
@@ -173,7 +173,8 @@ function onKey(k: string) {
   if (screen === 'play') {
     if (sim.pendingLevelUps > 0 && !bot) {
       const i = ['1', '2', '3'].indexOf(k);
-      if (i >= 0) sim.choose(UPGRADES[i]);
+      const offer = sim.offer();
+      if (i >= 0 && i < offer.length) sim.choose(offer[i]);
       return;
     }
     if (k === ' ') specialQueued = true;
@@ -231,7 +232,7 @@ canvas.addEventListener('click', (ev) => {
 // ---------- loop
 let acc = 0;
 let last = performance.now();
-let cardRects: { x: number; y: number; w: number; h: number; kind: UpgradeKind }[] = [];
+let cardRects: { x: number; y: number; w: number; h: number; kind: Pick }[] = [];
 
 function tick(now: number) {
   const dt = Math.min(0.1, (now - last) / 1000);
@@ -328,7 +329,7 @@ function render() {
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     const cxm = ox + w / 2;
     text('HORDEWEAVE', cxm, oy + 70 * u, 34 * u, '#bff4ff', 'center', 800);
-    text('전사 마우스로 겨누기 해 보기 · 넓은 야외 전장(설원)', cxm, oy + 98 * u, 11 * u, '#cbd6ee', 'center', 500);
+    text('첫 레벨업에서 공격 갈래 고르기 해 보기 · 넓은 야외 전장(설원)', cxm, oy + 98 * u, 11 * u, '#cbd6ee', 'center', 500);
     const done = runsDone();
     CLASSES.forEach((c, i) => {
       const y = oy + (128 + i * 26) * u;
@@ -370,7 +371,8 @@ function drawHud(u: number, ox: number, oy: number, w: number) {
   text(`${mmss(sim.t)} / ${mmss(CFG.runSeconds)}`, ox + w / 2, oy + 18 * u, 13 * u, '#ffffff', 'center', 800);
   text(`처치 ${sim.kills}`, ox + w / 2, oy + 33 * u, 8.5 * u, '#cbd6ee', 'center', 500);
   const tag = bot ? `봇: ${bot.name}` : `시드 ${sim.seed}`;
-  text(`${LOOK_NAME[look]} · ${sim.cls ? CFG.classes[sim.cls].name : SETTING_NAME[sim.setting]} · ${tag}`, ox + w - 10 * u, oy + 18 * u, 8.5 * u, '#9aa6c4', 'right', 500);
+  const who = sim.cls ? `${CFG.classes[sim.cls].name}${sim.branch ? ` · ${CFG.branches[sim.branch].name}` : ''}` : SETTING_NAME[sim.setting];
+  text(`${LOOK_NAME[look]} · ${who} · ${tag}`, ox + w - 10 * u, oy + 18 * u, 8.5 * u, '#9aa6c4', 'right', 500);
   if (sim.setting !== 'none') {
     const ready = p.moveCd <= 0 && !p.jump;
     const k = 1 - p.moveCd / sim.moveCooldown;
@@ -384,7 +386,9 @@ function drawHud(u: number, ox: number, oy: number, w: number) {
 function drawLevelUp(u: number, ox: number, oy: number, w: number) {
   ctx.fillStyle = 'rgba(6, 8, 20, 0.55)';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
-  text(`레벨 ${sim.level - sim.pendingLevelUps + 1} — 강화를 고르세요`, ox + w / 2, oy + 90 * u, 16 * u, '#ffe9a8', 'center', 800);
+  // proto-0.7: the first level-up of a class run picks a branch of the auto attack instead of an upgrade
+  const branch = sim.branchPending;
+  text(`레벨 ${sim.level - sim.pendingLevelUps + 1} — ${branch ? '공격 갈래를 고르세요 (판 끝까지 이어집니다)' : '강화를 고르세요'}`, ox + w / 2, oy + 90 * u, 16 * u, '#ffe9a8', 'center', 800);
   const cw = 120 * u;
   const ch = 110 * u;
   const gap = 16 * u;
@@ -394,16 +398,40 @@ function drawLevelUp(u: number, ox: number, oy: number, w: number) {
     speed: `지금 ${sim.ring.cooldown.toFixed(2)}초`,
     damage: `지금 ${sim.ring.damage.toFixed(1)}`,
   };
-  UPGRADES.forEach((kind, i) => {
+  sim.offer().forEach((kind, i) => {
     const x = x0 + i * (cw + gap);
     const y = oy + 120 * u;
     panel(x, y, cw, ch);
     cardRects.push({ x, y, w: cw, h: ch, kind });
     text(`[${i + 1}]`, x + cw / 2, y + 18 * u, 10 * u, '#9aa6c4', 'center', 700);
-    text(UPGRADE_TEXT[kind].name, x + cw / 2, y + 44 * u, 15 * u, '#bff4ff', 'center', 800);
-    text(UPGRADE_TEXT[kind].desc, x + cw / 2, y + 70 * u, 9.5 * u, '#eef3ff', 'center', 600);
-    text(cur[kind], x + cw / 2, y + 90 * u, 8.5 * u, '#8d99b8', 'center', 500);
+    if (isBranch(kind)) {
+      const B = CFG.branches[kind];
+      const [head, rest = ''] = B.desc.split(': ');
+      text(B.name, x + cw / 2, y + 42 * u, 15 * u, '#ffd9a0', 'center', 800);
+      text(head, x + cw / 2, y + 62 * u, 9.5 * u, '#eef3ff', 'center', 700);
+      wrap(rest, cw - 12 * u, 8 * u).forEach((line, j) => text(line, x + cw / 2, y + (80 + j * 12) * u, 8 * u, '#b8c4df', 'center', 500));
+    } else {
+      text(UPGRADE_TEXT[kind].name, x + cw / 2, y + 44 * u, 15 * u, '#bff4ff', 'center', 800);
+      text(UPGRADE_TEXT[kind].desc, x + cw / 2, y + 70 * u, 9.5 * u, '#eef3ff', 'center', 600);
+      text(cur[kind], x + cw / 2, y + 90 * u, 8.5 * u, '#8d99b8', 'center', 500);
+    }
   });
+}
+
+/** splits a line into lines no wider than maxW at the given font size (breaks at spaces) */
+function wrap(s: string, maxW: number, size: number): string[] {
+  ctx.font = `500 ${size}px ${FONT}`;
+  const lines: string[] = [];
+  let line = '';
+  for (const word of s.split(' ')) {
+    const next = line ? `${line} ${word}` : word;
+    if (line && ctx.measureText(next).width > maxW) {
+      lines.push(line);
+      line = word;
+    } else line = next;
+  }
+  if (line) lines.push(line);
+  return lines;
 }
 
 function drawQuestions(u: number, ox: number, oy: number, w: number) {

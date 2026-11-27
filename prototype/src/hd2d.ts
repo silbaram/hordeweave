@@ -9,7 +9,7 @@ import { VerticalTiltShiftShader } from 'three/examples/jsm/shaders/VerticalTilt
 import { CFG } from './config';
 import { hash2, Rng } from './rng';
 import { easeOutCubic, Sim } from './sim';
-import { slashCore, slashFloor, slashLight, slashMarker } from './slashdraw';
+import { burstRing, ringTint, slashCore, slashFloor, slashLight, slashLit, slashMarker, statusTint, tinted, zapLine } from './slashdraw';
 import { buildSprites, Sprite, Sprites } from './sprites';
 
 /**
@@ -76,12 +76,15 @@ interface Particle {
   homing?: boolean;
 }
 interface Burst {
-  kind: 'hit' | 'fire' | 'teleport' | 'land' | 'levelup' | 'pickup' | 'shock';
+  kind: 'hit' | 'fire' | 'teleport' | 'land' | 'levelup' | 'pickup' | 'shock' | 'burst' | 'zap';
   x: number;
   y: number;
   age: number;
   max: number;
   r?: number;
+  /** zap: the pulled enemy's position */
+  tx?: number;
+  ty?: number;
 }
 interface Flake { x: number; y: number; z: number; sway: number }
 
@@ -372,6 +375,13 @@ export class Hd2dRenderer {
         case 'jump':
           this.sparks(f.x, f.y, 1, 5, ['#dfe8f5'], 35, 0.25);
           break;
+        // proto-0.7: a fire burst and a lightning bolt
+        case 'burst':
+          this.bursts.push({ kind: 'burst', x: f.x, y: f.y, age: 0, max: 0.2, r: f.r });
+          break;
+        case 'zap':
+          this.bursts.push({ kind: 'zap', x: f.x, y: f.y, age: 0, max: 0.14, tx: f.tx, ty: f.ty });
+          break;
         case 'teleport':
           this.bursts.push({ kind: 'teleport', x: f.x, y: f.y, age: 0, max: 0.3 });
           this.bursts.push({ kind: 'teleport', x: f.tx, y: f.ty, age: 0, max: 0.3 });
@@ -522,9 +532,9 @@ export class Hd2dRenderer {
     const charge = sim.charge;
     f.setLineDash([2, 3]);
     f.lineWidth = 1.2;
-    if (sim.attack === 'slash') slashMarker(f, p.x, p.y, p.fx, p.fy, sim.ring.radius, 0.26 + 0.6 * charge);
+    if (sim.attack === 'slash') slashMarker(f, p.x, p.y, p.fx, p.fy, sim.ring.radius, 0.26 + 0.6 * charge, sim.branch);
     else {
-      f.strokeStyle = `rgba(185, 230, 255, ${0.22 + 0.55 * charge})`;
+      f.strokeStyle = `rgba(${ringTint(sim.branch).marker}, ${0.22 + 0.55 * charge})`;
       circle(f, p.x, p.y, sim.ring.radius);
       f.stroke();
     }
@@ -562,31 +572,32 @@ export class Hd2dRenderer {
       }
       const k = Math.min(1, pu.age / pu.expand);
       const r = pu.radius * easeOutCubic(k);
+      const T = ringTint(pu.branch);
       if (k < 1) {
         const g = l.createRadialGradient(pu.x, pu.y, 0, pu.x, pu.y, r + 6);
-        g.addColorStop(0, 'rgba(70, 150, 255, 0.14)');
-        g.addColorStop(0.8, 'rgba(80, 170, 255, 0.22)');
-        g.addColorStop(1, 'rgba(80, 170, 255, 0)');
+        g.addColorStop(0, `rgba(${T.floorIn}, 0.14)`);
+        g.addColorStop(0.8, `rgba(${T.floorOut}, 0.22)`);
+        g.addColorStop(1, `rgba(${T.floorOut}, 0)`);
         l.fillStyle = g;
         circle(l, pu.x, pu.y, r + 6);
         l.fill();
         const fade = 1 - k * 0.5;
-        l.strokeStyle = `rgba(40, 120, 255, ${0.45 * fade})`;
+        l.strokeStyle = `rgba(${T.band}, ${0.45 * fade})`;
         l.lineWidth = 9;
         circle(l, pu.x, pu.y, r - 3);
         l.stroke();
         // crisp edge = the real hit front
-        l.strokeStyle = `rgba(225, 252, 255, ${0.95 * fade})`;
+        l.strokeStyle = `rgba(${T.edge}, ${0.95 * fade})`;
         l.lineWidth = 2;
         circle(l, pu.x, pu.y, r);
         l.stroke();
       } else {
         const a = Math.max(0, 1 - (pu.age - pu.expand) / pu.afterglow);
-        l.strokeStyle = `rgba(90, 180, 255, ${0.32 * a})`;
+        l.strokeStyle = `rgba(${T.after}, ${0.32 * a})`;
         l.lineWidth = 4;
         circle(l, pu.x, pu.y, pu.radius - 1);
         l.stroke();
-        l.strokeStyle = `rgba(90, 180, 255, ${0.1 * a})`;
+        l.strokeStyle = `rgba(${T.after}, ${0.1 * a})`;
         l.lineWidth = 2;
         circle(l, pu.x, pu.y, pu.radius * 0.6);
         l.stroke();
@@ -610,6 +621,10 @@ export class Hd2dRenderer {
         l.lineWidth = 2;
         circle(l, bu.x, bu.y, r);
         l.stroke();
+      } else if (bu.kind === 'burst') {
+        burstRing(l, bu.x, bu.y, bu.r ?? 28, bu.age, bu.max);
+      } else if (bu.kind === 'zap') {
+        zapLine(l, bu.x, bu.y, bu.tx ?? bu.x, bu.ty ?? bu.y, a, bu.x + bu.y);
       } else if (bu.kind === 'levelup') {
         l.strokeStyle = `rgba(255, 220, 120, ${0.8 * a})`;
         l.lineWidth = 2;
@@ -643,11 +658,13 @@ export class Hd2dRenderer {
       const k = Math.min(1, newest.age / newest.expand);
       const a = k < 1 ? 1 - 0.5 * k : 0.5 * Math.max(0, 1 - (newest.age - newest.expand) / newest.afterglow);
       // the slash lights the ground where the blade is, in a warmer colour than the ring
-      const [lx, lz] = newest.kind === 'slash' ? slashCore(newest) : [newest.x, newest.y];
-      this.ringLight.color.setHex(newest.kind === 'slash' ? HC.slashLight.color : L.color);
+      const slash = newest.kind === 'slash';
+      const [lx, lz] = slash ? slashCore(newest) : [newest.x, newest.y];
+      // proto-0.7: the ring's light takes its element's colour; the axe lights up only when it lands
+      this.ringLight.color.setHex(slash ? HC.slashLight.color : newest.branch ? ringTint(newest.branch).hex : L.color);
       this.ringLight.position.set(lx, L.height, lz);
       this.ringLight.distance = newest.radius * L.reach;
-      this.ringLight.intensity = L.intensity * a * (newest.kind === 'slash' ? HC.slashLight.scale : 1);
+      this.ringLight.intensity = slash && !slashLit(newest) ? 0 : L.intensity * a * (slash ? HC.slashLight.scale : 1);
     }
     const C = HC.chargeLight;
     this.chargeLight.position.set(p.x, C.height + p.z, p.y);
@@ -656,7 +673,7 @@ export class Hd2dRenderer {
     const S = HC.shockLight;
     this.flashLight.intensity = 0;
     for (const bu of this.bursts) {
-      if (bu.kind !== 'shock' && bu.kind !== 'fire') continue;
+      if (bu.kind !== 'shock' && bu.kind !== 'fire' && bu.kind !== 'burst') continue;
       const a = 1 - bu.age / bu.max;
       this.flashLight.position.set(bu.x, S.height, bu.y);
       this.flashLight.distance = S.reach;
@@ -722,7 +739,10 @@ export class Hd2dRenderer {
       if (!inView(e.x, e.y)) continue;
       const fr = Math.floor(e.phase * 4) % 2 ? this.sp.enemyB : this.sp.enemyA;
       const flip = e.x > p.x;
-      put(e.flash > 0 ? fr.white : flip ? fr.flip : fr.img, fr.w, fr.h, e.x, 0, e.y);
+      // proto-0.7: frozen, burning or knocked-down enemies are tinted
+      const tint = e.flash > 0 ? null : statusTint(e);
+      const img = e.flash > 0 ? fr.white : flip ? fr.flip : fr.img;
+      put(tint ? tinted(img, tint) : img, fr.w, fr.h, e.x, 0, e.y);
       if (this.readabilityPass && e.flash <= 0 && Math.hypot(e.x - p.x, e.y - p.y) <= near) putOver(flip ? fr.flip : fr.img, fr.w, fr.h, e.x, 0, e.y, 0.6);
     }
     const blink = p.iframe > 0 && Math.floor(this.time * 20) % 2 === 0;
@@ -766,20 +786,22 @@ export class Hd2dRenderer {
     };
     for (const pu of sim.pulses) {
       const k = Math.min(1, pu.age / pu.expand);
-      if (k >= 1) continue;
       if (pu.kind === 'slash') {
+        if (!slashLit(pu)) continue;
         const [gx, gz] = slashCore(pu);
         put(this.glowTex, gx, 5, gz, 26, 26, '#fff1d6', 0.8 * (1 - 0.5 * k));
         continue;
       }
+      if (k >= 1) continue;
       const r = Math.max(8, pu.radius * easeOutCubic(k) * 0.55);
-      put(this.glowTex, pu.x, 4, pu.y, r * 2, r * 2, '#e6faff', 0.8 * (1 - k));
+      put(this.glowTex, pu.x, 4, pu.y, r * 2, r * 2, ringTint(pu.branch).glow, 0.8 * (1 - k));
     }
     for (const bu of this.bursts) {
       const a = 1 - bu.age / bu.max;
       if (bu.kind === 'hit') put(this.crossTex, bu.x, 5, bu.y, 6 + 10 * a, 6 + 10 * a, '#ffffff', a);
       else if (bu.kind === 'fire') put(this.glowTex, bu.x, 6, bu.y, 44, 44, '#ffffff', 0.9 * a);
       else if (bu.kind === 'shock') put(this.glowTex, bu.x, 3, bu.y, 28, 28, '#ffffff', 0.8 * a);
+      else if (bu.kind === 'burst') put(this.glowTex, bu.x, 3, bu.y, 22, 22, '#ffd2a0', 0.8 * a);
       else if (bu.kind === 'teleport') put(this.glowTex, bu.x, 20, bu.y, 3 + 6 * a, 40, '#aaf5ff', 0.8 * a);
     }
     for (let i = n; i < this.glows.length; i++) this.glows[i].visible = false;

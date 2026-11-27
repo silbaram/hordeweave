@@ -1,7 +1,7 @@
 import { CFG } from './config';
 import { hash2, Rng } from './rng';
 import { easeOutCubic, Sim } from './sim';
-import { slashFloor, slashLight, slashMarker } from './slashdraw';
+import { burstRing, ringTint, slashFloor, slashLight, slashMarker, statusTint, tinted, zapLine } from './slashdraw';
 import { buildSprites, Sprite, Sprites } from './sprites';
 
 const W = CFG.view.w;
@@ -20,12 +20,15 @@ interface Particle {
   homing?: boolean;
 }
 interface Burst {
-  kind: 'hit' | 'fire' | 'teleport' | 'land' | 'levelup' | 'pickup' | 'shock';
+  kind: 'hit' | 'fire' | 'teleport' | 'land' | 'levelup' | 'pickup' | 'shock' | 'burst' | 'zap';
   x: number;
   y: number;
   age: number;
   max: number;
   r?: number;
+  /** zap: the pulled enemy's position */
+  tx?: number;
+  ty?: number;
 }
 interface Flake { x: number; y: number; z: number; sway: number }
 
@@ -129,6 +132,14 @@ export class Renderer {
         case 'jump':
           this.sparks(f.x, f.y, 5, ['#dfe8f5'], 35, 0.25);
           break;
+        // proto-0.7: a fire burst and a lightning bolt
+        case 'burst':
+          this.bursts.push({ kind: 'burst', x: f.x, y: f.y, age: 0, max: 0.2, r: f.r });
+          this.sparks(f.x, f.y - 2, 5, ['#ffd9a0', '#ff9a50', '#ffffff'], 60, 0.25);
+          break;
+        case 'zap':
+          this.bursts.push({ kind: 'zap', x: f.x, y: f.y, age: 0, max: 0.14, tx: f.tx, ty: f.ty });
+          break;
         case 'teleport':
           this.bursts.push({ kind: 'teleport', x: f.x, y: f.y, age: 0, max: 0.3 });
           this.bursts.push({ kind: 'teleport', x: f.tx, y: f.ty, age: 0, max: 0.3 });
@@ -179,11 +190,13 @@ export class Renderer {
     this.bursts = this.bursts.filter((b) => b.age < b.max);
   }
 
-  private drawSprite(ctx: CanvasRenderingContext2D, s: Sprite, x: number, y: number, opts: { flip?: boolean; white?: boolean; outline?: boolean } = {}) {
+  private drawSprite(ctx: CanvasRenderingContext2D, s: Sprite, x: number, y: number, opts: { flip?: boolean; white?: boolean; outline?: boolean; tint?: string | null } = {}) {
     const dx = Math.round(x - s.w / 2);
     const dy = Math.round(y - s.h + 1);
     if (opts.outline) ctx.drawImage(s.outline, dx - 1, dy - 1);
-    ctx.drawImage(opts.white ? s.white : opts.flip ? s.flip : s.img, dx, dy);
+    const img = opts.white ? s.white : opts.flip ? s.flip : s.img;
+    // proto-0.7: frozen, burning or knocked-down enemies are tinted
+    ctx.drawImage(opts.tint && !opts.white ? tinted(img, opts.tint) : img, dx, dy);
   }
 
   private shadow(ctx: CanvasRenderingContext2D, x: number, y: number, rx: number) {
@@ -254,21 +267,22 @@ export class Renderer {
       }
       const k = Math.min(1, pu.age / pu.expand);
       const r = pu.radius * easeOutCubic(k);
+      const T = ringTint(pu.branch);
       if (k < 1) {
         const g = s.createRadialGradient(pu.x, pu.y, 0, pu.x, pu.y, r + 6);
-        g.addColorStop(0, 'rgba(70, 150, 255, 0.10)');
-        g.addColorStop(0.8, 'rgba(80, 170, 255, 0.16)');
-        g.addColorStop(1, 'rgba(80, 170, 255, 0)');
+        g.addColorStop(0, `rgba(${T.floorIn}, 0.10)`);
+        g.addColorStop(0.8, `rgba(${T.floorOut}, 0.16)`);
+        g.addColorStop(1, `rgba(${T.floorOut}, 0)`);
         s.fillStyle = g;
         circle(s, pu.x, pu.y, r + 6);
         s.fill();
       } else {
         const a = Math.max(0, 1 - (pu.age - pu.expand) / pu.afterglow);
-        s.strokeStyle = `rgba(90, 180, 255, ${0.3 * a})`;
+        s.strokeStyle = `rgba(${T.after}, ${0.3 * a})`;
         s.lineWidth = 4;
         circle(s, pu.x, pu.y, pu.radius - 1);
         s.stroke();
-        s.strokeStyle = `rgba(90, 180, 255, ${0.1 * a})`;
+        s.strokeStyle = `rgba(${T.after}, ${0.1 * a})`;
         s.lineWidth = 2;
         circle(s, pu.x, pu.y, pu.radius * 0.6);
         s.stroke();
@@ -300,9 +314,9 @@ export class Renderer {
     s.setLineDash([2, 3]);
     s.lineWidth = 1;
     if (sim.attack === 'slash') {
-      slashMarker(s, Math.round(p.x) + 0.5, Math.round(p.y) + 0.5, p.fx, p.fy, sim.ring.radius, 0.2 + 0.55 * charge);
+      slashMarker(s, Math.round(p.x) + 0.5, Math.round(p.y) + 0.5, p.fx, p.fy, sim.ring.radius, 0.2 + 0.55 * charge, sim.branch);
     } else {
-      s.strokeStyle = `rgba(185, 230, 255, ${0.16 + 0.5 * charge})`;
+      s.strokeStyle = `rgba(${ringTint(sim.branch).marker}, ${0.16 + 0.5 * charge})`;
       circle(s, Math.round(p.x) + 0.5, Math.round(p.y) + 0.5, sim.ring.radius);
       s.stroke();
     }
@@ -341,7 +355,7 @@ export class Renderer {
         draw: () => {
           this.shadow(s, e.x, e.y, 6);
           const frame = Math.floor(e.phase * 4) % 2 ? this.sp.enemyB : this.sp.enemyA;
-          this.drawSprite(s, frame, e.x, e.y, { white: e.flash > 0, flip: e.x > p.x });
+          this.drawSprite(s, frame, e.x, e.y, { white: e.flash > 0, flip: e.x > p.x, tint: statusTint(e) });
         },
       });
     }
@@ -371,21 +385,22 @@ export class Renderer {
       if (k >= 1) continue;
       const r = pu.radius * easeOutCubic(k);
       const fade = 1 - k * 0.5;
+      const T = ringTint(pu.branch);
       // bright centre that fades as the ring leaves it
       const g = l.createRadialGradient(pu.x, pu.y - 4, 0, pu.x, pu.y - 4, Math.max(8, r * 0.55));
-      g.addColorStop(0, `rgba(230, 250, 255, ${0.8 * (1 - k)})`);
-      g.addColorStop(0.4, `rgba(90, 170, 255, ${0.35 * (1 - k)})`);
-      g.addColorStop(1, 'rgba(60, 120, 255, 0)');
+      g.addColorStop(0, `rgba(${T.coreIn}, ${0.8 * (1 - k)})`);
+      g.addColorStop(0.4, `rgba(${T.coreMid}, ${0.35 * (1 - k)})`);
+      g.addColorStop(1, `rgba(${T.coreOut}, 0)`);
       l.fillStyle = g;
       circle(l, pu.x, pu.y - 4, Math.max(8, r * 0.55));
       l.fill();
       // soft outer band
-      l.strokeStyle = `rgba(40, 120, 255, ${0.45 * fade})`;
+      l.strokeStyle = `rgba(${T.band}, ${0.45 * fade})`;
       l.lineWidth = 9;
       circle(l, pu.x, pu.y, r - 3);
       l.stroke();
       // crisp edge = the real hit front
-      l.strokeStyle = `rgba(225, 252, 255, ${0.95 * fade})`;
+      l.strokeStyle = `rgba(${T.edge}, ${0.95 * fade})`;
       l.lineWidth = 2;
       circle(l, pu.x, pu.y, r);
       l.stroke();
@@ -431,6 +446,10 @@ export class Renderer {
         l.fillStyle = g;
         circle(l, bu.x, bu.y - 3, 14);
         l.fill();
+      } else if (bu.kind === 'burst') {
+        burstRing(l, bu.x, bu.y, bu.r ?? 28, bu.age, bu.max);
+      } else if (bu.kind === 'zap') {
+        zapLine(l, bu.x, bu.y - 3, bu.tx ?? bu.x, (bu.ty ?? bu.y) - 4, a, bu.x + bu.y);
       } else if (bu.kind === 'pickup') {
         l.fillStyle = `rgba(140, 255, 120, ${0.7 * a})`;
         circle(l, bu.x, bu.y - 2, 2 + 3 * (1 - a));
@@ -471,7 +490,7 @@ export class Renderer {
         if (e.flash > 0) continue;
         if (Math.hypot(e.x - p.x, e.y - p.y) > near) continue;
         const frame = Math.floor(e.phase * 4) % 2 ? this.sp.enemyB : this.sp.enemyA;
-        this.drawSprite(s, frame, e.x, e.y, { flip: e.x > p.x });
+        this.drawSprite(s, frame, e.x, e.y, { flip: e.x > p.x, tint: statusTint(e) });
       }
       s.globalAlpha = 1;
       if (!blink) this.drawSprite(s, sim.cls === 'warrior' ? this.sp.warrior : this.sp.player, p.x, p.y - p.z, { flip: p.fx < 0, outline: true });

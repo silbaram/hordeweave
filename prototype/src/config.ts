@@ -3,7 +3,7 @@
  * (the brief in design/concepts.json is the source of the test criteria, not this file).
  * Distances are world pixels; the view is 640x360 world pixels.
  */
-export const BUILD = 'proto-0.6';
+export const BUILD = 'proto-0.7';
 
 export const CFG = {
   runSeconds: 180,
@@ -42,6 +42,25 @@ export const CFG = {
     arcDeg: 150,
     damage: 10,
     knockback: 160,
+  },
+  /**
+   * proto-0.7: branches of the auto attack (design/content/skills.md, systems.json branch_*). In a class
+   * run the first level-up picks one of the class's three instead of an upgrade; it lasts the whole run.
+   * Scales multiply the attack's current stats, so later upgrades still apply. Every value is an assumption.
+   */
+  branches: {
+    /** warrior: the blade sweeps the arc and back; enemies are barely pushed so the return pass hits them too */
+    sword: { name: '검', desc: '왕복 베기: 앞쪽을 쓸고 되돌아 한 번 더', gap: 0.08, damageScale: 0.7, knockbackScale: 0.2, cooldownScale: 1 },
+    /** warrior: a short, thick line right in front is chopped once; hit enemies are knocked down (stand still) */
+    axe: { name: '도끼', desc: '내려찍기: 바로 앞 한 줄을 크게, 잠깐 쓰러뜨림', drop: 0.16, lengthScale: 0.8, width: 22, damageScale: 2.2, stun: 0.9, knockback: 60, cooldownScale: 1.4 },
+    /** warrior: a narrow line is thrust forward, piercing; damage falls from nearScale (at the warrior) to farScale (at the tip) */
+    spear: { name: '창', desc: '찌르기: 앞으로 한 줄을 꿰뚫음, 가까울수록 셈', thrust: 0.1, lengthScale: 1.05, width: 12, nearScale: 1.6, farScale: 0.7, knockback: 120, damageScale: 1, cooldownScale: 1 },
+    /** mage: hit enemies are not pushed but freeze in place for a moment */
+    frost: { name: '냉기', desc: '냉기 고리: 맞은 적이 잠깐 얼어 멈춤', freeze: 1.3, damageScale: 0.7, cooldownScale: 1 },
+    /** mage: hit enemies burn for a moment; one that dies burning bursts and pushes those around it */
+    fire: { name: '불', desc: '불 고리: 불붙은 적이 죽으면 터져 둘레를 밀어냄', burn: 1.6, burstRadius: 28, burstDamageScale: 0.6, burstKnockback: 150, damageScale: 1, cooldownScale: 1 },
+    /** mage: hit enemies are pulled toward the ring's centre by this fraction of their distance, instead of pushed out */
+    lightning: { name: '전기', desc: '전기 고리: 맞은 적을 고리 한가운데로 끌어모음', pull: 0.65, damageScale: 0.85, cooldownScale: 1 },
   },
   enemy: {
     speed: 50,
@@ -87,8 +106,8 @@ export const CFG = {
    * (the slash and the jump go that way), 'move' faces the moving direction as before.
    */
   classes: {
-    warrior: { name: '전사', hp: 130, move: 'jump' as const, attack: 'slash' as const, aim: 'pointer' as const },
-    mage: { name: '마법사', hp: 80, move: 'teleport' as const, attack: 'ring' as const, aim: 'move' as const },
+    warrior: { name: '전사', hp: 130, move: 'jump' as const, attack: 'slash' as const, aim: 'pointer' as const, branches: ['sword', 'axe', 'spear'] as const },
+    mage: { name: '마법사', hp: 80, move: 'teleport' as const, attack: 'ring' as const, aim: 'move' as const, branches: ['frost', 'fire', 'lightning'] as const },
   },
   /** Metric definitions shared by the game log summary and the bot baseline (see brief). */
   analysis: {
