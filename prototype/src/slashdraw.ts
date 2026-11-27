@@ -1,5 +1,5 @@
 import { CFG } from './config';
-import { bladeAngle, BranchId, easeOutCubic, Enemy, Pulse, sweepPass } from './sim';
+import { bladeAngle, BranchId, BurstTone, chopDirs, easeOutCubic, Enemy, Pulse, Sim, sweepPass } from './sim';
 
 /**
  * Drawing of the auto attacks' shapes, shared by the flat and the HD-2D look. All in world pixels on a 2D
@@ -49,6 +49,7 @@ function swept(pu: Pulse): { a0: number; a1: number; blade: number; k: number } 
 /** floor light under the bodies: the part of the arc (or line) the attack has covered, then a fading outline */
 export function slashFloor(ctx: CanvasRenderingContext2D, pu: Pulse, strength = 1) {
   if (pu.branch === 'axe' || pu.branch === 'spear') return lineFloor(ctx, pu, strength);
+  if (pu.inner > 0) return waveFloor(ctx, pu, strength);
   const f = facing(pu);
   if (pu.age < pu.expand) {
     const s = swept(pu);
@@ -79,23 +80,45 @@ export function slashFloor(ctx: CanvasRenderingContext2D, pu: Pulse, strength = 
 /** axe and spear on the floor: the axe darkens its line while it drops then flashes it; the spear lights the line as it extends */
 function lineFloor(ctx: CanvasRenderingContext2D, pu: Pulse, strength: number) {
   const axe = pu.branch === 'axe';
+  // proto-0.8 axe_split: every chop line
+  const dirs: [number, number][] = axe ? chopDirs(pu) : [[pu.dx, pu.dy]];
+  for (const [dx, dy] of dirs) {
+    if (pu.age < pu.expand) {
+      const k = pu.age / pu.expand;
+      ctx.fillStyle = axe ? `rgba(255, 190, 120, ${(0.06 + 0.12 * k) * strength})` : `rgba(255, 215, 150, ${0.22 * strength})`;
+      line(ctx, pu.x, pu.y, dx, dy, axe ? pu.len : pu.len * easeOutCubic(k), pu.width);
+      ctx.fill();
+    } else {
+      const a = Math.max(0, 1 - (pu.age - pu.expand) / pu.afterglow);
+      if (axe) {
+        ctx.fillStyle = `rgba(255, 200, 130, ${0.28 * a * strength})`;
+        line(ctx, pu.x, pu.y, dx, dy, pu.len, pu.width);
+        ctx.fill();
+      }
+      ctx.strokeStyle = `rgba(255, 200, 130, ${0.3 * a * strength})`;
+      ctx.lineWidth = 2;
+      line(ctx, pu.x, pu.y, dx, dy, pu.len, pu.width);
+      ctx.stroke();
+    }
+  }
+}
+
+/** proto-0.8 sword_wave: the band just outside the sword's reach, lit as its pass sweeps, then fading */
+function waveFloor(ctx: CanvasRenderingContext2D, pu: Pulse, strength: number) {
+  const f = facing(pu);
+  const mid = (pu.inner + pu.radius) / 2;
+  ctx.lineWidth = Math.max(2, pu.radius - pu.inner);
   if (pu.age < pu.expand) {
-    const k = pu.age / pu.expand;
-    ctx.fillStyle = axe ? `rgba(255, 190, 120, ${(0.06 + 0.12 * k) * strength})` : `rgba(255, 215, 150, ${0.22 * strength})`;
-    line(ctx, pu.x, pu.y, pu.dx, pu.dy, axe ? pu.len : pu.len * easeOutCubic(k), pu.width);
-    ctx.fill();
+    const s = swept(pu);
+    if (!s) return;
+    ctx.strokeStyle = `rgba(255, 215, 150, ${0.22 * strength})`;
+    arc(ctx, pu.x, pu.y, mid, s.a0, s.a1);
   } else {
     const a = Math.max(0, 1 - (pu.age - pu.expand) / pu.afterglow);
-    if (axe) {
-      ctx.fillStyle = `rgba(255, 200, 130, ${0.28 * a * strength})`;
-      line(ctx, pu.x, pu.y, pu.dx, pu.dy, pu.len, pu.width);
-      ctx.fill();
-    }
-    ctx.strokeStyle = `rgba(255, 200, 130, ${0.3 * a * strength})`;
-    ctx.lineWidth = 2;
-    line(ctx, pu.x, pu.y, pu.dx, pu.dy, pu.len, pu.width);
-    ctx.stroke();
+    ctx.strokeStyle = `rgba(255, 200, 130, ${0.16 * a * strength})`;
+    arc(ctx, pu.x, pu.y, mid, f - pu.half, f + pu.half);
   }
+  ctx.stroke();
 }
 
 /** light layer while the attack lands: a warm band and the crisp edge of the real hit front */
@@ -104,6 +127,14 @@ export function slashLight(ctx: CanvasRenderingContext2D, pu: Pulse) {
   if (pu.age >= pu.expand) return;
   const s = swept(pu);
   if (!s) return;
+  if (pu.inner > 0) {
+    // proto-0.8 sword_wave: only the crisp outer edge of the band (the real reach)
+    ctx.strokeStyle = `rgba(255, 246, 225, ${0.8 * (1 - 0.4 * s.k)})`;
+    ctx.lineWidth = 1.5;
+    arc(ctx, pu.x, pu.y, pu.radius, s.a0, s.a1);
+    ctx.stroke();
+    return;
+  }
   const fade = 1 - 0.4 * s.k;
   const back = s.a1 > s.a0 ? Math.max(s.a0, s.a1 - 0.9) : Math.min(s.a0, s.a1 + 0.9);
   ctx.strokeStyle = `rgba(255, 170, 90, ${0.45 * fade})`;
@@ -131,19 +162,22 @@ function lineLight(ctx: CanvasRenderingContext2D, pu: Pulse) {
   if (after > LINE_FLASH) return;
   const a = after <= 0 ? 1 : 1 - after / LINE_FLASH;
   const len = axe ? pu.len : pu.len * easeOutCubic(Math.min(1, pu.age / pu.expand));
-  ctx.fillStyle = `rgba(255, 170, 90, ${0.4 * a})`;
-  line(ctx, pu.x, pu.y, pu.dx, pu.dy, len, pu.width + 4);
-  ctx.fill();
-  ctx.strokeStyle = `rgba(255, 246, 225, ${0.95 * a})`;
-  ctx.lineWidth = 2;
-  line(ctx, pu.x, pu.y, pu.dx, pu.dy, len, pu.width);
-  ctx.stroke();
-  if (axe) {
-    // the crack down the middle of the chop
-    ctx.beginPath();
-    ctx.moveTo(pu.x + pu.dx * 6, pu.y + pu.dy * 6);
-    ctx.lineTo(pu.x + pu.dx * pu.len, pu.y + pu.dy * pu.len);
+  const dirs: [number, number][] = axe ? chopDirs(pu) : [[pu.dx, pu.dy]];
+  for (const [dx, dy] of dirs) {
+    ctx.fillStyle = `rgba(255, 170, 90, ${0.4 * a})`;
+    line(ctx, pu.x, pu.y, dx, dy, len, pu.width + 4);
+    ctx.fill();
+    ctx.strokeStyle = `rgba(255, 246, 225, ${0.95 * a})`;
+    ctx.lineWidth = 2;
+    line(ctx, pu.x, pu.y, dx, dy, len, pu.width);
     ctx.stroke();
+    if (axe) {
+      // the crack down the middle of the chop
+      ctx.beginPath();
+      ctx.moveTo(pu.x + dx * 6, pu.y + dy * 6);
+      ctx.lineTo(pu.x + dx * pu.len, pu.y + dy * pu.len);
+      ctx.stroke();
+    }
   }
 }
 
@@ -167,12 +201,34 @@ export function slashLit(pu: Pulse): boolean {
 }
 
 /** dashed outline of what the next attack will cover, in front of the warrior (an arc, or the axe's or spear's line) */
-export function slashMarker(ctx: CanvasRenderingContext2D, x: number, y: number, fx: number, fy: number, r: number, alpha: number, branch: BranchId | null = null) {
+export function slashMarker(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  fx: number,
+  fy: number,
+  r: number,
+  alpha: number,
+  branch: BranchId | null = null,
+  opts: { spread?: number; tip?: number } = {},
+) {
   ctx.strokeStyle = `rgba(255, 236, 200, ${alpha})`;
   if (branch === 'axe' || branch === 'spear') {
     const B = CFG.branches[branch];
-    line(ctx, x, y, fx, fy, r * B.lengthScale, B.width);
-    ctx.stroke();
+    const len = r * B.lengthScale;
+    // proto-0.8: axe_split adds two lines; spear_tip marks the burst at the end of the thrust
+    const angles = opts.spread ? [0, opts.spread, -opts.spread] : [0];
+    for (const s of angles) {
+      const c = Math.cos(s);
+      const n = Math.sin(s);
+      line(ctx, x, y, fx * c - fy * n, fx * n + fy * c, len, B.width);
+      ctx.stroke();
+    }
+    if (opts.tip) {
+      ctx.beginPath();
+      ctx.arc(x + fx * len, y + fy * len, opts.tip, 0, Math.PI * 2);
+      ctx.stroke();
+    }
     return;
   }
   const half = (CFG.slash.arcDeg * Math.PI) / 360;
@@ -258,18 +314,35 @@ export function zapLine(ctx: CanvasRenderingContext2D, x: number, y: number, tx:
   ctx.stroke();
 }
 
-/** proto-0.7: a fire burst where a burning enemy died: a small fast orange ring, crisp edge = the real hit radius */
-export function burstRing(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, age: number, max: number) {
+/** proto-0.8: band and edge colours of the small bursts per tone ("r, g, b"), and the glow sprite colour (HD-2D) */
+export const BURST_TONES: Record<BurstTone, { band: string; edge: string; glow: string }> = {
+  fire: { band: '255, 110, 40', edge: '255, 238, 210', glow: '#ffd2a0' },
+  warm: { band: '255, 170, 90', edge: '255, 246, 225', glow: '#fff1d6' },
+  ice: { band: '90, 190, 245', edge: '235, 252, 255', glow: '#d8f6ff' },
+  zap: { band: '220, 180, 40', edge: '255, 252, 225', glow: '#fff3c8' },
+};
+
+/** proto-0.7: a fire burst where a burning enemy died: a small fast ring, crisp edge = the real hit radius (proto-0.8: any tone) */
+export function burstRing(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, age: number, max: number, tone: BurstTone = 'fire') {
+  const T = BURST_TONES[tone];
   const a = 1 - age / max;
   const rr = r * easeOutCubic(Math.min(1, age / (max * 0.6)));
-  ctx.strokeStyle = `rgba(255, 110, 40, ${0.5 * a})`;
+  ctx.strokeStyle = `rgba(${T.band}, ${0.5 * a})`;
   ctx.lineWidth = 5;
   ctx.beginPath();
   ctx.arc(x, y, Math.max(0, rr - 2), 0, Math.PI * 2);
   ctx.stroke();
-  ctx.strokeStyle = `rgba(255, 238, 210, ${0.95 * a})`;
+  ctx.strokeStyle = `rgba(${T.edge}, ${0.95 * a})`;
   ctx.lineWidth = 1.5;
   ctx.beginPath();
   ctx.arc(x, y, rr, 0, Math.PI * 2);
   ctx.stroke();
+}
+
+/** proto-0.8: what the warrior's marker shows of the taken shape cells (axe_split's lines, spear_tip's burst) */
+export function markerOpts(sim: Sim): { spread?: number; tip?: number } {
+  return {
+    spread: sim.has('axe_split') ? (CFG.shapes.axe_split.angleDeg * Math.PI) / 180 : 0,
+    tip: sim.has('spear_tip') ? CFG.shapes.spear_tip.radius : 0,
+  };
 }

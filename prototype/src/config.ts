@@ -3,7 +3,7 @@
  * (the brief in design/concepts.json is the source of the test criteria, not this file).
  * Distances are world pixels; the view is 640x360 world pixels.
  */
-export const BUILD = 'proto-0.7';
+export const BUILD = 'proto-0.8';
 
 export const CFG = {
   runSeconds: 180,
@@ -61,6 +61,85 @@ export const CFG = {
     fire: { name: '불', desc: '불 고리: 불붙은 적이 죽으면 터져 둘레를 밀어냄', burn: 1.6, burstRadius: 28, burstDamageScale: 0.6, burstKnockback: 150, damageScale: 1, cooldownScale: 1 },
     /** mage: hit enemies are pulled toward the ring's centre by this fraction of their distance, instead of pushed out */
     lightning: { name: '전기', desc: '전기 고리: 맞은 적을 고리 한가운데로 끌어모음', pull: 0.65, damageScale: 0.85, cooldownScale: 1 },
+  },
+  /**
+   * proto-0.8: each weapon's skill tree (design/content/skills.md 고른 것, systems.json growth skill_tree).
+   * A class run picks its weapon at the start; every level-up gives one point, spent on the next cell of
+   * one of three branches. A branch is `statCells` cells that raise its stat (by the `upgrades` factors)
+   * and then one shape cell that changes the attack. Cells outnumber the points of a run (law 8) — with
+   * these values a branch has 4 cells, a weapon 12. All values are assumptions.
+   */
+  tree: { statCells: 3 },
+  trees: {
+    sword: [
+      { name: '넓게', stat: 'range', shape: { id: 'sword_third', name: '세 번째 쓸기', desc: '왕복 뒤 한 번 더 쓴다' } },
+      { name: '빠르게', stat: 'speed', shape: { id: 'sword_wave', name: '칼바람', desc: '쓸고 난 바깥으로 짧은 칼바람이 닿는다' } },
+      { name: '세게', stat: 'damage', shape: { id: 'sword_launch', name: '날려 보내기', desc: '되돌아 쓸 때 적을 크게 날려 보낸다' } },
+    ],
+    axe: [
+      { name: '넓게', stat: 'range', shape: { id: 'axe_split', name: '갈라 찍기', desc: '찍은 줄이 양옆으로 갈라진다' } },
+      { name: '무겁게', stat: 'damage', shape: { id: 'axe_crush', name: '내리찍어 부수기', desc: '쓰러진 적을 찍으면 크게 다친다' } },
+      { name: '빠르게', stat: 'speed', shape: { id: 'axe_double', name: '두 번 찍기', desc: '짧게 한 번 더 찍는다' } },
+    ],
+    spear: [
+      { name: '길게', stat: 'range', shape: { id: 'spear_tip', name: '창끝 터짐', desc: '찌른 끝에서 짧게 퍼진다' } },
+      { name: '빠르게', stat: 'speed', shape: { id: 'spear_double', name: '두 번 찌르기', desc: '짧게 한 번 더 찌른다' } },
+      { name: '세게', stat: 'damage', shape: { id: 'spear_gather', name: '꿰어 모으기', desc: '꿰뚫은 적이 창 줄로 모인다' } },
+    ],
+    frost: [
+      { name: '넓게', stat: 'range', shape: { id: 'frost_double', name: '두 겹 고리', desc: '조금 뒤 작은 고리가 한 번 더 퍼진다' } },
+      { name: '오래', stat: 'speed', shape: { id: 'frost_brittle', name: '얼음 깨기', desc: '얼어 있는 적을 맞히면 더 다친다' } },
+      { name: '세게', stat: 'damage', shape: { id: 'frost_shatter', name: '얼음 파편', desc: '얼린 적이 깨질 때 둘레를 얼린다' } },
+    ],
+    fire: [
+      { name: '넓게', stat: 'range', shape: { id: 'fire_big', name: '큰 터짐', desc: '불붙은 적의 터짐이 커진다' } },
+      { name: '빠르게', stat: 'speed', shape: { id: 'fire_spread', name: '번지는 불', desc: '불붙은 적이 닿은 적에게 옮겨붙는다' } },
+      { name: '세게', stat: 'damage', shape: { id: 'fire_dot', name: '타오름', desc: '불붙은 동안 조금씩 다친다' } },
+    ],
+    lightning: [
+      { name: '넓게', stat: 'range', shape: { id: 'lightning_reburst', name: '모아 터뜨리기', desc: '끌어모은 자리에서 한 번 더 터진다' } },
+      { name: '빠르게', stat: 'speed', shape: { id: 'lightning_chain', name: '번개 사슬', desc: '고리 안의 붙어 있는 적끼리 함께 맞는다' } },
+      { name: '세게', stat: 'damage', shape: { id: 'lightning_stun', name: '감전', desc: '끌려온 적이 잠깐 멈춘다' } },
+    ],
+  },
+  /** proto-0.8: what each shape cell does (names in `trees`). Every value is an assumption */
+  shapes: {
+    /** a third, single pass right after the sword's two */
+    sword_third: { delay: 0.04 },
+    /** a band just outside the sword's reach, hit once as the passes end */
+    sword_wave: { reach: 18, damageScale: 0.5, sweep: 0.08 },
+    /** the return pass knocks enemies this hard instead of barely */
+    sword_launch: { knockback: 320 },
+    /** two more chop lines at plus and minus this angle */
+    axe_split: { angleDeg: 28 },
+    /** damage against a knocked-down enemy */
+    axe_crush: { damageScale: 2 },
+    /** a second chop after this delay, weaker */
+    axe_double: { delay: 0.25, damageScale: 0.6 },
+    /** a small burst where the thrust ends */
+    spear_tip: { radius: 22, damageScale: 0.6, knockback: 120 },
+    /** a second thrust after this delay */
+    spear_double: { delay: 0.18, damageScale: 0.8 },
+    /** pierced enemies are pulled toward the spear's line by this fraction of their distance from it */
+    spear_gather: { pull: 0.8 },
+    /** a second, smaller frost ring at the same spot after this delay */
+    frost_double: { delay: 0.25, radiusScale: 0.75, damageScale: 0.6 },
+    /** damage against a frozen enemy */
+    frost_brittle: { damageScale: 1.6 },
+    /** a frozen enemy that dies freezes those within this radius */
+    frost_shatter: { radius: 26, freeze: 0.8 },
+    /** the fire burst grows by this factor */
+    fire_big: { radiusScale: 1.6 },
+    /** burning enemies ignite those within `reach` of their edge, checked every `interval` seconds */
+    fire_spread: { interval: 0.25, reach: 6 },
+    /** burning enemies lose this fraction of the ring's damage per second */
+    fire_dot: { perSecond: 0.35 },
+    /** after this delay a burst at the ring's centre (radius = ring radius x radiusScale) */
+    lightning_reburst: { delay: 0.35, radiusScale: 0.45, damageScale: 0.8, knockback: 60 },
+    /** each enemy the ring hits also hits ring-hit-able neighbours within `link` of it, once per ring */
+    lightning_chain: { link: 22, damageScale: 0.5 },
+    /** pulled enemies stand still for this long */
+    lightning_stun: { stun: 0.5 },
   },
   enemy: {
     speed: 50,

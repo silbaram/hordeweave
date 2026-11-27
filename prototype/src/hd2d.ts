@@ -8,8 +8,8 @@ import { HorizontalTiltShiftShader } from 'three/examples/jsm/shaders/Horizontal
 import { VerticalTiltShiftShader } from 'three/examples/jsm/shaders/VerticalTiltShiftShader.js';
 import { CFG } from './config';
 import { hash2, Rng } from './rng';
-import { easeOutCubic, Sim } from './sim';
-import { burstRing, ringTint, slashCore, slashFloor, slashLight, slashLit, slashMarker, statusTint, tinted, zapLine } from './slashdraw';
+import { BurstTone, easeOutCubic, Sim } from './sim';
+import { BURST_TONES, burstRing, markerOpts, ringTint, slashCore, slashFloor, slashLight, slashLit, slashMarker, statusTint, tinted, zapLine } from './slashdraw';
 import { buildSprites, Sprite, Sprites } from './sprites';
 
 /**
@@ -85,6 +85,8 @@ interface Burst {
   /** zap: the pulled enemy's position */
   tx?: number;
   ty?: number;
+  /** proto-0.8: burst colour */
+  tone?: BurstTone;
 }
 interface Flake { x: number; y: number; z: number; sway: number }
 
@@ -377,7 +379,7 @@ export class Hd2dRenderer {
           break;
         // proto-0.7: a fire burst and a lightning bolt
         case 'burst':
-          this.bursts.push({ kind: 'burst', x: f.x, y: f.y, age: 0, max: 0.2, r: f.r });
+          this.bursts.push({ kind: 'burst', x: f.x, y: f.y, age: 0, max: 0.2, r: f.r, tone: f.tone });
           break;
         case 'zap':
           this.bursts.push({ kind: 'zap', x: f.x, y: f.y, age: 0, max: 0.14, tx: f.tx, ty: f.ty });
@@ -532,7 +534,7 @@ export class Hd2dRenderer {
     const charge = sim.charge;
     f.setLineDash([2, 3]);
     f.lineWidth = 1.2;
-    if (sim.attack === 'slash') slashMarker(f, p.x, p.y, p.fx, p.fy, sim.ring.radius, 0.26 + 0.6 * charge, sim.branch);
+    if (sim.attack === 'slash') slashMarker(f, p.x, p.y, p.fx, p.fy, sim.ring.radius, 0.26 + 0.6 * charge, sim.branch, markerOpts(sim));
     else {
       f.strokeStyle = `rgba(${ringTint(sim.branch).marker}, ${0.22 + 0.55 * charge})`;
       circle(f, p.x, p.y, sim.ring.radius);
@@ -622,7 +624,7 @@ export class Hd2dRenderer {
         circle(l, bu.x, bu.y, r);
         l.stroke();
       } else if (bu.kind === 'burst') {
-        burstRing(l, bu.x, bu.y, bu.r ?? 28, bu.age, bu.max);
+        burstRing(l, bu.x, bu.y, bu.r ?? 28, bu.age, bu.max, bu.tone);
       } else if (bu.kind === 'zap') {
         zapLine(l, bu.x, bu.y, bu.tx ?? bu.x, bu.ty ?? bu.y, a, bu.x + bu.y);
       } else if (bu.kind === 'levelup') {
@@ -801,7 +803,7 @@ export class Hd2dRenderer {
       if (bu.kind === 'hit') put(this.crossTex, bu.x, 5, bu.y, 6 + 10 * a, 6 + 10 * a, '#ffffff', a);
       else if (bu.kind === 'fire') put(this.glowTex, bu.x, 6, bu.y, 44, 44, '#ffffff', 0.9 * a);
       else if (bu.kind === 'shock') put(this.glowTex, bu.x, 3, bu.y, 28, 28, '#ffffff', 0.8 * a);
-      else if (bu.kind === 'burst') put(this.glowTex, bu.x, 3, bu.y, 22, 22, '#ffd2a0', 0.8 * a);
+      else if (bu.kind === 'burst') put(this.glowTex, bu.x, 3, bu.y, 22, 22, BURST_TONES[bu.tone ?? 'fire'].glow, 0.8 * a);
       else if (bu.kind === 'teleport') put(this.glowTex, bu.x, 20, bu.y, 3 + 6 * a, 40, '#aaf5ff', 0.8 * a);
     }
     for (let i = n; i < this.glows.length; i++) this.glows[i].visible = false;

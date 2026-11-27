@@ -1,7 +1,7 @@
 import { CFG } from './config';
 import { hash2, Rng } from './rng';
-import { easeOutCubic, Sim } from './sim';
-import { burstRing, ringTint, slashFloor, slashLight, slashMarker, statusTint, tinted, zapLine } from './slashdraw';
+import { BurstTone, easeOutCubic, Sim } from './sim';
+import { burstRing, markerOpts, ringTint, slashFloor, slashLight, slashMarker, statusTint, tinted, zapLine } from './slashdraw';
 import { buildSprites, Sprite, Sprites } from './sprites';
 
 const W = CFG.view.w;
@@ -29,6 +29,8 @@ interface Burst {
   /** zap: the pulled enemy's position */
   tx?: number;
   ty?: number;
+  /** proto-0.8: burst colour */
+  tone?: BurstTone;
 }
 interface Flake { x: number; y: number; z: number; sway: number }
 
@@ -134,7 +136,7 @@ export class Renderer {
           break;
         // proto-0.7: a fire burst and a lightning bolt
         case 'burst':
-          this.bursts.push({ kind: 'burst', x: f.x, y: f.y, age: 0, max: 0.2, r: f.r });
+          this.bursts.push({ kind: 'burst', x: f.x, y: f.y, age: 0, max: 0.2, r: f.r, tone: f.tone });
           this.sparks(f.x, f.y - 2, 5, ['#ffd9a0', '#ff9a50', '#ffffff'], 60, 0.25);
           break;
         case 'zap':
@@ -314,7 +316,7 @@ export class Renderer {
     s.setLineDash([2, 3]);
     s.lineWidth = 1;
     if (sim.attack === 'slash') {
-      slashMarker(s, Math.round(p.x) + 0.5, Math.round(p.y) + 0.5, p.fx, p.fy, sim.ring.radius, 0.2 + 0.55 * charge, sim.branch);
+      slashMarker(s, Math.round(p.x) + 0.5, Math.round(p.y) + 0.5, p.fx, p.fy, sim.ring.radius, 0.2 + 0.55 * charge, sim.branch, markerOpts(sim));
     } else {
       s.strokeStyle = `rgba(${ringTint(sim.branch).marker}, ${0.16 + 0.5 * charge})`;
       circle(s, Math.round(p.x) + 0.5, Math.round(p.y) + 0.5, sim.ring.radius);
@@ -447,7 +449,7 @@ export class Renderer {
         circle(l, bu.x, bu.y - 3, 14);
         l.fill();
       } else if (bu.kind === 'burst') {
-        burstRing(l, bu.x, bu.y, bu.r ?? 28, bu.age, bu.max);
+        burstRing(l, bu.x, bu.y, bu.r ?? 28, bu.age, bu.max, bu.tone);
       } else if (bu.kind === 'zap') {
         zapLine(l, bu.x, bu.y - 3, bu.tx ?? bu.x, (bu.ty ?? bu.y) - 4, a, bu.x + bu.y);
       } else if (bu.kind === 'pickup') {

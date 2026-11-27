@@ -14,9 +14,15 @@ export type UpgradeKind = 'range' | 'speed' | 'damage';
 export const UPGRADES: UpgradeKind[] = ['range', 'speed', 'damage'];
 /** proto-0.7: a branch of the class's auto attack, picked at the first level-up of a class run */
 export type BranchId = 'sword' | 'axe' | 'spear' | 'frost' | 'fire' | 'lightning';
-/** what a level-up card offers: an upgrade, or (first level-up of a class run) a branch */
-export type Pick = UpgradeKind | BranchId;
-export const isBranch = (k: Pick): k is BranchId => !(UPGRADES as string[]).includes(k);
+/** proto-0.8: a level-up of a class run with a weapon spends its point on the next cell of tree branch 0, 1 or 2 */
+export type TreePick = 'tree0' | 'tree1' | 'tree2';
+export const TREE_PICKS: TreePick[] = ['tree0', 'tree1', 'tree2'];
+/** what a level-up card offers: an upgrade, (proto-0.7) a branch, or (proto-0.8) a tree branch */
+export type Pick = UpgradeKind | BranchId | TreePick;
+export const isTree = (k: Pick): k is TreePick => (TREE_PICKS as string[]).includes(k);
+export const isBranch = (k: Pick): k is BranchId => !(UPGRADES as string[]).includes(k) && !isTree(k);
+/** proto-0.8: cells in one tree branch: the stat cells, then the shape cell */
+export const branchCells = () => CFG.tree.statCells + 1;
 
 export interface Input {
   x: number;
@@ -80,8 +86,28 @@ export interface Pulse {
   /** proto-0.7: axe and spear: length and width of the struck line */
   len: number;
   width: number;
-  /** proto-0.7: sword: enemies hit by the return pass */
+  /** proto-0.7: sword: enemies hit by the return pass (proto-0.8 lightning_chain: enemies hit by the chain) */
   hit2: Set<number>;
+  /** proto-0.8: a sword attack with one pass only (sword_third's third pass, sword_wave) */
+  single: boolean;
+  /** proto-0.8: sword_wave: hits only beyond this distance (a band outside the sword's reach) */
+  inner: number;
+  /** proto-0.8: axe_split: two more chop lines at plus and minus this angle (radians), 0 for none */
+  spread: number;
+  /** proto-0.8: damage factor of a follow-up attack (second chop, second thrust, second ring) */
+  dmgScale: number;
+}
+
+/** proto-0.8: the unit directions an axe chop strikes along (the facing, and with axe_split two more) */
+export function chopDirs(pu: Pulse): [number, number][] {
+  if (!pu.spread) return [[pu.dx, pu.dy]];
+  const out: [number, number][] = [[pu.dx, pu.dy]];
+  for (const s of [pu.spread, -pu.spread]) {
+    const c = Math.cos(s);
+    const n = Math.sin(s);
+    out.push([pu.dx * c - pu.dy * n, pu.dx * n + pu.dy * c]);
+  }
+  return out;
 }
 
 /**
@@ -89,7 +115,7 @@ export interface Pulse {
  * and back (pass 1 runs the other way) with a short gap between. Null during the gap.
  */
 export function sweepPass(pu: Pulse): { pass: 0 | 1; k: number } | null {
-  if (pu.branch !== 'sword') return { pass: 0, k: Math.min(1, pu.age / pu.expand) };
+  if (pu.branch !== 'sword' || pu.single) return { pass: 0, k: Math.min(1, pu.age / pu.expand) };
   const gap = CFG.branches.sword.gap;
   const one = (pu.expand - gap) / 2;
   if (pu.age < one) return { pass: 0, k: pu.age / one };
@@ -112,9 +138,12 @@ export function slashAngle(pu: Pulse, k: number): number {
   return Math.atan2(pu.dy, pu.dx) - pu.half + 2 * pu.half * easeOutCubic(Math.min(1, k));
 }
 
+/** proto-0.8: colour of a small burst (fire burst, spear tip, frost shatter, lightning re-burst) */
+export type BurstTone = 'fire' | 'warm' | 'ice' | 'zap';
+
 export type Fx =
   | { kind: 'hit' | 'kill' | 'hurt' | 'pickup' | 'fire' | 'land' | 'levelup'; x: number; y: number }
-  | { kind: 'shock' | 'burst'; x: number; y: number; r: number }
+  | { kind: 'shock' | 'burst'; x: number; y: number; r: number; tone?: BurstTone }
   | { kind: 'jump' | 'teleport' | 'zap'; x: number; y: number; tx: number; ty: number };
 
 export interface PulseLog {
@@ -187,6 +216,9 @@ export interface RunLog {
   branch?: BranchId;
   /** proto-0.7: fire bursts (fire branch only) */
   bursts?: BurstLog[];
+  /** proto-0.8: cells taken in each tree branch, and the shape cells taken */
+  tree?: number[];
+  shapes?: string[];
 }
 
 const r1 = (v: number) => Math.round(v * 10) / 10;
@@ -225,6 +257,19 @@ export class Sim {
   branch: BranchId | null = null;
   /** proto-0.7: where burning enemies died this step (fire bursts still to resolve) */
   private burstQueue: { x: number; y: number }[] = [];
+  /** proto-0.8: cells taken in each branch of the weapon's tree, and the shape cells taken */
+  tree = [0, 0, 0];
+  shapes = new Set<string>();
+  /** proto-0.8: actions due later in the run (second chops and thrusts, delayed bursts), in time order */
+  private later: { t: number; fn: () => void }[] = [];
+  /** proto-0.8: where frozen enemies shattered this step (frost_shatter) */
+  private shatterQueue: { x: number; y: number }[] = [];
+  private spreadAcc = 0;
+
+  /** proto-0.8: the shape cell is taken */
+  has(id: string): boolean {
+    return this.shapes.has(id);
+  }
   level = 1;
   xp = 0;
   pendingLevelUps = 0;
@@ -239,7 +284,11 @@ export class Sim {
   private spawnAcc = 0;
   private grid = new Map<number, Enemy[]>();
 
-  constructor(public seed: number, public setting: Setting, policy = 'human', public cls: ClassId | null = null) {
+  /**
+   * proto-0.8: `weapon` is the class's weapon picked at the start (one of the class's branches). A class
+   * run without one keeps the base slash or ring and the three upgrades (as in proto-0.6), for bots.
+   */
+  constructor(public seed: number, public setting: Setting, policy = 'human', public cls: ClassId | null = null, weapon: BranchId | null = null) {
     this.rng = new Rng(seed);
     if (cls) {
       const c = CFG.classes[cls];
@@ -251,6 +300,10 @@ export class Sim {
     if (this.attack === 'slash') {
       const S = CFG.slash;
       this.ring = { timer: S.firstDelay, radius: S.radius, cooldown: S.cooldown, damage: S.damage };
+    }
+    if (cls && weapon && (CFG.classes[cls].branches as readonly BranchId[]).includes(weapon)) {
+      this.branch = weapon;
+      this.ring.cooldown *= CFG.branches[weapon].cooldownScale;
     }
     this.log = {
       format: 'hordeweave-run',
@@ -270,6 +323,7 @@ export class Sim {
       moves: [],
       gems: [],
       levelups: [],
+      ...(this.branch ? { branch: this.branch } : {}),
     };
   }
 
@@ -299,45 +353,56 @@ export class Sim {
     this.updateRing(dt);
     this.spawn(dt);
     this.updateEnemies(dt);
+    if (this.branch === 'fire') this.updateBurning(dt);
     this.updateGems();
     if (this.player.hp <= 0) this.finish('dead');
     else if (this.t >= CFG.runSeconds) this.finish('clear');
   }
 
-  /** proto-0.7: the pending level-up is the branch pick (first level-up of a class run) */
-  get branchPending(): boolean {
-    return this.pendingLevelUps > 0 && this.cls !== null && this.branch === null;
+  /** proto-0.8: the run spends level-ups on the weapon's tree (a class run with a weapon, while a cell is left) */
+  get usesTree(): boolean {
+    return this.cls !== null && this.branch !== null && this.tree.some((n) => n < branchCells());
   }
 
-  /** proto-0.7: what the pending level-up offers, in card order */
+  /** what the pending level-up offers, in card order: the three tree branches, or the three upgrades */
   offer(): readonly Pick[] {
-    return this.branchPending ? CFG.classes[this.cls!].branches : UPGRADES;
+    return this.usesTree ? TREE_PICKS : UPGRADES;
   }
 
   /**
-   * Takes the pending level-up. On a branch pick, an upgrade kind (from a bot that only knows upgrades)
-   * picks the branch in the same card position.
+   * Takes the pending level-up. A tree pick takes the next cell of that branch (ignored if the branch is
+   * full). An upgrade kind from a bot that only knows upgrades takes the branch in the same card position,
+   * or the next one with room.
    */
   choose(kind: Pick) {
-    if (this.pendingLevelUps <= 0) return;
+    if (this.pendingLevelUps <= 0 || isBranch(kind)) return;
     let picked: Pick = kind;
-    if (this.branchPending) {
-      const list = CFG.classes[this.cls!].branches as readonly BranchId[];
-      const b = isBranch(kind) && list.includes(kind) ? kind : list[Math.max(0, UPGRADES.indexOf(kind as UpgradeKind))];
-      this.branch = b;
-      this.log.branch = b;
-      this.ring.cooldown *= CFG.branches[b].cooldownScale;
-      picked = b;
+    if (this.usesTree) {
+      const cells = branchCells();
+      let i = isTree(kind) ? TREE_PICKS.indexOf(kind) : Math.max(0, UPGRADES.indexOf(kind));
+      if (isTree(kind) && this.tree[i] >= cells) return;
+      for (let n = 0; n < 3 && this.tree[i] >= cells; n++) i = (i + 1) % 3;
+      const br = CFG.trees[this.branch!][i];
+      const cell = this.tree[i]++;
+      if (cell < CFG.tree.statCells) this.upgrade(br.stat as UpgradeKind);
+      else this.shapes.add(br.shape.id);
+      this.log.tree = [...this.tree];
+      if (this.shapes.size) this.log.shapes = [...this.shapes];
+      picked = TREE_PICKS[i];
     } else {
-      if (isBranch(kind)) return;
-      const u = CFG.upgrades;
-      if (kind === 'range') this.ring.radius *= u.range;
-      else if (kind === 'speed') this.ring.cooldown *= u.speed;
-      else this.ring.damage *= u.damage;
+      if (isTree(kind)) return;
+      this.upgrade(kind);
     }
     const open = this.log.levelups.find((l) => l.choice === null);
     if (open) open.choice = picked;
     this.pendingLevelUps--;
+  }
+
+  private upgrade(kind: UpgradeKind) {
+    const u = CFG.upgrades;
+    if (kind === 'range') this.ring.radius *= u.range;
+    else if (kind === 'speed') this.ring.cooldown *= u.speed;
+    else this.ring.damage *= u.damage;
   }
 
   quit() {
@@ -513,41 +578,22 @@ export class Sim {
     const r = this.ring;
     const p = this.player;
     r.timer -= dt;
-    const R = CFG.ring;
-    const S = CFG.slash;
+    // proto-0.8: follow-ups that are due (second chops and thrusts, the sword's third pass, delayed bursts)
+    if (this.later.length > 0) {
+      const due = this.later.filter((a) => a.t <= this.t);
+      if (due.length > 0) {
+        this.later = this.later.filter((a) => a.t > this.t);
+        for (const a of due) a.fn();
+      }
+    }
     if (r.timer <= 0) {
       r.timer += r.cooldown;
       const slash = this.attack === 'slash';
-      const b = this.branch;
-      const B = CFG.branches;
-      // proto-0.7: how long the hit front takes, per branch (sword: two passes and a gap; axe: the drop; spear: the thrust)
-      const expand = !slash ? R.expand : b === 'sword' ? 2 * S.sweep + B.sword.gap : b === 'axe' ? B.axe.drop : b === 'spear' ? B.spear.thrust : S.sweep;
-      const len = b === 'axe' ? r.radius * B.axe.lengthScale : b === 'spear' ? r.radius * B.spear.lengthScale : r.radius;
-      this.pulses.push({
-        id: this.nextId++,
-        t: this.t,
-        x: p.x,
-        y: p.y,
-        radius: r.radius,
-        age: 0,
-        hits: 0,
-        kills: 0,
-        hit: new Set(),
-        logged: false,
-        kind: this.attack,
-        // the facing is the moving direction, or the last one while standing still
-        dx: p.fx,
-        dy: p.fy,
-        half: slash ? (S.arcDeg * Math.PI) / 360 : Math.PI,
-        expand,
-        afterglow: slash ? S.afterglow : R.afterglow,
-        branch: b,
-        len,
-        width: b === 'axe' ? B.axe.width : b === 'spear' ? B.spear.width : 0,
-        hit2: new Set(),
-      });
+      const pu = this.makePulse(p.x, p.y, p.fx, p.fy);
+      this.pulses.push(pu);
       // the ring flashes at its centre; the slash's light is drawn at the blade instead
       if (!slash) this.emit({ kind: 'fire', x: p.x, y: p.y });
+      if (this.shapes.size > 0) this.followUps(pu);
     }
     const er = CFG.enemy.radius;
     for (const pu of this.pulses) {
@@ -569,14 +615,20 @@ export class Sim {
         let second = false;
         if (!slash) inside = !pu.hit.has(e.id) && d <= cur + er;
         else if (pu.branch === 'axe') {
-          // the chop lands once, when the drop is over
-          inside = k >= 1 && !pu.hit.has(e.id) && along >= -er && along <= pu.len + er && across <= pu.width / 2 + er;
+          // the chop lands once, when the drop is over (proto-0.8 axe_split: along any of its lines)
+          inside =
+            k >= 1 &&
+            !pu.hit.has(e.id) &&
+            chopDirs(pu).some(([cx, cy]) => {
+              const a = cx * ex + cy * ey;
+              return a >= -er && a <= pu.len + er && Math.abs(cx * ey - cy * ex) <= pu.width / 2 + er;
+            });
         } else if (pu.branch === 'spear') {
           inside = !pu.hit.has(e.id) && along >= -er && along <= pu.len * easeOutCubic(k) + er && across <= pu.width / 2 + er;
         } else if (sw) {
           // in reach, and inside the part of the arc the blade has passed in this pass (widened by the enemy's size)
           second = sw.pass === 1;
-          if ((second ? pu.hit2 : pu.hit).has(e.id) || d > pu.radius + er) continue;
+          if ((second ? pu.hit2 : pu.hit).has(e.id) || d > pu.radius + er || d < pu.inner - er) continue;
           const rel = Math.atan2(pu.dx * ey - pu.dy * ex, pu.dx * ex + pu.dy * ey);
           const margin = d > er ? Math.asin(er / d) : Math.PI / 2;
           const s = 2 * pu.half * easeOutCubic(sw.k);
@@ -585,7 +637,7 @@ export class Sim {
         if (!inside) continue;
         (second ? pu.hit2 : pu.hit).add(e.id);
         pu.hits++;
-        if (this.strike(pu, e, d, along)) pu.kills++;
+        if (this.strike(pu, e, d, along, second)) pu.kills++;
       }
       if (k >= 1) {
         pu.logged = true;
@@ -611,17 +663,23 @@ export class Sim {
    * The base slash and ring push the enemy out; proto-0.7 branches change damage and what the hit does.
    * Returns true if it killed.
    */
-  private strike(pu: Pulse, e: Enemy, d: number, along: number): boolean {
+  private strike(pu: Pulse, e: Enemy, d: number, along: number, second = false): boolean {
     const B = CFG.branches;
-    let dmg = this.ring.damage;
+    const H = CFG.shapes;
+    let dmg = this.ring.damage * pu.dmgScale;
     let knock = pu.kind === 'slash' ? CFG.slash.knockback : CFG.ring.knockback;
+    let gather = false;
     switch (pu.branch) {
       case 'sword':
-        dmg *= B.sword.damageScale;
+        dmg *= B.sword.damageScale * (pu.inner > 0 ? H.sword_wave.damageScale : 1);
         knock *= B.sword.knockbackScale;
+        // proto-0.8 sword_launch: the return pass sends them flying
+        if (second && this.has('sword_launch')) knock = H.sword_launch.knockback;
         break;
       case 'axe':
         dmg *= B.axe.damageScale;
+        // proto-0.8 axe_crush: an enemy already knocked down takes more
+        if (e.stun > 0 && this.has('axe_crush')) dmg *= H.axe_crush.damageScale;
         knock = B.axe.knockback;
         e.stun = Math.max(e.stun, B.axe.stun);
         break;
@@ -629,10 +687,13 @@ export class Sim {
         const near = 1 - Math.min(1, Math.max(0, along) / Math.max(1, pu.len));
         dmg *= B.spear.damageScale * (B.spear.farScale + (B.spear.nearScale - B.spear.farScale) * near);
         knock = B.spear.knockback;
+        gather = this.has('spear_gather');
         break;
       }
       case 'frost':
         dmg *= B.frost.damageScale;
+        // proto-0.8 frost_brittle: an enemy already frozen takes more
+        if (e.frozen > 0 && this.has('frost_brittle')) dmg *= H.frost_brittle.damageScale;
         knock = 0;
         e.stun = Math.max(e.stun, B.frost.freeze);
         e.frozen = Math.max(e.frozen, B.frost.freeze);
@@ -645,17 +706,182 @@ export class Sim {
         dmg *= B.lightning.damageScale;
         // pulled toward the centre: a knockback toward it that travels about pull x distance (knockback decays at 7/s)
         knock = -7 * B.lightning.pull * d;
+        if (this.has('lightning_stun')) e.stun = Math.max(e.stun, H.lightning_stun.stun);
         this.emit({ kind: 'zap', x: pu.x, y: pu.y, tx: e.x, ty: e.y });
         break;
     }
-    return this.damageEnemy(e, pu.x, pu.y, dmg, knock);
+    const killed = this.damageEnemy(e, pu.x, pu.y, dmg, knock);
+    // proto-0.8 spear_gather: pierced enemies are pulled toward the spear's line
+    if (gather) {
+      const side = pu.dx * (e.y - pu.y) - pu.dy * (e.x - pu.x);
+      const k = 7 * H.spear_gather.pull * side;
+      e.kx += pu.dy * k;
+      e.ky -= pu.dx * k;
+    }
+    // proto-0.8 lightning_chain: neighbours inside the ring that touch this enemy are hit too, once per ring
+    if (pu.branch === 'lightning' && this.has('lightning_chain')) {
+      const C = H.lightning_chain;
+      for (const n of this.enemies) {
+        if (n === e || n.hp <= 0 || pu.hit2.has(n.id)) continue;
+        if (Math.hypot(n.x - e.x, n.y - e.y) > C.link || Math.hypot(n.x - pu.x, n.y - pu.y) > pu.radius + CFG.enemy.radius) continue;
+        pu.hit2.add(n.id);
+        this.emit({ kind: 'zap', x: e.x, y: e.y, tx: n.x, ty: n.y });
+        if (this.damageEnemy(n, e.x, e.y, this.ring.damage * pu.dmgScale * C.damageScale, 0)) pu.kills++;
+      }
+    }
+    return killed;
   }
 
-  /** proto-0.7: enemies that died burning burst where they fell, hitting and pushing those around them (may chain) */
+  /**
+   * proto-0.8: a pulse of the current attack from (x, y) facing (dx, dy), with the current stats.
+   * `o` overrides fields (follow-ups: a single pass, a band, a smaller ring, a weaker second chop).
+   */
+  private makePulse(x: number, y: number, dx: number, dy: number, o: Partial<Pulse> = {}): Pulse {
+    const r = this.ring;
+    const R = CFG.ring;
+    const S = CFG.slash;
+    const slash = this.attack === 'slash';
+    const b = this.branch;
+    const B = CFG.branches;
+    // proto-0.7: how long the hit front takes, per branch (sword: two passes and a gap; axe: the drop; spear: the thrust)
+    const expand = !slash ? R.expand : b === 'sword' ? 2 * S.sweep + B.sword.gap : b === 'axe' ? B.axe.drop : b === 'spear' ? B.spear.thrust : S.sweep;
+    const len = b === 'axe' ? r.radius * B.axe.lengthScale : b === 'spear' ? r.radius * B.spear.lengthScale : r.radius;
+    return {
+      id: this.nextId++,
+      t: this.t,
+      x,
+      y,
+      radius: r.radius,
+      age: 0,
+      hits: 0,
+      kills: 0,
+      hit: new Set(),
+      logged: false,
+      kind: this.attack,
+      // the facing is the moving direction, or the last one while standing still
+      dx,
+      dy,
+      half: slash ? (S.arcDeg * Math.PI) / 360 : Math.PI,
+      expand,
+      afterglow: slash ? S.afterglow : R.afterglow,
+      branch: b,
+      len,
+      width: b === 'axe' ? B.axe.width : b === 'spear' ? B.spear.width : 0,
+      hit2: new Set(),
+      single: false,
+      inner: 0,
+      spread: b === 'axe' && this.has('axe_split') ? (CFG.shapes.axe_split.angleDeg * Math.PI) / 180 : 0,
+      dmgScale: 1,
+      ...o,
+    };
+  }
+
+  /** proto-0.8: schedules the follow-ups of an attack that the taken shape cells add */
+  private followUps(pu: Pulse) {
+    const H = CFG.shapes;
+    const p = this.player;
+    const at = (delay: number, fn: () => void) => this.later.push({ t: this.t + delay, fn });
+    const again = (o: Partial<Pulse>) => () => this.pulses.push(this.makePulse(p.x, p.y, p.fx, p.fy, o));
+    switch (pu.branch) {
+      case 'sword':
+        if (this.has('sword_third')) at(pu.expand + H.sword_third.delay, again({ single: true, expand: CFG.slash.sweep }));
+        if (this.has('sword_wave')) {
+          const r = pu.radius;
+          at(pu.expand, again({ single: true, expand: H.sword_wave.sweep, inner: r, radius: r + H.sword_wave.reach }));
+        }
+        break;
+      case 'axe':
+        if (this.has('axe_double')) at(H.axe_double.delay, again({ dmgScale: H.axe_double.damageScale }));
+        break;
+      case 'spear': {
+        if (this.has('spear_double')) at(H.spear_double.delay, again({ dmgScale: H.spear_double.damageScale }));
+        if (this.has('spear_tip')) {
+          const T = H.spear_tip;
+          const tx = pu.x + pu.dx * pu.len;
+          const ty = pu.y + pu.dy * pu.len;
+          at(pu.expand, () => this.pop(tx, ty, T.radius, this.ring.damage * T.damageScale, T.knockback, 'warm'));
+        }
+        break;
+      }
+      case 'frost':
+        if (this.has('frost_double')) {
+          const D = H.frost_double;
+          const [cx, cy] = [pu.x, pu.y];
+          at(D.delay, () => this.pulses.push(this.makePulse(cx, cy, pu.dx, pu.dy, { radius: this.ring.radius * D.radiusScale, dmgScale: D.damageScale })));
+        }
+        break;
+      case 'lightning':
+        if (this.has('lightning_reburst')) {
+          const L = H.lightning_reburst;
+          const [cx, cy] = [pu.x, pu.y];
+          at(L.delay, () => this.pop(cx, cy, this.ring.radius * L.radiusScale, this.ring.damage * L.damageScale, L.knockback, 'zap'));
+        }
+        break;
+    }
+  }
+
+  /** proto-0.8: a small burst that hits every enemy within r once (spear tip, lightning re-burst) */
+  private pop(x: number, y: number, r: number, dmg: number, knock: number, tone: BurstTone) {
+    const reach = r + CFG.enemy.radius;
+    for (const e of this.enemies) {
+      if (e.hp <= 0 || Math.hypot(e.x - x, e.y - y) > reach) continue;
+      this.damageEnemy(e, x, y, dmg, knock);
+    }
+    this.emit({ kind: 'burst', x, y, r, tone });
+    this.resolveBursts();
+    if (this.enemies.some((e) => e.hp <= 0)) this.enemies = this.enemies.filter((e) => e.hp > 0);
+  }
+
+  /** proto-0.8: burning enemies take damage over time (fire_dot) and set touching enemies alight (fire_spread) */
+  private updateBurning(dt: number) {
+    const H = CFG.shapes;
+    const dot = this.has('fire_dot');
+    const spread = this.has('fire_spread');
+    if (!dot && !spread) return;
+    if (dot) {
+      const per = this.ring.damage * H.fire_dot.perSecond * dt;
+      for (const e of this.enemies) if (e.burn > 0 && e.hp > 0) this.damageEnemy(e, e.x, e.y, per, 0, true);
+    }
+    if (spread) {
+      this.spreadAcc += dt;
+      if (this.spreadAcc >= H.fire_spread.interval) {
+        this.spreadAcc -= H.fire_spread.interval;
+        const reach = 2 * CFG.enemy.radius + H.fire_spread.reach;
+        const burning = this.enemies.filter((e) => e.burn > 0 && e.hp > 0);
+        for (const b of burning) {
+          for (const e of this.enemies) {
+            if (e.burn > 0 || e.hp <= 0 || Math.hypot(e.x - b.x, e.y - b.y) > reach) continue;
+            e.burn = CFG.branches.fire.burn;
+          }
+        }
+      }
+    }
+    this.resolveBursts();
+    if (this.enemies.some((e) => e.hp <= 0)) this.enemies = this.enemies.filter((e) => e.hp > 0);
+  }
+
+  /**
+   * proto-0.7: enemies that died burning burst where they fell, hitting and pushing those around them (may chain).
+   * proto-0.8: fire_big widens the burst; frost_shatter: frozen enemies that died freeze those around them.
+   */
   private resolveBursts() {
+    if (this.shatterQueue.length > 0) {
+      const Z = CFG.shapes.frost_shatter;
+      const reach = Z.radius + CFG.enemy.radius;
+      for (const s of this.shatterQueue) {
+        for (const e of this.enemies) {
+          if (e.hp <= 0 || Math.hypot(e.x - s.x, e.y - s.y) > reach) continue;
+          e.stun = Math.max(e.stun, Z.freeze);
+          e.frozen = Math.max(e.frozen, Z.freeze);
+        }
+        this.emit({ kind: 'burst', x: s.x, y: s.y, r: Z.radius, tone: 'ice' });
+      }
+      this.shatterQueue = [];
+    }
     if (this.burstQueue.length === 0) return;
     const F = CFG.branches.fire;
-    const reach = F.burstRadius + CFG.enemy.radius;
+    const radius = F.burstRadius * (this.has('fire_big') ? CFG.shapes.fire_big.radiusScale : 1);
+    const reach = radius + CFG.enemy.radius;
     let guard = 0;
     while (this.burstQueue.length > 0 && guard++ < 400) {
       const b = this.burstQueue.shift()!;
@@ -666,20 +892,23 @@ export class Sim {
         hits++;
         if (this.damageEnemy(e, b.x, b.y, this.ring.damage * F.burstDamageScale, F.burstKnockback)) kills++;
       }
-      this.emit({ kind: 'burst', x: b.x, y: b.y, r: F.burstRadius });
+      this.emit({ kind: 'burst', x: b.x, y: b.y, r: radius, tone: 'fire' });
       (this.log.bursts ??= []).push({ t: r3(this.t), x: r1(b.x), y: r1(b.y), hits, kills });
     }
     this.burstQueue = [];
   }
 
-  /** Damages and knocks back an enemy from (cx, cy). Returns true if this hit killed it. */
-  private damageEnemy(e: Enemy, cx: number, cy: number, dmg: number, knock: number): boolean {
+  /**
+   * Damages and knocks back an enemy from (cx, cy). Returns true if this hit killed it.
+   * proto-0.8: `quiet` (damage over time) leaves out the hit flash and spark.
+   */
+  private damageEnemy(e: Enemy, cx: number, cy: number, dmg: number, knock: number, quiet = false): boolean {
     e.hp -= dmg;
-    e.flash = 0.1;
+    if (!quiet) e.flash = 0.1;
     const d = Math.hypot(e.x - cx, e.y - cy) || 1;
     e.kx += ((e.x - cx) / d) * knock;
     e.ky += ((e.y - cy) / d) * knock;
-    this.emit({ kind: 'hit', x: e.x, y: e.y });
+    if (!quiet) this.emit({ kind: 'hit', x: e.x, y: e.y });
     if (e.hp > 0) return false;
     this.kills++;
     // proto-0.7: dying while burning bursts where it fell (resolved after the attack's hits)
@@ -687,6 +916,8 @@ export class Sim {
       e.burn = 0;
       this.burstQueue.push({ x: e.x, y: e.y });
     }
+    // proto-0.8 frost_shatter: dying while frozen freezes those around
+    if (e.frozen > 0 && this.has('frost_shatter')) this.shatterQueue.push({ x: e.x, y: e.y });
     this.gems.push({ id: this.nextId++, x: e.x, y: e.y, dropT: this.t, value: CFG.enemy.xp, pulled: false });
     this.emit({ kind: 'kill', x: e.x, y: e.y });
     return true;

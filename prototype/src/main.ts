@@ -2,7 +2,7 @@ import { makeBot, PolicyName, Bot } from './bots';
 import { BUILD, CFG } from './config';
 import { Hd2dRenderer } from './hd2d';
 import { Renderer } from './render';
-import { ClassId, CLASSES, Input, isBranch, Look, LOOKS, NO_INPUT, Pick, RunLog, Setting, Sim, UpgradeKind } from './sim';
+import { branchCells, BranchId, ClassId, CLASSES, Input, Look, LOOKS, NO_INPUT, Pick, RunLog, Setting, Sim, TREE_PICKS, UPGRADES, UpgradeKind } from './sim';
 
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 const ctx = canvas.getContext('2d')!;
@@ -68,7 +68,8 @@ function download(name: string, data: unknown) {
 const stamp = () => new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
 
 // ---------- state
-type Screen = 'title' | 'play' | 'pause' | 'questions' | 'end';
+/** proto-0.8: 'weapon' picks the class's weapon between the title and the run */
+type Screen = 'title' | 'weapon' | 'play' | 'pause' | 'questions' | 'end';
 const params = new URLSearchParams(location.search);
 const botParam = params.get('bot') as PolicyName | null;
 const settingParam = params.get('setting') as Setting | null;
@@ -94,13 +95,14 @@ function newDemo() {
   bot = makeBot('circle', 99);
 }
 
-function startRun() {
+function startRun(weapon: BranchId | null = null) {
   if (botParam) {
     const clsParam = params.get('cls') as ClassId | null;
-    sim = new Sim(Number(params.get('seed') ?? 1), settingParam ?? 'none', botParam, clsParam && CLASSES.includes(clsParam) ? clsParam : null);
+    const weaponParam = params.get('weapon') as BranchId | null;
+    sim = new Sim(Number(params.get('seed') ?? 1), settingParam ?? 'none', botParam, clsParam && CLASSES.includes(clsParam) ? clsParam : null, weaponParam);
     bot = makeBot(botParam, sim.seed);
   } else {
-    sim = new Sim(nextSeed(selected), CFG.classes[selected].move, 'human', selected);
+    sim = new Sim(nextSeed(selected), CFG.classes[selected].move, 'human', selected, weapon);
     bot = null;
   }
   sim.log.look = look;
@@ -157,7 +159,7 @@ function onKey(k: string) {
     else if (k === 'h' || k === 'H') look = 'hd2d';
     else if (k === '1') selected = 'warrior';
     else if (k === '2') selected = 'mage';
-    else if (k === 'Enter') startRun();
+    else if (k === 'Enter') screen = 'weapon';
     else if (k === 'l' || k === 'L') {
       const runs = loadRuns();
       if (runs.length) download(`hordeweave-runs-${stamp()}.json`, runs);
@@ -168,6 +170,13 @@ function onKey(k: string) {
         toast('기록을 지웠습니다');
       }
     }
+    return;
+  }
+  // proto-0.8: the weapon is picked before the run and kept to its end
+  if (screen === 'weapon') {
+    const i = ['1', '2', '3'].indexOf(k);
+    if (i >= 0) startRun(CFG.classes[selected].branches[i]);
+    else if (k === 'Escape') screen = 'title';
     return;
   }
   if (screen === 'play') {
@@ -218,6 +227,12 @@ function onKey(k: string) {
 }
 
 canvas.addEventListener('click', (ev) => {
+  if (screen === 'weapon') {
+    const m = toCanvas(ev);
+    const hit = weaponRects.find((c) => m.x >= c.x && m.x <= c.x + c.w && m.y >= c.y && m.y <= c.y + c.h);
+    if (hit) startRun(hit.weapon);
+    return;
+  }
   if (screen !== 'play' || sim.pendingLevelUps <= 0 || bot) return;
   // card rectangles are in canvas pixels (proto-0.6: the click is converted too, so it also works on high-DPI screens)
   const m = toCanvas(ev);
@@ -233,6 +248,7 @@ canvas.addEventListener('click', (ev) => {
 let acc = 0;
 let last = performance.now();
 let cardRects: { x: number; y: number; w: number; h: number; kind: Pick }[] = [];
+let weaponRects: { x: number; y: number; w: number; h: number; weapon: BranchId }[] = [];
 
 function tick(now: number) {
   const dt = Math.min(0.1, (now - last) / 1000);
@@ -323,13 +339,14 @@ function render() {
   const u = view.h / 360; // UI unit relative to the game view
   const { ox, oy, w } = view;
   cardRects = [];
+  weaponRects = [];
 
   if (screen === 'title') {
     ctx.fillStyle = 'rgba(6, 8, 20, 0.55)';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     const cxm = ox + w / 2;
     text('HORDEWEAVE', cxm, oy + 70 * u, 34 * u, '#bff4ff', 'center', 800);
-    text('첫 레벨업에서 공격 갈래 고르기 해 보기 · 넓은 야외 전장(설원)', cxm, oy + 98 * u, 11 * u, '#cbd6ee', 'center', 500);
+    text('무기 고르기와 스킬 트리 해 보기 · 넓은 야외 전장(설원)', cxm, oy + 98 * u, 11 * u, '#cbd6ee', 'center', 500);
     const done = runsDone();
     CLASSES.forEach((c, i) => {
       const y = oy + (128 + i * 26) * u;
@@ -342,10 +359,12 @@ function render() {
       const on = l === look;
       text(`${on ? '▶ ' : '   '}[${l === 'flat' ? 'F' : 'H'}] ${LOOK_NAME[l]}`, cxm - 160 * u, y, 11 * u, on ? '#bff4ff' : '#9aa6c4', 'left', on ? 800 : 500);
     });
-    text(`Enter: 시작   (시드 ${nextSeed(selected)} · 이 빌드 기록 ${done.length}판)`, cxm, oy + 250 * u, 12 * u, '#ffffff', 'center', 700);
-    text('이동 WASD/방향키 · 전사는 마우스 쪽을 바라봄(베기·점프) · 특수 이동 Space · 일시정지 Esc · 강화 1/2/3', cxm, oy + 290 * u, 9.5 * u, '#b8c4df', 'center', 500);
+    text(`Enter: 무기 고르기   (시드 ${nextSeed(selected)} · 이 빌드 기록 ${done.length}판)`, cxm, oy + 250 * u, 12 * u, '#ffffff', 'center', 700);
+    text('이동 WASD/방향키 · 전사는 마우스 쪽을 바라봄(베기·점프) · 특수 이동 Space · 일시정지 Esc · 스킬 트리 1/2/3', cxm, oy + 290 * u, 9.5 * u, '#b8c4df', 'center', 500);
     text('L: 기록 모두 내려받기 · Delete: 기록 지우기', cxm, oy + 308 * u, 9 * u, '#8d99b8', 'center', 500);
     text(BUILD, ox + w - 8 * u, oy + 350 * u, 8 * u, '#6f7a99', 'right', 500);
+  } else if (screen === 'weapon') {
+    drawWeapons(u, ox, oy, w);
   } else {
     drawHud(u, ox, oy, w);
   }
@@ -386,9 +405,9 @@ function drawHud(u: number, ox: number, oy: number, w: number) {
 function drawLevelUp(u: number, ox: number, oy: number, w: number) {
   ctx.fillStyle = 'rgba(6, 8, 20, 0.55)';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
-  // proto-0.7: the first level-up of a class run picks a branch of the auto attack instead of an upgrade
-  const branch = sim.branchPending;
-  text(`레벨 ${sim.level - sim.pendingLevelUps + 1} — ${branch ? '공격 갈래를 고르세요 (판 끝까지 이어집니다)' : '강화를 고르세요'}`, ox + w / 2, oy + 90 * u, 16 * u, '#ffe9a8', 'center', 800);
+  // proto-0.8: a run with a weapon spends the point on its tree; otherwise the three upgrades
+  if (sim.usesTree) return drawTree(u, ox, oy, w);
+  text(`레벨 ${sim.level - sim.pendingLevelUps + 1} — 강화를 고르세요`, ox + w / 2, oy + 90 * u, 16 * u, '#ffe9a8', 'center', 800);
   const cw = 120 * u;
   const ch = 110 * u;
   const gap = 16 * u;
@@ -398,24 +417,79 @@ function drawLevelUp(u: number, ox: number, oy: number, w: number) {
     speed: `지금 ${sim.ring.cooldown.toFixed(2)}초`,
     damage: `지금 ${sim.ring.damage.toFixed(1)}`,
   };
-  sim.offer().forEach((kind, i) => {
+  UPGRADES.forEach((kind, i) => {
     const x = x0 + i * (cw + gap);
     const y = oy + 120 * u;
     panel(x, y, cw, ch);
     cardRects.push({ x, y, w: cw, h: ch, kind });
     text(`[${i + 1}]`, x + cw / 2, y + 18 * u, 10 * u, '#9aa6c4', 'center', 700);
-    if (isBranch(kind)) {
-      const B = CFG.branches[kind];
-      const [head, rest = ''] = B.desc.split(': ');
-      text(B.name, x + cw / 2, y + 42 * u, 15 * u, '#ffd9a0', 'center', 800);
-      text(head, x + cw / 2, y + 62 * u, 9.5 * u, '#eef3ff', 'center', 700);
-      wrap(rest, cw - 12 * u, 8 * u).forEach((line, j) => text(line, x + cw / 2, y + (80 + j * 12) * u, 8 * u, '#b8c4df', 'center', 500));
-    } else {
-      text(UPGRADE_TEXT[kind].name, x + cw / 2, y + 44 * u, 15 * u, '#bff4ff', 'center', 800);
-      text(UPGRADE_TEXT[kind].desc, x + cw / 2, y + 70 * u, 9.5 * u, '#eef3ff', 'center', 600);
-      text(cur[kind], x + cw / 2, y + 90 * u, 8.5 * u, '#8d99b8', 'center', 500);
+    text(UPGRADE_TEXT[kind].name, x + cw / 2, y + 44 * u, 15 * u, '#bff4ff', 'center', 800);
+    text(UPGRADE_TEXT[kind].desc, x + cw / 2, y + 70 * u, 9.5 * u, '#eef3ff', 'center', 600);
+    text(cur[kind], x + cw / 2, y + 90 * u, 8.5 * u, '#8d99b8', 'center', 500);
+  });
+}
+
+/** proto-0.8: the weapon pick between the title and the run: the class's three weapons as cards */
+function drawWeapons(u: number, ox: number, oy: number, w: number) {
+  ctx.fillStyle = 'rgba(6, 8, 20, 0.7)';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  text(`${CFG.classes[selected].name} — 무기를 고르세요 (판 끝까지 바뀌지 않습니다)`, ox + w / 2, oy + 80 * u, 15 * u, '#ffe9a8', 'center', 800);
+  const cw = 140 * u;
+  const ch = 130 * u;
+  const gap = 14 * u;
+  const x0 = ox + w / 2 - (cw * 3 + gap * 2) / 2;
+  CFG.classes[selected].branches.forEach((weapon, i) => {
+    const x = x0 + i * (cw + gap);
+    const y = oy + 105 * u;
+    panel(x, y, cw, ch);
+    weaponRects.push({ x, y, w: cw, h: ch, weapon });
+    const B = CFG.branches[weapon];
+    const [head, rest = ''] = B.desc.split(': ');
+    text(`[${i + 1}]`, x + cw / 2, y + 16 * u, 10 * u, '#9aa6c4', 'center', 700);
+    text(B.name, x + cw / 2, y + 40 * u, 16 * u, '#ffd9a0', 'center', 800);
+    text(head, x + cw / 2, y + 62 * u, 10 * u, '#eef3ff', 'center', 700);
+    wrap(rest, cw - 14 * u, 8.5 * u).forEach((line, j) => text(line, x + cw / 2, y + (82 + j * 13) * u, 8.5 * u, '#b8c4df', 'center', 500));
+  });
+  text('1/2/3 또는 클릭: 고르고 시작 · Esc: 뒤로', ox + w / 2, oy + 260 * u, 10 * u, '#cbd6ee', 'center', 600);
+}
+
+/**
+ * proto-0.8: the level-up of a run with a weapon: the weapon's tree, three branches side by side. Each branch
+ * shows its stat cells and its shape cell; taken cells are filled, the next cell of each branch is the one
+ * a point buys (1/2/3 or a click on the branch).
+ */
+function drawTree(u: number, ox: number, oy: number, w: number) {
+  const weapon = sim.branch!;
+  const tree = CFG.trees[weapon];
+  const cells = branchCells();
+  text(`레벨 ${sim.level - sim.pendingLevelUps + 1} — ${CFG.branches[weapon].name}: 가지를 골라 다음 칸을 찍으세요 (스킬 포인트 1)`, ox + w / 2, oy + 62 * u, 13 * u, '#ffe9a8', 'center', 800);
+  const cw = 150 * u;
+  const ch = 210 * u;
+  const gap = 12 * u;
+  const x0 = ox + w / 2 - (cw * 3 + gap * 2) / 2;
+  const y = oy + 80 * u;
+  tree.forEach((br, i) => {
+    const x = x0 + i * (cw + gap);
+    const taken = sim.tree[i];
+    const full = taken >= cells;
+    panel(x, y, cw, ch);
+    if (!full) cardRects.push({ x, y, w: cw, h: ch, kind: TREE_PICKS[i] });
+    const stat = UPGRADE_TEXT[br.stat as UpgradeKind];
+    text(`[${i + 1}] ${br.name}`, x + cw / 2, y + 16 * u, 12 * u, full ? '#8d99b8' : '#bff4ff', 'center', 800);
+    text(full ? '다 찍음' : `${taken}/${cells}칸`, x + cw / 2, y + 32 * u, 8.5 * u, '#9aa6c4', 'center', 600);
+    for (let c = 0; c < cells; c++) {
+      const cy = y + (52 + c * 26) * u;
+      const done = c < taken;
+      const next = c === taken;
+      const shape = c === cells - 1;
+      const color = done ? '#9ff0b0' : next ? '#ffe9a8' : '#6f7a99';
+      const mark = done ? '●' : next ? '▶' : '○';
+      const label = shape ? `${br.shape.name}` : stat.desc;
+      text(`${mark} ${label}`, x + 12 * u, cy, (shape ? 10 : 9) * u, color, 'left', shape || next ? 800 : 600);
+      if (shape) wrap(br.shape.desc, cw - 24 * u, 7.5 * u).forEach((line, j) => text(line, x + 22 * u, cy + (13 + j * 10) * u, 7.5 * u, done || next ? '#cbd6ee' : '#6f7a99', 'left', 500));
     }
   });
+  text('칸은 한 판에 다 찍을 수 없습니다. 무엇을 찍지 않을지도 고르기입니다', ox + w / 2, oy + 304 * u, 9 * u, '#9aa6c4', 'center', 500);
 }
 
 /** splits a line into lines no wider than maxW at the given font size (breaks at spaces) */
