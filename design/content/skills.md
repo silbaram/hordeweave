@@ -16,6 +16,7 @@
 - 브리프(사용자 결정 2026-11-28, "이대로 고치기"): 판 구조를 브리프에 옮겼다(concepts.json notes에 고친 칸). check는 오류 0, 경고 하나(보스를 맡는 시스템이 아직 없음, 보스 내용과 system-design에서 채운다). 다시 열기: 이 주제를 다시 연다(references/record.md "다시 열 때"). 이번에 정할 것: 판 시작에 고르는 무기(벌 가의 갈래 여섯을 판 시작 전에 고르게 옮기는 것, 벌 나 쪽)와 레벨업 스킬 포인트(무엇을 키우나, 트리 대 랜덤). 첫 질문(범위): 스킬 포인트로 무엇을 키우나 — 고른 무기 하나만 키우기(범위 밖 "한 직업이 스킬 여러 개 갖기" 그대로) / 새 스킬도 열기(범위 밖과 필러·안티필러를 고친다). 그다음 받아들인 법칙 일곱이 지금도 맞는지 다시 묻는다(법칙 7 "강화 셋"은 스킬 포인트에 맞게 고칠 안을 낸다).
 - 다시 연 범위(사용자 결정 2026-11-28, "무기 하나만"): 스킬 포인트로는 판 시작에 고른 무기 하나만 키운다. 칸을 찍을 때마다 그 무기의 수치나 모양·쓰임이 바뀐다. 범위 밖 "한 직업이 스킬 여러 개 갖기", 필러 "어디서 터뜨릴지가 결정이다", 안티필러는 그대로다.
 - 다음 순서(사용자 결정 2026-11-28, "시험판 먼저"): 보스보다 먼저 시험판 proto-0.8(판 시작 무기 고르기와 레벨업 스킬 트리, 판은 지금처럼 스테이지 하나)을 만든다. 트리 화면이 흐름을 끊는지(벌 라의 위험)를 먼저 본다.
+- 트리 모양(2026-11-28, proto-0.8을 띄운 뒤 사용자 물음 "고민이 되는게 무기를 고르고 무기별로 스킬트리를 특화 시킬것인가? 아니면 무기와 상관없이 스킬 트리는 하나로 할것인가? 다른 게임들을 검토해봐"): 에이전트가 다른 게임을 조사해 보였다(조사 메모의 트리 모양 줄). 묶음 셋: 무기마다 트리(갓 오브 워 라그나로크, 인왕 2, 라스트 에포크의 스킬마다 트리, 하데스 망치), 공용 트리 하나(패스 오브 엑자일, 20 Minutes Till Dawn, 디아블로 2 직업 트리 안의 무기 숙련 칸), 섞기(하데스 축복과 망치, 라스트 에포크 패시브와 스킬 트리, DRG 서바이버 공용 강화와 오버클럭, 갓 오브 워의 공용 기술 트리). 지금 트리(proto-0.8)는 이미 반쯤 섞기다: 수치 칸(넓게, 빠르게, 세게)은 무기와 상관없이 같고 끝 모양 칸만 무기마다 다르다. 판이 세 구역으로 길어지면 포인트가 지금보다 몇 배 많아져 무기마다 칸 열둘로는 다 찍힌다(법칙 8에 어긋난다). 그래서 어느 쪽이든 트리는 커져야 하고, 갈림은 커지는 칸을 무기마다 따로 짜는지 직업마다 한 번 짜는지다. 물은 것(한 번에 하나): 1 무기마다 트리(지금 방식을 그대로 키운다) / 2 무기와 상관없는 직업 트리 하나(모양 칸도 공용이고 무기마다 다르게 나타난다. 전사 베기와 마법사 고리는 모양이 너무 달라 직업마다 하나로 적었다) / 3 섞기(직업마다 공용 줄기에 고른 무기 전용 칸 몇 개). 추천 3: 법칙 6(판 끝까지 그 무기의 얼굴)이 무기 전용 칸을 요구해 2가 약하고, 법칙 7(수치 칸은 어느 무기에도 뜻이 있다)이 공용 줄기를 허락한다. 1과 3의 차이는 판이 길어질 때 만들 칸 수다(법칙이 아니라 일의 양). 사용자 답을 기다린다
 
 ## 씨앗
 - 사용자(2026-11-27): "뱀셔류 게임은 다양한 스킬을 이용하자나 이부분도 고도화 할꺼지?"
@@ -107,6 +108,15 @@
 - 버린 것: 화면을 가득 채우는 효과 과부하가 매력이라는 평(Creative Bloq, https://creativebloq.com/news/vampire-survivors). 필러 '읽히는 화려함'과 맞지 않는다
 - 버린 것: 뱀파이어 서바이버처럼 최대 레벨과 특정 아이템과 상자를 모두 갖춰야 하는 늦은 진화. 짧은 판과 법칙 6에 맞지 않는다
 - 버린 것: 서로 다른 속성을 섞어 터지는 조합(20 Minutes Till Dawn의 시너지, Dreamscaper의 반응). 한 판에 갈래 하나(법칙 6)와 범위(직업마다 스킬 하나)에 맞지 않아 이번에는 버린다
+- 트리 모양(2026-11-28), God of War Ragnarok 스킬 트리, https://www.digitaltrends.com/?p=3224432 와 https://screenrant.com/god-war-ragnarok-best-skills-unlock-first/: 도끼, 쌍검, 창이 저마다 트리를 갖고, 무기와 상관없는 기술 트리가 따로 있다
+- 트리 모양(2026-11-28), Elder Scrolls Online 게시판 "Are Weapon Skills Too Specialized?", https://forums.elderscrollsonline.com/en/discussion/comment/7081817/: 무기 스킬 줄이 너무 딱 갈려 다른 트리와 어울림이 거의 없다는 불만. 같은 검색 요약에 인왕 2도 무기마다 고유 스킬을 연다고 나온다
+- 트리 모양(2026-11-28), Last Epoch passives and skills, https://maxroll.gg/last-epoch/resources/passives-and-skills: 스킬마다 전문화 트리가 있고 직업 패시브 트리는 따로다(스킬 트리와 공용 트리를 섞음)
+- 트리 모양(2026-11-28), Hades 2 Daedalus Hammer upgrades, https://maxroll.gg/hades-2/guides/hades-2-daedalus-hammer-upgrades 와 Hades 2 boons and gods guide, https://maxroll.gg/hades-2/guides/hades-2-boons-and-gods-guide: 망치 강화는 무기마다 목록이 다르고, 신의 축복은 공격·특수처럼 붙는 자리만 정해 무기에 따라 다르게 나간다(공용과 무기 전용을 섞음)
+- 트리 모양(2026-11-28), Deep Rock Galactic: Survivor Overclocks, https://deeprockgalactic.wiki.gg/wiki/Survivor:Overclocks 와 Destructoid weapon level, https://destructoid.com/deep-rock-galactic-survivor-weapon-level-explained: 무기 레벨이 오르면 그 무기 전용 오버클럭을 고르고, 달리기·체력 같은 공용 강화가 따로 있다. 게시판 의견(https://steamcommunity.com/app/2321470/discussions/0/6292161380823378494): 공용 피해 강화가 너무 세서 재미있는 무기 전용 오버클럭을 무시하게 된다
+- 트리 모양(2026-11-28), Path of Exile Wiki Passive skill, https://www.poewiki.net/wiki/Passive 와 PoE 2 Passive Tree and Weapon Specialisation, https://maxroll.gg/poe2/resources/poe-2-passive-tree-and-dual-specialization: 모든 직업이 같은 트리를 쓰고 시작 자리만 다르다. 트리 안에 도끼·검 같은 무기 칸 묶음이 있다. PoE 2는 무기 세트마다 포인트를 따로 걸 수 있다
+- 트리 모양(2026-11-28), Diablo II Combat Masteries, https://strategywiki.org/wiki/Diablo_II/Combat_Masteries: 바바리안 직업 트리 하나 안에 무기 숙련 칸이 무기 종류마다 있고, 그 무기를 들 때만 들며, 보통 하나만 끝까지 찍고 나머지는 버린다
+- 트리 모양(2026-11-28), 20 Minutes Till Dawn Wiki Upgrades, https://20-minutes-till-dawn.fandom.com/wiki/Upgrades 와 Weapon Evolutions, https://20-minutes-till-dawn.fandom.com/wiki/Weapon_Evolutions: 강화 갈래는 들고 있는 무기와 상관없이 함께 쓰고, 정해진 레벨에 무기 전용 진화를 하나 고른다
+- 트리 모양(2026-11-28), Fextralife Hades Boons, https://hades.wiki.fextralife.com/Boons: 같은 축복이라도 무기의 공격 모양에 따라 맞는 무기가 다르다(검색 요약)
 - 조사 한계: 출처는 검색 결과의 요약으로 읽었고 글 전체를 열어 보지 않았다. 대부분 팬 위키, 공략, 게시판이라 설계자가 직접 쓴 글이 적다
 
 ## 벌
