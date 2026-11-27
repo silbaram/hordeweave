@@ -9,6 +9,7 @@ import { VerticalTiltShiftShader } from 'three/examples/jsm/shaders/VerticalTilt
 import { CFG } from './config';
 import { hash2, Rng } from './rng';
 import { easeOutCubic, Sim } from './sim';
+import { slashCore, slashFloor, slashLight, slashMarker } from './slashdraw';
 import { buildSprites, Sprite, Sprites } from './sprites';
 
 /**
@@ -393,7 +394,8 @@ export class Hd2dRenderer {
     this.time += dt;
     this.hurt = Math.max(0, this.hurt - dt);
     const p = sim.player;
-    if (sim.charge > 0) {
+    // gathering motes before the ring (not before a slash: law 5 in design/content/classes.md)
+    if (sim.charge > 0 && sim.attack === 'ring') {
       for (let i = 0; i < 2; i++) {
         const a = this.rng.range(0, Math.PI * 2);
         const r = this.rng.range(24, 46);
@@ -500,9 +502,12 @@ export class Hd2dRenderer {
     const charge = sim.charge;
     f.setLineDash([2, 3]);
     f.lineWidth = 1.2;
-    f.strokeStyle = `rgba(185, 230, 255, ${0.22 + 0.55 * charge})`;
-    circle(f, p.x, p.y, sim.ring.radius);
-    f.stroke();
+    if (sim.attack === 'slash') slashMarker(f, p.x, p.y, p.fx, p.fy, sim.ring.radius, 0.26 + 0.6 * charge);
+    else {
+      f.strokeStyle = `rgba(185, 230, 255, ${0.22 + 0.55 * charge})`;
+      circle(f, p.x, p.y, sim.ring.radius);
+      f.stroke();
+    }
     if (sim.setting !== 'none' && p.moveCd <= 0 && !p.jump) {
       const dist = sim.setting === 'jump' ? CFG.move.jump.distance : CFG.move.teleport.distance;
       const lx = p.x + p.fx * dist;
@@ -528,12 +533,16 @@ export class Hd2dRenderer {
   private drawGlow(sim: Sim, x0: number, z0: number) {
     const { x: l, tex } = this.glow;
     const p = sim.player;
-    const R = CFG.ring;
     l.setTransform(1, 0, 0, 1, 0, 0);
     l.clearRect(0, 0, DECAL_W, DECAL_H);
     l.translate(-x0, -z0);
     for (const pu of sim.pulses) {
-      const k = Math.min(1, pu.age / R.expand);
+      if (pu.kind === 'slash') {
+        slashFloor(l, pu, 1.2);
+        slashLight(l, pu);
+        continue;
+      }
+      const k = Math.min(1, pu.age / pu.expand);
       const r = pu.radius * easeOutCubic(k);
       if (k < 1) {
         const g = l.createRadialGradient(pu.x, pu.y, 0, pu.x, pu.y, r + 6);
@@ -554,7 +563,7 @@ export class Hd2dRenderer {
         circle(l, pu.x, pu.y, r);
         l.stroke();
       } else {
-        const a = Math.max(0, 1 - (pu.age - R.expand) / R.afterglow);
+        const a = Math.max(0, 1 - (pu.age - pu.expand) / pu.afterglow);
         l.strokeStyle = `rgba(90, 180, 255, ${0.32 * a})`;
         l.lineWidth = 4;
         circle(l, pu.x, pu.y, pu.radius - 1);
@@ -595,7 +604,7 @@ export class Hd2dRenderer {
       }
     }
     const charge = sim.charge;
-    if (charge > 0) {
+    if (charge > 0 && sim.attack === 'ring') {
       const g = l.createRadialGradient(p.x, p.y, 0, p.x, p.y, 10 + 16 * charge);
       g.addColorStop(0, `rgba(120, 200, 255, ${0.35 * charge})`);
       g.addColorStop(1, 'rgba(120, 200, 255, 0)');
@@ -607,23 +616,25 @@ export class Hd2dRenderer {
   }
 
   private placeLights(sim: Sim) {
-    const R = CFG.ring;
     const p = sim.player;
     const L = HC.ringLight;
     this.ringLight.intensity = 0;
     let newest = null as null | (typeof sim.pulses)[number];
     for (const pu of sim.pulses) if (!newest || pu.age < newest.age) newest = pu;
     if (newest) {
-      const k = Math.min(1, newest.age / R.expand);
-      const a = k < 1 ? 1 - 0.5 * k : 0.5 * Math.max(0, 1 - (newest.age - R.expand) / R.afterglow);
-      this.ringLight.position.set(newest.x, L.height, newest.y);
+      const k = Math.min(1, newest.age / newest.expand);
+      const a = k < 1 ? 1 - 0.5 * k : 0.5 * Math.max(0, 1 - (newest.age - newest.expand) / newest.afterglow);
+      // the slash lights the ground where the blade is, in a warmer colour than the ring
+      const [lx, lz] = newest.kind === 'slash' ? slashCore(newest) : [newest.x, newest.y];
+      this.ringLight.color.setHex(newest.kind === 'slash' ? HC.slashLight.color : L.color);
+      this.ringLight.position.set(lx, L.height, lz);
       this.ringLight.distance = newest.radius * L.reach;
-      this.ringLight.intensity = L.intensity * a;
+      this.ringLight.intensity = L.intensity * a * (newest.kind === 'slash' ? HC.slashLight.scale : 1);
     }
     const C = HC.chargeLight;
     this.chargeLight.position.set(p.x, C.height + p.z, p.y);
     this.chargeLight.distance = C.reach;
-    this.chargeLight.intensity = C.intensity * sim.charge;
+    this.chargeLight.intensity = sim.attack === 'ring' ? C.intensity * sim.charge : 0;
     const S = HC.shockLight;
     this.flashLight.intensity = 0;
     for (const bu of this.bursts) {
@@ -726,7 +737,6 @@ export class Hd2dRenderer {
   }
 
   private placeGlows(sim: Sim) {
-    const R = CFG.ring;
     let n = 0;
     const put = (tex: THREE.Texture, x: number, y: number, z: number, sx: number, sy: number, color: string, alpha: number) => {
       const s = this.glowSprite(n++, tex);
@@ -737,8 +747,13 @@ export class Hd2dRenderer {
       mat.opacity = alpha;
     };
     for (const pu of sim.pulses) {
-      const k = Math.min(1, pu.age / R.expand);
+      const k = Math.min(1, pu.age / pu.expand);
       if (k >= 1) continue;
+      if (pu.kind === 'slash') {
+        const [gx, gz] = slashCore(pu);
+        put(this.glowTex, gx, 5, gz, 26, 26, '#fff1d6', 0.8 * (1 - 0.5 * k));
+        continue;
+      }
       const r = Math.max(8, pu.radius * easeOutCubic(k) * 0.55);
       put(this.glowTex, pu.x, 4, pu.y, r * 2, r * 2, '#e6faff', 0.8 * (1 - k));
     }

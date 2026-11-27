@@ -22,41 +22,20 @@ const STEP = 1 / 60;
 const FONT = "'Pretendard', 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif";
 
 const SETTING_NAME: Record<Setting, string> = { none: '특수 이동 없음', jump: '점프', teleport: '순간이동' };
-const CLASS_DESC: Record<ClassId, string> = { warrior: '튼튼함 · 점프 돌진(착지 충격파)', mage: '약함 · 순간이동 회피' };
+const CLASS_DESC: Record<ClassId, string> = { warrior: '튼튼함 · 앞쪽 베기 · 점프 돌진(착지 충격파)', mage: '약함 · 마력 고리 · 순간이동 회피' };
 const UPGRADE_TEXT: Record<UpgradeKind, { name: string; desc: string }> = {
-  range: { name: '범위', desc: `고리 반경 +${Math.round((CFG.upgrades.range - 1) * 100)}%` },
+  range: { name: '범위', desc: `공격 범위 +${Math.round((CFG.upgrades.range - 1) * 100)}%` },
   speed: { name: '발동 속도', desc: `대기 시간 -${Math.round((1 - CFG.upgrades.speed) * 100)}%` },
-  damage: { name: '피해', desc: `고리 피해 +${Math.round((CFG.upgrades.damage - 1) * 100)}%` },
+  damage: { name: '피해', desc: `공격 피해 +${Math.round((CFG.upgrades.damage - 1) * 100)}%` },
 };
 
 /**
- * Post-run questions (proto-0.4, readable_burst). Wording is copied verbatim from the brief
- * (design/concepts.json): the two (다) questions, then the look preference question.
- * The preference answers are recorded but not used for the verdict.
+ * proto-0.5: free play to try the warrior's front slash. The slash is a tuning, not a hypothesis
+ * (design/content/classes.md), so there is no play order and no post-run question: pick a class and
+ * a look and play. Runs are still saved (L downloads them) so the player can say what they saw.
  */
 interface Question { id: string; hypothesis: string; text: string; options: string[] }
-const QUESTIONS: Question[] = [
-  { id: 'range_readable', hypothesis: 'readable_burst', text: '고리가 닿는 범위를 터지기 전에 알 수 있었나?', options: ['알았다', '몰랐다'] },
-  { id: 'saw_attacker', hypothesis: 'readable_burst', text: '맞았을 때 나를 친 적을 봤나?', options: ['봤다', '못 봤다', '안 맞았다'] },
-  { id: 'look_like', hypothesis: 'readable_burst (취향, 판정에 쓰지 않음)', text: '이 판의 전장 모습이 마음에 들었나?', options: ['들었다', '보통', '들지 않았다'] },
-];
-/** asked once, after the last scheduled run; stored with that run's answers */
-const FINAL_QUESTION: Question = {
-  id: 'look_pick',
-  hypothesis: 'readable_burst (취향, 판정에 쓰지 않음)',
-  text: '두 그림 중 어느 쪽으로 계속하고 싶나?',
-  options: ['평평한 그림', 'HD-2D 그림', '상관없음'],
-};
-let activeQuestions: Question[] = QUESTIONS;
-
-/**
- * Play order from the brief (proto-0.4 readable_burst test): flat and HD-2D, 4 runs each,
- * flat -> HD-2D -> HD-2D -> flat twice so practice affects both looks alike. The class is fixed
- * to the warrior. Both looks use the same seed set (each look's n-th run uses seed n).
- * Only runs of the current build count toward the schedule.
- */
-const SCHEDULE: Look[] = ['flat', 'hd2d', 'hd2d', 'flat', 'flat', 'hd2d', 'hd2d', 'flat'];
-const FIXED_CLASS: ClassId = 'warrior';
+const activeQuestions: Question[] = [];
 
 // ---------- storage
 const STORE = 'hordeweave.runs.v1';
@@ -96,7 +75,7 @@ const lookParam = params.get('look') as Look | null;
 let screen: Screen = 'title';
 let sim: Sim;
 let bot: Bot | null = null;
-const selected: ClassId = FIXED_CLASS;
+let selected: ClassId = 'warrior';
 let look: Look = lookParam && LOOKS.includes(lookParam) ? lookParam : 'flat';
 let lastLog: RunLog | null = null;
 let qIndex = 0;
@@ -105,8 +84,8 @@ let message = '';
 let messageT = 0;
 
 const runsDone = () => loadRuns().filter((r) => r.policy === 'human' && r.result !== 'quit' && r.build === BUILD);
-const scheduled = (): Look | null => SCHEDULE[runsDone().length] ?? null;
-const nextSeed = (l: Look) => (runsDone().filter((r) => r.look === l).length % 20) + 1;
+/** each class walks through seeds 1..20 on its own */
+const nextSeed = (c: ClassId) => (runsDone().filter((r) => r.cls === c).length % 20) + 1;
 
 function newDemo() {
   sim = new Sim(99, 'none', 'demo');
@@ -119,10 +98,8 @@ function startRun() {
     sim = new Sim(Number(params.get('seed') ?? 1), settingParam ?? 'none', botParam, clsParam && CLASSES.includes(clsParam) ? clsParam : null);
     bot = makeBot(botParam, sim.seed);
   } else {
-    sim = new Sim(nextSeed(look), CFG.classes[selected].move, 'human', selected);
+    sim = new Sim(nextSeed(selected), CFG.classes[selected].move, 'human', selected);
     bot = null;
-    const want = scheduled();
-    if (want && want !== look) sim.log.deviation = `schedule: expected ${want}, played ${look}`;
   }
   sim.log.look = look;
   viewFor(look).consume(sim);
@@ -165,6 +142,8 @@ function onKey(k: string) {
   if (screen === 'title') {
     if (k === 'f' || k === 'F') look = 'flat';
     else if (k === 'h' || k === 'H') look = 'hd2d';
+    else if (k === '1') selected = 'warrior';
+    else if (k === '2') selected = 'mage';
     else if (k === 'Enter') startRun();
     else if (k === 'l' || k === 'L') {
       const runs = loadRuns();
@@ -218,7 +197,6 @@ function onKey(k: string) {
   if (screen === 'end') {
     if (k === 'Enter') {
       screen = 'title';
-      look = scheduled() ?? look;
       newDemo();
     } else if ((k === 'd' || k === 'D') && lastLog) download(`hordeweave-run-${lastLog.look ?? lastLog.setting}-s${lastLog.seed}-${stamp()}.json`, lastLog);
     else if (k === 'l' || k === 'L') download(`hordeweave-runs-${stamp()}.json`, loadRuns());
@@ -263,12 +241,13 @@ function advance() {
       if (bot) {
         lastLog = sim.log;
         screen = 'end';
+      } else if (activeQuestions.length === 0) {
+        saveRun(sim.log);
+        lastLog = sim.log;
+        screen = 'end';
       } else {
         qIndex = 0;
         answers = {};
-        // the last scheduled run also asks which look to keep (once)
-        const last = runsDone().length === SCHEDULE.length - 1;
-        activeQuestions = last ? [...QUESTIONS, FINAL_QUESTION] : QUESTIONS;
         screen = 'questions';
       }
     }
@@ -331,19 +310,21 @@ function render() {
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     const cxm = ox + w / 2;
     text('HORDEWEAVE', cxm, oy + 70 * u, 34 * u, '#bff4ff', 'center', 800);
-    text(`그림 견주기 · 넓은 야외 전장(설원) · 직업: ${CFG.classes[FIXED_CLASS].name} 고정 · ${CLASS_DESC[FIXED_CLASS]}`, cxm, oy + 98 * u, 11 * u, '#cbd6ee', 'center', 500);
-    const want = scheduled();
+    text('전사 앞쪽 베기 해 보기 · 넓은 야외 전장(설원)', cxm, oy + 98 * u, 11 * u, '#cbd6ee', 'center', 500);
     const done = runsDone();
-    LOOKS.forEach((l, i) => {
-      const y = oy + (140 + i * 32) * u;
-      const on = l === look;
-      const count = done.filter((r) => r.look === l).length;
-      text(`${on ? '▶ ' : '   '}[${l === 'flat' ? 'F' : 'H'}] ${LOOK_NAME[l]}`, cxm - 140 * u, y, 13 * u, on ? '#ffe9a8' : '#dfe6f6', 'left', on ? 800 : 500);
-      text(`${count}판${want === l ? ' · 다음 차례' : ''}`, cxm + 140 * u, y, 10 * u, want === l ? '#9ff0b0' : '#9aa6c4', 'right', 500);
+    CLASSES.forEach((c, i) => {
+      const y = oy + (128 + i * 26) * u;
+      const on = c === selected;
+      text(`${on ? '▶ ' : '   '}[${i + 1}] ${CFG.classes[c].name}`, cxm - 160 * u, y, 13 * u, on ? '#ffe9a8' : '#dfe6f6', 'left', on ? 800 : 500);
+      text(CLASS_DESC[c], cxm + 160 * u, y, 9.5 * u, on ? '#ffe9a8' : '#9aa6c4', 'right', 500);
     });
-    text(`Enter: 시작   (시드 ${nextSeed(look)} · 기록 ${done.length}/${SCHEDULE.length}판)`, cxm, oy + 232 * u, 12 * u, '#ffffff', 'center', 700);
-    if (want && want !== look) text(`계획한 순서는 '${LOOK_NAME[want]}'입니다. 그대로 시작하면 기록에 어긋남으로 남습니다`, cxm, oy + 252 * u, 9 * u, '#ffb38a', 'center', 500);
-    text('이동 WASD/방향키 · 점프 Space · 일시정지 Esc · 강화 1/2/3', cxm, oy + 290 * u, 9.5 * u, '#b8c4df', 'center', 500);
+    LOOKS.forEach((l, i) => {
+      const y = oy + (190 + i * 22) * u;
+      const on = l === look;
+      text(`${on ? '▶ ' : '   '}[${l === 'flat' ? 'F' : 'H'}] ${LOOK_NAME[l]}`, cxm - 160 * u, y, 11 * u, on ? '#bff4ff' : '#9aa6c4', 'left', on ? 800 : 500);
+    });
+    text(`Enter: 시작   (시드 ${nextSeed(selected)} · 이 빌드 기록 ${done.length}판)`, cxm, oy + 250 * u, 12 * u, '#ffffff', 'center', 700);
+    text('이동 WASD/방향키 · 특수 이동 Space · 일시정지 Esc · 강화 1/2/3', cxm, oy + 290 * u, 9.5 * u, '#b8c4df', 'center', 500);
     text('L: 기록 모두 내려받기 · Delete: 기록 지우기', cxm, oy + 308 * u, 9 * u, '#8d99b8', 'center', 500);
     text(BUILD, ox + w - 8 * u, oy + 350 * u, 8 * u, '#6f7a99', 'right', 500);
   } else {
@@ -432,7 +413,6 @@ function drawEnd(u: number, ox: number, oy: number, w: number) {
 // ---------- boot
 if (botParam) startRun();
 else {
-  if (!lookParam) look = scheduled() ?? look;
   newDemo();
 }
 requestAnimationFrame(tick);

@@ -3,7 +3,7 @@
  * (the brief in design/concepts.json is the source of the test criteria, not this file).
  * Distances are world pixels; the view is 640x360 world pixels.
  */
-export const BUILD = 'proto-0.4';
+export const BUILD = 'proto-0.5';
 
 export const CFG = {
   runSeconds: 180,
@@ -22,6 +22,26 @@ export const CFG = {
     radius: 64,
     damage: 10,
     knockback: 140,
+  },
+  /**
+   * proto-0.5: the warrior's auto attack, a front slash (design/content/classes.md, systems.json classes
+   * slash_*). Every value is an assumption to be tuned by play. The reach stays below the ring's radius
+   * (law 4 in the content record: the warrior must get close).
+   */
+  slash: {
+    firstDelay: 1.2,
+    cooldown: 1.6,
+    /** seconds before the slash during which the marker brightens (no gathering light: law 5) */
+    charge: 0.3,
+    /** seconds the blade takes to sweep across the arc (hits land as the blade passes) */
+    sweep: 0.14,
+    /** seconds the swept area takes to clear */
+    afterglow: 0.3,
+    radius: 60,
+    /** full opening of the arc in front of the warrior, degrees */
+    arcDeg: 150,
+    damage: 10,
+    knockback: 160,
   },
   enemy: {
     speed: 50,
@@ -58,10 +78,10 @@ export const CFG = {
     /** proto-0.2: a shockwave bursts where the jump lands (and, in proto-0.2, where the teleport arrived) */
     shockwave: { radius: 48, damageScale: 1, knockback: 200 },
   },
-  /** proto-0.3: two classes that differ only in body (hp) and special move; both use the magic ring */
+  /** proto-0.3: classes differ in body (hp) and special move. proto-0.5: and in auto attack */
   classes: {
-    warrior: { name: '전사', hp: 130, move: 'jump' as const },
-    mage: { name: '마법사', hp: 80, move: 'teleport' as const },
+    warrior: { name: '전사', hp: 130, move: 'jump' as const, attack: 'slash' as const },
+    mage: { name: '마법사', hp: 80, move: 'teleport' as const, attack: 'ring' as const },
   },
   /** Metric definitions shared by the game log summary and the bot baseline (see brief). */
   analysis: {
@@ -103,6 +123,8 @@ export const CFG = {
     ambient: { sky: 0x8ea4d8, ground: 0x2a2440, intensity: 2.2 },
     moon: { color: 0xb8c8ff, intensity: 0.6 },
     ringLight: { color: 0x7fc4ff, intensity: 9, height: 22, reach: 1.7 },
+    /** proto-0.5: the same light while the warrior's slash sweeps, in a warmer colour */
+    slashLight: { color: 0xffd9a0, scale: 0.5 },
     chargeLight: { color: 0x9fd8ff, intensity: 6, height: 16, reach: 46 },
     shockLight: { color: 0xd8f0ff, intensity: 8, height: 16, reach: 80 },
     bloom: { strength: 0.85, radius: 0.55, threshold: 0.62 },

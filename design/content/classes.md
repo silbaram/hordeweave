@@ -112,3 +112,4 @@
 - 규칙: system-design의 classes(shared_ring → attack_by_class, slash_fire, slash_hit, slash_marker, slash_light), growth의 upgrade_ring(강화가 앞쪽 베기에 닿는 법), special_move의 arrival_shockwave(직업의 자동 공격과 같은 피해), magic_ring의 note(마법사의 자동 공격)
 - 수치: 정하지 않음(사용자 결정 "이대로 두기"의 '이번에 정하지 않을 것'). 시험판을 만들 때 가정 값으로 둔다. 지금 data/에는 게임 수치 파일이 없고 수치는 prototype/src/config.ts에 있다
 - 나머지: 기록에만 둠(이름 '앞쪽 베기'는 가칭)
+- 시험판: prototype proto-0.5(2026-11-27). 전사 앞쪽 베기를 넣고 정해진 순서와 판 끝 질문 없이 자유롭게 해 본다. 수치는 prototype/src/config.ts의 slash(가정 값)

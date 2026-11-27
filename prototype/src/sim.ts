@@ -8,6 +8,8 @@ export const LOOKS: Look[] = ['flat', 'hd2d'];
 /** proto-0.3: the class decides body (hp) and special move */
 export type ClassId = 'warrior' | 'mage';
 export const CLASSES: ClassId[] = ['warrior', 'mage'];
+/** proto-0.5: the class's auto attack. The ring bursts all around; the slash sweeps an arc in front */
+export type AttackId = 'ring' | 'slash';
 export type UpgradeKind = 'range' | 'speed' | 'damage';
 export const UPGRADES: UpgradeKind[] = ['range', 'speed', 'damage'];
 
@@ -38,6 +40,7 @@ export interface Gem {
   value: number;
   pulled: boolean;
 }
+/** One firing of the auto attack: a ring pulse, or (proto-0.5) a warrior's front slash. */
 export interface Pulse {
   id: number;
   t: number;
@@ -49,6 +52,24 @@ export interface Pulse {
   kills: number;
   hit: Set<number>;
   logged: boolean;
+  kind: AttackId;
+  /** facing at the moment of firing (unit vector); the slash's arc is centred on it */
+  dx: number;
+  dy: number;
+  /** half the opening of the arc, radians (PI for the ring) */
+  half: number;
+  /** seconds until the hit front has passed (ring growth or blade sweep) */
+  expand: number;
+  /** seconds the floor light takes to clear afterwards */
+  afterglow: number;
+}
+
+/**
+ * proto-0.5: where the blade of a slash points at progress k (0..1), in canvas angles (y down).
+ * The blade sweeps from one side of the arc to the other.
+ */
+export function slashAngle(pu: Pulse, k: number): number {
+  return Math.atan2(pu.dy, pu.dx) - pu.half + 2 * pu.half * easeOutCubic(Math.min(1, k));
 }
 
 export type Fx =
@@ -56,7 +77,17 @@ export type Fx =
   | { kind: 'shock'; x: number; y: number; r: number }
   | { kind: 'jump' | 'teleport'; x: number; y: number; tx: number; ty: number };
 
-export interface PulseLog { t: number; x: number; y: number; radius: number; hits: number; kills: number }
+export interface PulseLog {
+  t: number;
+  x: number;
+  y: number;
+  radius: number;
+  hits: number;
+  kills: number;
+  /** proto-0.5: present for the warrior's slash (absent for the ring) */
+  kind?: 'slash';
+  dir?: [number, number];
+}
 export interface HitLog { t: number; dmg: number; enemy: number; hpAfter: number }
 export interface MoveLog {
   t: number;
@@ -135,7 +166,9 @@ export class Sim {
     jump: null as Jump | null,
     lastHitT: -99,
   };
+  /** the auto attack's current stats (kept under the old name; for the warrior they are the slash's) */
   ring = { timer: CFG.ring.firstDelay, radius: CFG.ring.radius, cooldown: CFG.ring.cooldown, damage: CFG.ring.damage };
+  attack: AttackId = 'ring';
   level = 1;
   xp = 0;
   pendingLevelUps = 0;
@@ -156,6 +189,11 @@ export class Sim {
       const c = CFG.classes[cls];
       this.setting = c.move;
       this.player.hp = this.player.maxHp = c.hp;
+      this.attack = c.attack;
+    }
+    if (this.attack === 'slash') {
+      const S = CFG.slash;
+      this.ring = { timer: S.firstDelay, radius: S.radius, cooldown: S.cooldown, damage: S.damage };
     }
     this.log = {
       format: 'hordeweave-run',
@@ -187,9 +225,9 @@ export class Sim {
     return p.iframe > 0 || (p.jump !== null && CFG.move.jump.invulnerable);
   }
 
-  /** 0..1 while light gathers before the next ring, else 0 */
+  /** 0..1 while light gathers before the next ring (or the slash marker brightens), else 0 */
   get charge(): number {
-    const c = CFG.ring.charge;
+    const c = this.attack === 'slash' ? CFG.slash.charge : CFG.ring.charge;
     return this.ring.timer < c ? 1 - this.ring.timer / c : 0;
   }
 
@@ -370,8 +408,11 @@ export class Sim {
     const r = this.ring;
     const p = this.player;
     r.timer -= dt;
+    const R = CFG.ring;
+    const S = CFG.slash;
     if (r.timer <= 0) {
       r.timer += r.cooldown;
+      const slash = this.attack === 'slash';
       this.pulses.push({
         id: this.nextId++,
         t: this.t,
@@ -383,29 +424,58 @@ export class Sim {
         kills: 0,
         hit: new Set(),
         logged: false,
+        kind: this.attack,
+        // the facing is the moving direction, or the last one while standing still
+        dx: p.fx,
+        dy: p.fy,
+        half: slash ? (S.arcDeg * Math.PI) / 360 : Math.PI,
+        expand: slash ? S.sweep : R.expand,
+        afterglow: slash ? S.afterglow : R.afterglow,
       });
-      this.emit({ kind: 'fire', x: p.x, y: p.y });
+      // the ring flashes at its centre; the slash's light is drawn at the blade instead
+      if (!slash) this.emit({ kind: 'fire', x: p.x, y: p.y });
     }
-    const R = CFG.ring;
     for (const pu of this.pulses) {
       pu.age += dt;
-      const k = Math.min(1, pu.age / R.expand);
+      const k = Math.min(1, pu.age / pu.expand);
       if (pu.logged) continue;
+      const slash = pu.kind === 'slash';
       const cur = pu.radius * easeOutCubic(k);
+      // slash: the blade has swept from -half up to `upTo` (relative to the facing)
+      const upTo = -pu.half + 2 * pu.half * easeOutCubic(k);
       for (const e of this.enemies) {
         if (e.hp <= 0 || pu.hit.has(e.id)) continue;
-        if (Math.hypot(e.x - pu.x, e.y - pu.y) <= cur + CFG.enemy.radius) {
+        const ex = e.x - pu.x;
+        const ey = e.y - pu.y;
+        const d = Math.hypot(ex, ey);
+        let inside: boolean;
+        if (!slash) inside = d <= cur + CFG.enemy.radius;
+        else {
+          // in reach, and inside the part of the arc the blade has passed (widened by the enemy's size)
+          const rel = Math.atan2(pu.dx * ey - pu.dy * ex, pu.dx * ex + pu.dy * ey);
+          const margin = d > CFG.enemy.radius ? Math.asin(CFG.enemy.radius / d) : Math.PI / 2;
+          inside = d <= pu.radius + CFG.enemy.radius && rel >= -pu.half - margin && rel <= upTo + margin;
+        }
+        if (inside) {
           pu.hit.add(e.id);
           pu.hits++;
-          if (this.damageEnemy(e, pu.x, pu.y, this.ring.damage, CFG.ring.knockback)) pu.kills++;
+          if (this.damageEnemy(e, pu.x, pu.y, this.ring.damage, slash ? S.knockback : R.knockback)) pu.kills++;
         }
       }
       if (k >= 1) {
         pu.logged = true;
-        this.log.pulses.push({ t: r3(pu.t), x: r1(pu.x), y: r1(pu.y), radius: r1(pu.radius), hits: pu.hits, kills: pu.kills });
+        this.log.pulses.push({
+          t: r3(pu.t),
+          x: r1(pu.x),
+          y: r1(pu.y),
+          radius: r1(pu.radius),
+          hits: pu.hits,
+          kills: pu.kills,
+          ...(slash ? { kind: 'slash' as const, dir: [r3(pu.dx), r3(pu.dy)] as [number, number] } : {}),
+        });
       }
     }
-    this.pulses = this.pulses.filter((pu) => pu.age < R.expand + R.afterglow);
+    this.pulses = this.pulses.filter((pu) => pu.age < pu.expand + pu.afterglow);
     if (this.enemies.some((e) => e.hp <= 0)) this.enemies = this.enemies.filter((e) => e.hp > 0);
   }
 

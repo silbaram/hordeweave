@@ -1,6 +1,7 @@
 import { CFG } from './config';
 import { hash2, Rng } from './rng';
 import { easeOutCubic, Sim } from './sim';
+import { slashFloor, slashLight, slashMarker } from './slashdraw';
 import { buildSprites, Sprite, Sprites } from './sprites';
 
 const W = CFG.view.w;
@@ -151,8 +152,8 @@ export class Renderer {
     this.time += dt;
     this.hurt = Math.max(0, this.hurt - dt);
     const p = sim.player;
-    // light gathering: motes fly into the caster before the ring fires
-    if (sim.charge > 0) {
+    // light gathering: motes fly into the caster before the ring fires (not before a slash: law 5)
+    if (sim.charge > 0 && sim.attack === 'ring') {
       for (let i = 0; i < 2; i++) {
         const a = this.rng.range(0, Math.PI * 2);
         const r = this.rng.range(24, 46);
@@ -231,7 +232,6 @@ export class Renderer {
     const [bloom, b] = this.bloom;
     const [tilt, tc] = this.tilt;
     const p = sim.player;
-    const R = CFG.ring;
     const cx = Math.round(p.x - W / 2);
     const cy = Math.round(p.y - H / 2);
     const charge = sim.charge;
@@ -248,7 +248,11 @@ export class Renderer {
     // ---- floor light and afterglow, under the bodies
     s.globalCompositeOperation = 'lighter';
     for (const pu of sim.pulses) {
-      const k = Math.min(1, pu.age / R.expand);
+      if (pu.kind === 'slash') {
+        slashFloor(s, pu);
+        continue;
+      }
+      const k = Math.min(1, pu.age / pu.expand);
       const r = pu.radius * easeOutCubic(k);
       if (k < 1) {
         const g = s.createRadialGradient(pu.x, pu.y, 0, pu.x, pu.y, r + 6);
@@ -259,7 +263,7 @@ export class Renderer {
         circle(s, pu.x, pu.y, r + 6);
         s.fill();
       } else {
-        const a = Math.max(0, 1 - (pu.age - R.expand) / R.afterglow);
+        const a = Math.max(0, 1 - (pu.age - pu.expand) / pu.afterglow);
         s.strokeStyle = `rgba(90, 180, 255, ${0.3 * a})`;
         s.lineWidth = 4;
         circle(s, pu.x, pu.y, pu.radius - 1);
@@ -282,7 +286,7 @@ export class Renderer {
       circle(s, bu.x, bu.y, r + 4);
       s.fill();
     }
-    if (charge > 0) {
+    if (charge > 0 && sim.attack === 'ring') {
       const g = s.createRadialGradient(p.x, p.y, 0, p.x, p.y, 10 + 16 * charge);
       g.addColorStop(0, `rgba(120, 200, 255, ${0.35 * charge})`);
       g.addColorStop(1, 'rgba(120, 200, 255, 0)');
@@ -292,12 +296,16 @@ export class Renderer {
     }
     s.globalCompositeOperation = 'source-over';
 
-    // ---- range indicator: the real hit radius, brighter while light gathers
+    // ---- range indicator: the real hit area, brighter while light gathers (slash: just before it sweeps)
     s.setLineDash([2, 3]);
     s.lineWidth = 1;
-    s.strokeStyle = `rgba(185, 230, 255, ${0.16 + 0.5 * charge})`;
-    circle(s, Math.round(p.x) + 0.5, Math.round(p.y) + 0.5, sim.ring.radius);
-    s.stroke();
+    if (sim.attack === 'slash') {
+      slashMarker(s, Math.round(p.x) + 0.5, Math.round(p.y) + 0.5, p.fx, p.fy, sim.ring.radius, 0.2 + 0.55 * charge);
+    } else {
+      s.strokeStyle = `rgba(185, 230, 255, ${0.16 + 0.5 * charge})`;
+      circle(s, Math.round(p.x) + 0.5, Math.round(p.y) + 0.5, sim.ring.radius);
+      s.stroke();
+    }
     // landing marker: where the special move would arrive and how wide its shockwave is
     if (sim.setting !== 'none' && p.moveCd <= 0 && !p.jump) {
       const dist = sim.setting === 'jump' ? CFG.move.jump.distance : CFG.move.teleport.distance;
@@ -355,7 +363,11 @@ export class Renderer {
     l.translate(-cx, -cy);
     l.globalCompositeOperation = 'lighter';
     for (const pu of sim.pulses) {
-      const k = Math.min(1, pu.age / R.expand);
+      if (pu.kind === 'slash') {
+        slashLight(l, pu);
+        continue;
+      }
+      const k = Math.min(1, pu.age / pu.expand);
       if (k >= 1) continue;
       const r = pu.radius * easeOutCubic(k);
       const fade = 1 - k * 0.5;
