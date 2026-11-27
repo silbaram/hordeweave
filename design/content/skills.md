@@ -128,3 +128,9 @@
 - 다듬기(사용자 결정 2026-11-28, "이대로 두기"): 벌 가를 고치지 않고 이 모양으로 넘긴다. 남은 위험(검이 지금 앞쪽 베기와 비슷해 보임, 도끼는 붙어 서서 많이 맞음, 창을 멀리서만 씀, 냉기에 갇힘, 불빛 겹침, 전기가 적을 마법사 가까이 모음, 첫 레벨업 전에는 기본 스킬)은 플레이로 가린다.
 ### 뺀 것
 없음
+
+## 넘긴 곳
+- 가설: 더하지 않음. 갈래는 공격의 종류라 조정이다(brief.md '재미가 무너지는 주장만 가설로 삼는다'). 적 몰기(hordeweave.herd_and_burst, 버팀)는 사용자 결정(2026-11-28, "그대로 두기")으로 그대로 둔다. 그 시험은 특수 이동 없이 기본 고리로 했고, 기본 고리는 첫 레벨업 전까지 그대로이며, 시험판에서 갈래는 직업 판에만 둔다(직업 없는 설정은 지금 고리 그대로). 이동이 길을 바꿈(hordeweave.move_reshapes_route)은 이미 그 시험 빌드만 센다
+- 규칙: system-design의 classes(branch_sword, branch_axe, branch_spear, slash_marker), magic_ring(branch_frost, branch_fire, branch_lightning), growth(branch_choice, upgrade_ring). 브리프의 MVP 자동 공격 줄에 갈래를 적었다(concepts.json, systems.json의 mvp)
+- 수치: 정하지 않음(사용자 결정 "추천대로"의 '이번에 정하지 않을 것'). 시험판을 만들 때 prototype/src/config.ts에 가정 값으로 둔다. 마법사 고리 세기도 그때 해 보며 맞춘다. 지금 data/에는 게임 수치 파일이 없다
+- 나머지: 기록에만 둠. 이름(검, 도끼, 창, 냉기 고리, 불 고리, 전기 고리)은 가칭이다. 속성마다 색으로 가른다(법칙 4). 화면 구분은 나중에 art-handoff가 모은다
