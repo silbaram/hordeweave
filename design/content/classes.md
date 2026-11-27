@@ -8,8 +8,73 @@
 - 다시 열기(2026-11-27): 마지막 확인 통과 뒤 사용자 결정 "직업 내용 짜기"로 이 파일을 다시 열었다. 판정: 적 몰기(hordeweave.herd_and_burst)와 이동이 길을 바꿈(hordeweave.move_reshapes_route)은 버팀, 직업 시험(hordeweave.class_roles)은 틀림 뒤 조정으로 돌림. 기획서 v0.3(docs/plans)은 "고리 스킬은 화려함을 확인하는 예시이며 확정 무기가 아니다", "여러 스킬을 만들기보다 하나의 이펙트를 게임 화면에서 화려하게 완성한다"고 적었다. 먼저 범위를 묻는다(사용자는 한 번에 하나씩 정한다).
 - 범위(사용자 결정 2026-11-27, "범위 넓히기"): 직업마다 자동 공격을 하나씩 따로 둔다. 브리프의 범위 밖 '스킬 여러 개'는 '한 직업이 스킬을 여러 개 갖지 않는다'로 좁힌다. 시험판에 넣고, 핵심 놀이에 닿으면 시험한다. 브리프(범위 밖, MVP '마력 고리 스킬 연출과 타격 범위 읽힘')와 classes의 shared_ring 규칙은 5단계에서 고친다. 위험: 공격 둘을 다듬느라 하나하나의 완성도가 낮아질 수 있다(안티필러 '스킬 여러 개를 늘려 한 스킬의 완성도를 대신하기').
 - 바꿀 직업(사용자 결정 2026-11-27, "전사만"): 전사의 자동 공격만 새로 짠다. 마법사는 마력 고리를 그대로 쓴다.
+- 이번에 정하지 않을 것(사용자 결정 2026-11-27, "이대로 두기"): 수치(피해, 크기, 대기 시간, 체력. 나중에 플레이하며 맞춘다), 마법사 공격(마력 고리 그대로), 점프·순간이동(지금 그대로), 셋째 직업, 한 직업이 스킬 여러 개 갖기(범위 밖). 생김새와 이름도 정하지 않고, 떠오르면 기록에만 남긴다.
 
 ## 씨앗
 - 사용자(2026-11-25): "스킬이 순간이동은 위급한 상황을 회피하는거고 점프는 전사가 공격 돌진 느낌이 나서 순간이동은 자꾸 회피하게 되는데?"
 - 사용자(2026-11-25): "직업 시스템을 추가할껀데 그렇게 되면 전사는 점프로 전장 한가운대로 마법사는 몸이 약하니깐 회피스킬로 전장이탈이라는 개념이 될꺼 같은데"
 - 사용자(2026-11-26): "전사 스킬을 마법사 스킬같은 느낌이 아니라 기본으로 나가는것도 바꾸는건 어때?"
+
+## 법칙
+(2026-11-27 에이전트 제안, 사용자 확인 전. 대상은 전사의 자동 공격 하나다. 필수는 어기면 그 벌을 내지 않고(씨앗 벌은 예외), 선택은 어기면 위험으로 적고 낸다.)
+
+법칙 1. 공격이 맞히는 적의 수는 플레이어가 서는 자리와 적을 몰아 둔 모양으로 정해지고, 공격이 적을 찾아가지 않는다
+- 까닭: 공격이 저절로 나가면 남는 실력은 자리 잡기다 (출처: Geometry Survivor design notes, https://legitsauce.pages.dev/blog/geometry-survivor-design-notes/). 가장 가까운 적을 저절로 노리면 플레이어의 뜻이 줄어든다 (출처: Implementing Directional Target Selection for Player Combat, https://ravenwhisp.github.io/Ravenwhisp/blog/implementing-directional-target-selection-for-player-combat)
+- 이 게임에 대면: '어디서 터뜨릴지가 결정이다'. 적을 몰아 한 번에 여러 마리를 맞히는 놀이(hordeweave.herd_and_burst, 버팀)를 전사도 그대로 한다
+- 필수
+- 걸러지는 예: 가장 가까운 적에게 저절로 날아가 꽂히는 칼날
+- 필러와 부딪음: 없음
+
+법칙 2. 실제로 맞는 범위가 화면에 그려진 모양과 같고, 맞기 전에 보인다
+- 까닭: 판정이 그림보다 넓은데 그림으로 보이지 않으면 위험을 배우기 어렵다 (출처: Why some hitboxes are so bad, https://www.pcgamer.com/why-some-hitboxes-are-so-bad). 판정과 효과가 어긋날 때 명확성 문제가 드러난다 (출처: Clarity in League, https://www.leagueoflegends.com/en-gb/news/dev/clarity-in-league/)
+- 이 게임에 대면: '읽히는 화려함'. 고리의 점선 원(magic_ring의 range_marker)처럼 전사 공격도 맞을 곳이 미리 보인다
+- 필수
+- 걸러지는 예: 휘두르는 그림보다 넓게 맞는 베기, 휘두른 뒤에야 어디까지 맞았는지 아는 공격
+- 필러와 부딪음: 없음
+
+법칙 3. 마법사 고리와 맞히는 모양이 다르다. 크기·빠르기만 다른 원이 아니다
+- 까닭: 잘 된 게임은 무기마다 놀이가 통째로 달라 사실상 직업 하나처럼 쓰인다 (출처: Hades weapon guide, https://www.pcgamer.com/how-to-upgrade-hades-weapons-tier-list-titan-blood/). 근접 무기도 휘두르기와 찌르기처럼 맞히는 모양으로 갈린다 (출처: Brotato Wiki Weapons, https://brotato.wiki.spellsandguns.com/Weapons)
+- 이 게임에 대면: 씨앗("마법사 스킬같은 느낌이 아니라"), '직업마다 이동의 역할이 다르다'. 직업을 고르는 까닭이 이동만이 아니라 공격에도 생긴다
+- 필수
+- 걸러지는 예: 고리보다 작고 자주 터지는 원
+- 필러와 부딪음: 없음
+
+법칙 4. 적에게 가까이 붙을수록 이득이 크고, 그만큼 맞을 위험을 진다
+- 까닭: 가까이서 때리는 역할은 더 맞기 쉬워 그만큼 균형이 맞는다 (출처: Melee DPS, https://gamedesignskills.com/game-design/melee-dps/). 근접은 높은 위험을 큰 피해나 여러 대상으로 갚는 일이 많다 (출처: Is ranged combat always better than melee combat, https://gamedev.net/forums/topic/720114-is-ranged-combat-always-better-than-melee-combat/). 가까이 싸울수록 보상을 줘서 들어가게 만든다 (출처: Game Design Spotlight #20 Outriders, https://www.mmobomb.com/game-design-spotlight-20-how-playing-aggressive-outriders-keeps-you-alive-long-run)
+- 이 게임에 대면: '직업마다 이동의 역할이 다르다'. 전사는 튼튼하고(classes의 body) 점프로 무리 한가운데로 들어가므로, 공격도 들어간 뒤에 가장 잘 맞는다
+- 선택
+- 걸러지는 예: 마법사 고리보다 멀리까지 닿는 전사 공격, 적에게서 멀어질 때 가장 잘 맞는 공격
+- 필러와 부딪음: 없음
+
+법칙 5. 공격의 빛과 색은 맞히는 순간에만 짧게 모인다
+- 까닭: 효과가 끄는 눈길은 그 효과의 중요도에 맞아야 한다 (출처: Clarity in League, https://www.leagueoflegends.com/en-gb/news/dev/clarity-in-league/)
+- 이 게임에 대면: '터지는 순간에 빛을 모은다', 안티필러 '화면을 상시 밝게 채우는 이펙트'
+- 선택
+- 걸러지는 예: 전사 둘레를 늘 빛나며 도는 칼
+- 필러와 부딪음: 없음
+
+법칙 6. 지금의 강화 셋(범위, 발동 속도, 피해)이 전사 공격에도 저마다 다른 뜻으로 닿는다
+- 까닭: 같은 능력치라도 근접과 원거리에 다르게 들게 하고, 범위를 늘리면 맞는 넓이는 커지되 다른 값이 조금 준다 (출처: Brotato Wiki Range, https://brotato.wiki.spellsandguns.com/Range)
+- 이 게임에 대면: growth의 level_up·upgrade_ring 규칙. 전사를 골라도 레벨업 고르기가 뜻을 잃지 않는다
+- 선택
+- 걸러지는 예: 범위를 올려도 아무것도 바뀌지 않는 찌르기
+- 필러와 부딪음: 없음
+
+### 뺀 법칙
+없음
+
+## 조사 메모
+- Geometry Survivor design notes, https://legitsauce.pages.dev/blog/geometry-survivor-design-notes/: 공격이 저절로 나가면 남는 실력은 자리 잡기다
+- Implementing Directional Target Selection for Player Combat, https://ravenwhisp.github.io/Ravenwhisp/blog/implementing-directional-target-selection-for-player-combat: 바라보는 방향과 가까움으로 대상을 고르면 가장 가까운 적만 노릴 때보다 플레이어의 뜻이 남는다
+- Why some hitboxes are so bad, https://www.pcgamer.com/why-some-hitboxes-are-so-bad: 판정이 그림을 넘는데 효과로 보이지 않으면 배우기 어렵다
+- Clarity in League, https://www.leagueoflegends.com/en-gb/news/dev/clarity-in-league/: 판정과 효과가 어긋날 때 명확성이 드러나고, 눈길은 중요도에 맞춘다
+- Hades weapon guide, https://www.pcgamer.com/how-to-upgrade-hades-weapons-tier-list-titan-blood/: 무기마다 놀이가 통째로 달라 사실상 직업 하나다
+- Brotato Wiki Weapons, https://brotato.wiki.spellsandguns.com/Weapons: 근접 무기는 휘두르기와 찌르기로 갈리고 둘 다 여러 마리를 맞힌다
+- Brotato Wiki Range, https://brotato.wiki.spellsandguns.com/Range: 범위 능력치가 근접에는 절반만 들고, 범위를 늘리면 넓이는 커지되 공격 속도가 조금 준다
+- Vampire Survivors evolution guide, https://digitaltrends.com/gaming/vampire-survivors-evolution-guide/: 기본 채찍은 바라보는 쪽으로 가로로 벤다(방향이 있는 자동 근접 공격의 예)
+- Melee DPS, https://gamedesignskills.com/game-design/melee-dps/: 가까이서 때리는 역할은 더 맞기 쉬워 균형이 맞는다
+- Is ranged combat always better than melee combat, https://gamedev.net/forums/topic/720114-is-ranged-combat-always-better-than-melee-combat/: 근접은 높은 위험을 큰 피해, 범위, 여러 대상으로 갚는다
+- Game Design Spotlight #20 Outriders, https://www.mmobomb.com/game-design-spotlight-20-how-playing-aggressive-outriders-keeps-you-alive-long-run: 가까이 싸울수록 회복을 줘서 들어가게 만든다
+- 버린 것: 이 장르에서는 공격이 가장 가까운 적을 저절로 노리는 일이 흔하다는 게시판 의견(itch.io 글들, 검색 요약으로만 봄). 지키기로 한 것 '어디서 터뜨릴지가 결정이다'와 맞지 않아 법칙으로 내지 않았다
+- 버린 것: 무기가 많을수록 다시 할 까닭이 는다는 말(Hades 개발자 인터뷰를 다룬 기사들). 안티필러 '스킬 여러 개를 늘려 한 스킬의 완성도를 대신하기'와 범위 결정(직업마다 공격 하나)에 맞지 않아 버렸다
+- 조사 한계: 출처는 검색 결과의 요약으로 읽었고 글 전체를 열어 보지 않았다
