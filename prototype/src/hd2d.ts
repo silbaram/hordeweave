@@ -469,7 +469,27 @@ export class Hd2dRenderer {
     out.fillRect(0, 0, ow, oh);
     out.drawImage(this.glCanvas, ox, oy, dw, dh);
     this.drawScreen(out, ox, oy, dw, dh, p.x, p.y);
+    this.placed = { ox, oy, dw, dh };
     return { ox, oy, scale: k, w: dw, h: dh };
+  }
+
+  /** where the last drawn image sits in the window (canvas pixels) */
+  private placed = { ox: 0, oy: 0, dw: W, dh: H };
+
+  /**
+   * proto-0.6: a window point (canvas pixels) to the point of the ground under it. The camera is placed over
+   * the player as in draw, and the ray through the point is cut with the ground plane (world y = three z).
+   */
+  toWorld(sim: Sim, sx: number, sy: number): { x: number; y: number } | null {
+    const { ox, oy, dw, dh } = this.placed;
+    this.placeCamera(sim.player.x, sim.player.y);
+    this.camera.updateMatrixWorld();
+    const v = new THREE.Vector3(((sx - ox) / dw) * 2 - 1, -(((sy - oy) / dh) * 2 - 1), 0.5).unproject(this.camera);
+    const o = this.camera.position;
+    const dir = v.sub(o);
+    if (dir.y >= -1e-6) return null;
+    const t = -o.y / dir.y;
+    return { x: o.x + dir.x * t, y: o.z + dir.z * t };
   }
 
   private drawFloor(sim: Sim, x0: number, z0: number, inView: (x: number, z: number) => boolean) {
@@ -509,9 +529,7 @@ export class Hd2dRenderer {
       f.stroke();
     }
     if (sim.setting !== 'none' && p.moveCd <= 0 && !p.jump) {
-      const dist = sim.setting === 'jump' ? CFG.move.jump.distance : CFG.move.teleport.distance;
-      const lx = p.x + p.fx * dist;
-      const ly = p.y + p.fy * dist;
+      const { x: lx, y: ly } = sim.landing();
       const shock = sim.setting === 'jump' ? CFG.move.jump.shockwave : CFG.move.teleport.shockwave;
       if (shock) {
         f.setLineDash([1, 3]);

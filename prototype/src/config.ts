@@ -3,7 +3,7 @@
  * (the brief in design/concepts.json is the source of the test criteria, not this file).
  * Distances are world pixels; the view is 640x360 world pixels.
  */
-export const BUILD = 'proto-0.5';
+export const BUILD = 'proto-0.6';
 
 export const CFG = {
   runSeconds: 180,
@@ -69,6 +69,9 @@ export const CFG = {
   level: { base: 5, exponent: 1.35 },
   upgrades: { range: 1.15, speed: 0.88, damage: 1.25 },
   move: {
+    /** proto-0.6: the warrior's jump lands on the mouse pointer; `distance` is then its longest reach
+     * (a pointer farther away gives a jump of this length toward it). Without a pointer (bots) it is the
+     * fixed distance as before. The airtime stays `duration` however short the jump. */
     jump: { distance: 104, duration: 0.36, height: 22, invulnerable: true, cooldown: 2.4, shockwave: true },
     /**
      * proto-0.3: teleport is the mage's emergency escape — no shockwave, a little longer
@@ -78,10 +81,14 @@ export const CFG = {
     /** proto-0.2: a shockwave bursts where the jump lands (and, in proto-0.2, where the teleport arrived) */
     shockwave: { radius: 48, damageScale: 1, knockback: 200 },
   },
-  /** proto-0.3: classes differ in body (hp) and special move. proto-0.5: and in auto attack */
+  /**
+   * proto-0.3: classes differ in body (hp) and special move. proto-0.5: and in auto attack.
+   * proto-0.6: `aim` is what the class faces: 'pointer' faces the mouse pointer whatever the movement
+   * (the slash and the jump go that way), 'move' faces the moving direction as before.
+   */
   classes: {
-    warrior: { name: '전사', hp: 130, move: 'jump' as const, attack: 'slash' as const },
-    mage: { name: '마법사', hp: 80, move: 'teleport' as const, attack: 'ring' as const },
+    warrior: { name: '전사', hp: 130, move: 'jump' as const, attack: 'slash' as const, aim: 'pointer' as const },
+    mage: { name: '마법사', hp: 80, move: 'teleport' as const, attack: 'ring' as const, aim: 'move' as const },
   },
   /** Metric definitions shared by the game log summary and the bot baseline (see brief). */
   analysis: {

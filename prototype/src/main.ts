@@ -2,7 +2,7 @@ import { makeBot, PolicyName, Bot } from './bots';
 import { BUILD, CFG } from './config';
 import { Hd2dRenderer } from './hd2d';
 import { Renderer } from './render';
-import { ClassId, CLASSES, Look, LOOKS, NO_INPUT, RunLog, Setting, Sim, UPGRADES, UpgradeKind } from './sim';
+import { ClassId, CLASSES, Input, Look, LOOKS, NO_INPUT, RunLog, Setting, Sim, UPGRADES, UpgradeKind } from './sim';
 
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 const ctx = canvas.getContext('2d')!;
@@ -13,6 +13,8 @@ interface View {
   consume(sim: Sim): void;
   update(dt: number, sim: Sim): void;
   draw(sim: Sim, out: CanvasRenderingContext2D, ow: number, oh: number): { ox: number; oy: number; scale: number; w: number; h: number };
+  /** proto-0.6: the world point under a window point (canvas pixels), as last drawn */
+  toWorld(sim: Sim, sx: number, sy: number): { x: number; y: number } | null;
 }
 const flatView = new Renderer();
 let hdView: Hd2dRenderer | null = null;
@@ -22,7 +24,7 @@ const STEP = 1 / 60;
 const FONT = "'Pretendard', 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif";
 
 const SETTING_NAME: Record<Setting, string> = { none: '특수 이동 없음', jump: '점프', teleport: '순간이동' };
-const CLASS_DESC: Record<ClassId, string> = { warrior: '튼튼함 · 앞쪽 베기 · 점프 돌진(착지 충격파)', mage: '약함 · 마력 고리 · 순간이동 회피' };
+const CLASS_DESC: Record<ClassId, string> = { warrior: '튼튼함 · 마우스 쪽 베기 · 마우스 쪽 점프', mage: '약함 · 마력 고리 · 순간이동 회피' };
 const UPGRADE_TEXT: Record<UpgradeKind, { name: string; desc: string }> = {
   range: { name: '범위', desc: `공격 범위 +${Math.round((CFG.upgrades.range - 1) * 100)}%` },
   speed: { name: '발동 속도', desc: `대기 시간 -${Math.round((1 - CFG.upgrades.speed) * 100)}%` },
@@ -130,12 +132,23 @@ window.addEventListener('blur', () => {
   if (screen === 'play' && !bot) screen = 'pause';
 });
 
-function readInput() {
+/** proto-0.6: the last mouse position in canvas pixels (null until the mouse moves over the page) */
+let pointer: { x: number; y: number } | null = null;
+const toCanvas = (ev: MouseEvent) => {
+  const r = canvas.getBoundingClientRect();
+  return { x: ((ev.clientX - r.left) * canvas.width) / r.width, y: ((ev.clientY - r.top) * canvas.height) / r.height };
+};
+window.addEventListener('mousemove', (ev) => {
+  pointer = toCanvas(ev);
+});
+
+function readInput(): Input {
   const x = (held.has('d') || held.has('arrowright') ? 1 : 0) - (held.has('a') || held.has('arrowleft') ? 1 : 0);
   const y = (held.has('s') || held.has('arrowdown') ? 1 : 0) - (held.has('w') || held.has('arrowup') ? 1 : 0);
   const special = specialQueued;
   specialQueued = false;
-  return { x, y, special };
+  const aim = pointer ? viewFor(look).toWorld(sim, pointer.x, pointer.y) : null;
+  return aim ? { x, y, special, aim } : { x, y, special };
 }
 
 function onKey(k: string) {
@@ -205,8 +218,10 @@ function onKey(k: string) {
 
 canvas.addEventListener('click', (ev) => {
   if (screen !== 'play' || sim.pendingLevelUps <= 0 || bot) return;
+  // card rectangles are in canvas pixels (proto-0.6: the click is converted too, so it also works on high-DPI screens)
+  const m = toCanvas(ev);
   for (const c of cardRects) {
-    if (ev.clientX >= c.x && ev.clientX <= c.x + c.w && ev.clientY >= c.y && ev.clientY <= c.y + c.h) {
+    if (m.x >= c.x && m.x <= c.x + c.w && m.y >= c.y && m.y <= c.y + c.h) {
       sim.choose(c.kind);
       return;
     }
@@ -300,6 +315,9 @@ function panel(x: number, y: number, w: number, h: number) {
 const mmss = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 
 function render() {
+  // proto-0.6: a crosshair while playing, so the pointer reads as the aim
+  const cursor = screen === 'play' && !bot ? 'crosshair' : 'default';
+  if (canvas.style.cursor !== cursor) canvas.style.cursor = cursor;
   const view = viewFor(look).draw(sim, ctx, canvas.width, canvas.height);
   const u = view.h / 360; // UI unit relative to the game view
   const { ox, oy, w } = view;
@@ -310,7 +328,7 @@ function render() {
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     const cxm = ox + w / 2;
     text('HORDEWEAVE', cxm, oy + 70 * u, 34 * u, '#bff4ff', 'center', 800);
-    text('전사 앞쪽 베기 해 보기 · 넓은 야외 전장(설원)', cxm, oy + 98 * u, 11 * u, '#cbd6ee', 'center', 500);
+    text('전사 마우스로 겨누기 해 보기 · 넓은 야외 전장(설원)', cxm, oy + 98 * u, 11 * u, '#cbd6ee', 'center', 500);
     const done = runsDone();
     CLASSES.forEach((c, i) => {
       const y = oy + (128 + i * 26) * u;
@@ -324,7 +342,7 @@ function render() {
       text(`${on ? '▶ ' : '   '}[${l === 'flat' ? 'F' : 'H'}] ${LOOK_NAME[l]}`, cxm - 160 * u, y, 11 * u, on ? '#bff4ff' : '#9aa6c4', 'left', on ? 800 : 500);
     });
     text(`Enter: 시작   (시드 ${nextSeed(selected)} · 이 빌드 기록 ${done.length}판)`, cxm, oy + 250 * u, 12 * u, '#ffffff', 'center', 700);
-    text('이동 WASD/방향키 · 특수 이동 Space · 일시정지 Esc · 강화 1/2/3', cxm, oy + 290 * u, 9.5 * u, '#b8c4df', 'center', 500);
+    text('이동 WASD/방향키 · 전사는 마우스 쪽을 바라봄(베기·점프) · 특수 이동 Space · 일시정지 Esc · 강화 1/2/3', cxm, oy + 290 * u, 9.5 * u, '#b8c4df', 'center', 500);
     text('L: 기록 모두 내려받기 · Delete: 기록 지우기', cxm, oy + 308 * u, 9 * u, '#8d99b8', 'center', 500);
     text(BUILD, ox + w - 8 * u, oy + 350 * u, 8 * u, '#6f7a99', 'right', 500);
   } else {

@@ -308,9 +308,9 @@ export class Renderer {
     }
     // landing marker: where the special move would arrive and how wide its shockwave is
     if (sim.setting !== 'none' && p.moveCd <= 0 && !p.jump) {
-      const dist = sim.setting === 'jump' ? CFG.move.jump.distance : CFG.move.teleport.distance;
-      const lx = Math.round(p.x + p.fx * dist) + 0.5;
-      const ly = Math.round(p.y + p.fy * dist) + 0.5;
+      const land = sim.landing();
+      const lx = Math.round(land.x) + 0.5;
+      const ly = Math.round(land.y) + 0.5;
       const shock = sim.setting === 'jump' ? CFG.move.jump.shockwave : CFG.move.teleport.shockwave;
       if (shock) {
         s.setLineDash([1, 3]);
@@ -542,6 +542,17 @@ export class Renderer {
     out.fillStyle = '#0b0e18';
     out.fillRect(0, 0, ow, oh);
     out.drawImage(scene, ox, oy, dw, dh);
+    this.placed = { ox, oy, k };
     return { ox, oy, scale: k, w: dw, h: dh };
+  }
+
+  /** where the last drawn image sits in the window (canvas pixels) */
+  private placed = { ox: 0, oy: 0, k: 1 };
+
+  /** proto-0.6: a window point (canvas pixels) to the world point under it, with the view centred on the player */
+  toWorld(sim: Sim, sx: number, sy: number): { x: number; y: number } {
+    const { ox, oy, k } = this.placed;
+    const p = sim.player;
+    return { x: Math.round(p.x - W / 2) + (sx - ox) / k, y: Math.round(p.y - H / 2) + (sy - oy) / k };
   }
 }

@@ -18,6 +18,8 @@ export interface Input {
   y: number;
   /** true only on the step the special-move key was pressed */
   special: boolean;
+  /** proto-0.6: the mouse pointer in world coordinates (absent for bots and before the mouse moves) */
+  aim?: { x: number; y: number };
 }
 export const NO_INPUT: Input = { x: 0, y: 0, special: false };
 
@@ -169,6 +171,10 @@ export class Sim {
   /** the auto attack's current stats (kept under the old name; for the warrior they are the slash's) */
   ring = { timer: CFG.ring.firstDelay, radius: CFG.ring.radius, cooldown: CFG.ring.cooldown, damage: CFG.ring.damage };
   attack: AttackId = 'ring';
+  /** proto-0.6: the class faces the mouse pointer (warrior) instead of its moving direction */
+  aimByPointer = false;
+  /** proto-0.6: the pointer this step, if the class aims by pointer and a pointer was given */
+  aim: { x: number; y: number } | null = null;
   level = 1;
   xp = 0;
   pendingLevelUps = 0;
@@ -190,6 +196,7 @@ export class Sim {
       this.setting = c.move;
       this.player.hp = this.player.maxHp = c.hp;
       this.attack = c.attack;
+      this.aimByPointer = c.aim === 'pointer';
     }
     if (this.attack === 'slash') {
       const S = CFG.slash;
@@ -294,6 +301,7 @@ export class Sim {
       ix /= len;
       iy /= len;
     }
+    this.aim = this.aimByPointer && input.aim ? input.aim : null;
     if (p.jump) {
       const j = p.jump;
       j.age += dt;
@@ -310,20 +318,42 @@ export class Sim {
     } else if (p.moving) {
       p.x += ix * CFG.player.speed * dt;
       p.y += iy * CFG.player.speed * dt;
-      p.fx = ix;
-      p.fy = iy;
+      if (!this.aim) {
+        p.fx = ix;
+        p.fy = iy;
+      }
     }
-    if (input.special && this.setting !== 'none' && p.moveCd <= 0 && !p.jump) {
-      this.special(p.moving ? ix : p.fx, p.moving ? iy : p.fy);
+    // proto-0.6: a pointer-aiming class faces the pointer whatever it does (kept while the pointer is on it)
+    if (this.aim) {
+      const vx = this.aim.x - p.x;
+      const vy = this.aim.y - p.y;
+      const l = Math.hypot(vx, vy);
+      if (l > 1) {
+        p.fx = vx / l;
+        p.fy = vy / l;
+      }
     }
+    if (input.special && this.setting !== 'none' && p.moveCd <= 0 && !p.jump) this.special();
   }
 
-  private special(dx: number, dy: number) {
+  /**
+   * Where the special move would arrive if used now, and its direction (unit vector).
+   * Teleport, and a jump with no pointer: the facing (the moving direction while moving) at full distance.
+   * proto-0.6 jump with a pointer: the pointer, or the longest reach toward it when it is farther.
+   */
+  landing(): { x: number; y: number; dx: number; dy: number } {
+    const p = this.player;
+    const jump = this.setting === 'jump';
+    const reach = jump ? CFG.move.jump.distance : CFG.move.teleport.distance;
+    let dist = reach;
+    if (jump && this.aim) dist = Math.min(reach, Math.hypot(this.aim.x - p.x, this.aim.y - p.y));
+    return { x: p.x + p.fx * dist, y: p.y + p.fy * dist, dx: p.fx, dy: p.fy };
+  }
+
+  private special() {
     const p = this.player;
     const kind = this.setting as 'jump' | 'teleport';
-    const dist = kind === 'jump' ? CFG.move.jump.distance : CFG.move.teleport.distance;
-    const tx = p.x + dx * dist;
-    const ty = p.y + dy * dist;
+    const { x: tx, y: ty, dx, dy } = this.landing();
     // crowd around the start point, to tell "toward the horde" from "away from it"
     let cx = 0;
     let cy = 0;
