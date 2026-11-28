@@ -394,7 +394,7 @@ function render() {
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     const cxm = ox + w / 2;
     text('HORDEWEAVE', cxm, oy + 70 * u, 34 * u, '#bff4ff', 'center', 800);
-    text('끝 칸 다시 잡기 해 보기(냉기 서리 번짐·얼음 덩이, 불 이어 터짐·불기둥, 모아 쏘기) · 트리 4·5와 6~9 · 넓은 야외 전장(설원)', cxm, oy + 98 * u, 11 * u, '#cbd6ee', 'center', 500);
+    text('불 다시 잡기 해 보기(파이어볼 연쇄 터짐은 한 겹만, 불 끝 칸 불비·메테오) · 트리 4·5와 6~9 · 넓은 야외 전장(설원)', cxm, oy + 98 * u, 11 * u, '#cbd6ee', 'center', 500);
     const done = runsDone();
     CLASSES.forEach((c, i) => {
       const y = oy + (128 + i * 26) * u;

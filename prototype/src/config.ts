@@ -3,7 +3,7 @@
  * (the brief in design/concepts.json is the source of the test criteria, not this file).
  * Distances are world pixels; the view is 640x360 world pixels.
  */
-export const BUILD = 'proto-0.14';
+export const BUILD = 'proto-0.15';
 
 /** proto-0.13: one change or end cell of a key skill (CFG.keySkills.cells); each cell uses some of the numbers */
 export interface KeyCellDef {
@@ -89,7 +89,9 @@ export const CFG = {
     /** mage: an ice arrow; where it hits the first enemy it splashes a little and freezes those in the splash (no push) */
     frost: { name: '냉기', desc: '얼음 화살: 마우스 쪽으로 날아가 맞은 자리에서 작게 퍼지며 얼림', speed: 300, reach: 210, size: 4, splashScale: 0.42, freeze: 1.3, damageScale: 0.8, cooldownScale: 0.45 },
     /** mage: a fireball; bursts at the first enemy (or the end of its reach), setting those in the burst alight; one that dies burning bursts again */
-    fire: { name: '불', desc: '파이어볼: 마우스 쪽으로 날아가 터지며 불붙임. 불붙은 적이 죽으면 또 터짐', speed: 240, reach: 200, size: 5, burstScale: 0.55, knockback: 60, burn: 1.6, burstRadius: 28, burstDamageScale: 0.6, burstKnockback: 150, damageScale: 1, cooldownScale: 0.55 },
+    // proto-0.15 (정할 것 '불 다시 잡기', 공통 1): chainBursts false = an enemy killed by a burning-death burst does not
+    // burst again (one layer). true is how it was up to proto-0.14 (a burst could set off the next, through a whole crowd)
+    fire: { name: '불', desc: '파이어볼: 마우스 쪽으로 날아가 터지며 불붙임. 불붙은 적이 죽으면 또 터짐', chainBursts: false, speed: 240, reach: 200, size: 5, burstScale: 0.55, knockback: 60, burn: 1.6, burstRadius: 28, burstDamageScale: 0.6, burstKnockback: 150, damageScale: 1, cooldownScale: 0.55 },
     /** mage: a lightning bolt; flies fast along a line, piercing every enemy on it and pulling them toward the line by `pull` of their distance from it */
     lightning: { name: '전기', desc: '전기 볼트: 마우스 쪽 한 줄을 꿰뚫고 맞은 적을 줄 쪽으로 끌어모음', speed: 700, lengthScale: 3.3, width: 14, pull: 0.65, damageScale: 0.85, cooldownScale: 0.5 },
   },
@@ -255,13 +257,14 @@ export const CFG = {
       fire_blast: {
         change: { id: 'blast_ring', name: '불 테', desc: '맞는 곳이 가운데가 빈 넓은 테로 바뀐다', outerScale: 1.4, innerScale: 0.5 },
         ends: [
-          // proto-0.14 (정할 것 '끝 칸 다시 잡기'): stronger and drawn bigger, shapes kept. Before: chain link 36,
-          // damageScale 1.3, pops as before; pillar damageScale 0.5, perPop 0.3, the pillar as wide as the ring's hole.
-          // popDamage: every pop of a cast with the chain hits this much harder
-          // popSize: every pop of a cast with the chain is this much bigger (the chained ones stay smaller than the first);
-          // radiusScale: the pillar's radius over the ring's hole
-          { id: 'blast_chain', name: '이어 터짐', desc: '터진 불이 곁의 적에게 옮겨붙고, 이미 불붙어 있던 적은 이어 터진다(한 겹만)', link: 48, damageScale: 1.8, popSize: 1.3, popDamage: 2 },
-          { id: 'blast_pillar', name: '불기둥', desc: '테에서 터진 불이 한가운데로 모여 불기둥으로 크게 터진다', delay: 0.25, damageScale: 1.1, perPop: 0.45, maxScale: 4, knockback: 90, radiusScale: 1.45 },
+          // proto-0.15 (사용자 결정 2026-11-29 "러 불비와 메테오 이걸로 가자", 벌 러): replaces blast_chain and blast_pillar
+          // (proto-0.13/0.14, their values are in git history). blast_rain: after the ring pops, a small fireball falls where
+          // each enemy within wideScale x the ring's outer radius stood (burning ones first, then nearest the middle; at most maxDrops),
+          // the first `delay` after the pops and one every `gap`; each hits within `radius`. blast_meteor: `delay` after the
+          // pops a meteor lands in the ring's middle; radius = the hole's x min(maxSize, baseScale + sizePerPop * pops),
+          // damage = damageScale x min(maxScale, 1 + perPop * pops); knockback pushes outward
+          { id: 'blast_rain', name: '불비', desc: '테에서 터진 뒤 넓은 둘레 안의 적에게(불붙은 적 먼저) 작은 불덩이가 하나씩 떨어진다', wideScale: 1.7, delay: 0.15, gap: 0.05, maxDrops: 8, radius: 18, damageScale: 0.5 },
+          { id: 'blast_meteor', name: '메테오', desc: '테에서 터진 불이 모여 잠깐 뒤 테 가운데로 큰 메테오가 떨어져 둘레를 밀어낸다. 터진 적이 많을수록 크고 세다', delay: 0.45, baseScale: 1.6, sizePerPop: 0.12, maxSize: 2.2, damageScale: 1.8, perPop: 0.5, maxScale: 4, knockback: 130 },
         ],
       },
       lightning_bolt: {

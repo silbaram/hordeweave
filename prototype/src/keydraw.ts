@@ -390,9 +390,9 @@ export function keyLight(ctx: CanvasRenderingContext2D, c: KeyCast) {
       return;
     }
     case 'fire_blast': {
-      const end1 = c.t2 > 0 ? c.t2 + 0.1 : c.dur;
+      const end1 = c.t2 > 0 ? c.t2 + 0.1 : 0.35;
       const q = Math.max(0, 1 - c.age / end1);
-      if (s.kind === 'ring') {
+      if (s.kind === 'ring' && q > 0) {
         // proto-0.13 blast_ring: both edges of the ring light up, the middle stays dark
         ring(ctx, s.x, s.y, s.r * easeOutCubic(Math.min(1, (1 - q) * 3)), q, T, false);
         ctx.strokeStyle = `rgba(${T.edge}, ${0.8 * q})`;
@@ -401,11 +401,69 @@ export function keyLight(ctx: CanvasRenderingContext2D, c: KeyCast) {
         ctx.arc(s.x, s.y, s.inner, 0, Math.PI * 2);
         ctx.stroke();
       } else if (s.kind === 'circle' && q > 0) ring(ctx, s.x, s.y, s.r * easeOutCubic(Math.min(1, (1 - q) * 3)), q, T);
-      // proto-0.13 blast_pillar: a column of fire in the middle (proto-0.14: wider and taller, as wide as it hits)
-      if (c.t2 > 0 && c.age >= c.t2 && (s.kind === 'ring' || s.kind === 'circle')) {
-        const at = c.extras.find((x) => x.kind === 'circle');
-        const r = at && at.kind === 'circle' ? at.r : s.kind === 'ring' ? s.inner : s.r * 0.5;
-        column(ctx, s.x, s.y, r, 1 - (c.age - c.t2) / Math.max(0.01, c.dur - c.t2), T, 1, 2);
+      // proto-0.15 blast_meteor: its landing spot darkens while it falls in slantwise from above, then it lands
+      if (has('blast_meteor') && c.t2 > 0 && (s.kind === 'ring' || s.kind === 'circle')) {
+        const r = c.big ?? (s.kind === 'ring' ? s.inner : s.r * 0.5);
+        if (c.age < c.t2) {
+          const k2 = c.age / c.t2;
+          ctx.fillStyle = `rgba(${T.band}, ${0.08 + 0.22 * k2})`;
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = `rgba(${T.edge}, ${0.35 + 0.45 * k2})`;
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+          const f = k2 * k2;
+          const mx = s.x - 150 * (1 - f);
+          const my = s.y - 6 - 230 * (1 - f);
+          const hr = 6 + r * 0.22;
+          ctx.strokeStyle = `rgba(${T.band}, 0.6)`;
+          ctx.lineWidth = hr * 1.2;
+          ctx.beginPath();
+          ctx.moveTo(mx - 34, my - 52);
+          ctx.lineTo(mx, my);
+          ctx.stroke();
+          const g = ctx.createRadialGradient(mx, my, 0, mx, my, hr * 1.6);
+          g.addColorStop(0, `rgba(${T.core}, 1)`);
+          g.addColorStop(0.45, `rgba(${T.band}, 0.85)`);
+          g.addColorStop(1, `rgba(${T.band}, 0)`);
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.arc(mx, my, hr * 1.6, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          const q2 = Math.max(0, 1 - (c.age - c.t2) / Math.max(0.01, c.dur - c.t2));
+          ring(ctx, s.x, s.y, r * (1 + 0.3 * (1 - q2)), q2, T);
+        }
+      }
+      // proto-0.15 blast_rain: small fireballs falling one after another, each a small burst where it lands
+      if (c.drops) {
+        const lead = 0.18;
+        for (const d of c.drops) {
+          const a = c.age - (d.t - lead);
+          if (a < 0) continue;
+          if (a < lead) {
+            const k3 = a / lead;
+            const mx = d.x - 40 * (1 - k3);
+            const my = d.y - 4 - 70 * (1 - k3);
+            ctx.strokeStyle = `rgba(${T.band}, 0.6)`;
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.moveTo(mx - 10, my - 17);
+            ctx.lineTo(mx, my);
+            ctx.stroke();
+            const g = ctx.createRadialGradient(mx, my, 0, mx, my, 5);
+            g.addColorStop(0, `rgba(${T.core}, 1)`);
+            g.addColorStop(1, `rgba(${T.band}, 0)`);
+            ctx.fillStyle = g;
+            ctx.beginPath();
+            ctx.arc(mx, my, 5, 0, Math.PI * 2);
+            ctx.fill();
+          } else {
+            const q3 = Math.max(0, 1 - (a - lead) / 0.25);
+            if (q3 > 0) ring(ctx, d.x, d.y, d.r * (0.6 + 0.4 * (1 - q3)), q3 * 0.8, T, false);
+          }
+        }
       }
       return;
     }
