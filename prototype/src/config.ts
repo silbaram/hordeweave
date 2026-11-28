@@ -3,7 +3,7 @@
  * (the brief in design/concepts.json is the source of the test criteria, not this file).
  * Distances are world pixels; the view is 640x360 world pixels.
  */
-export const BUILD = 'proto-0.10';
+export const BUILD = 'proto-0.11';
 
 export const CFG = {
   runSeconds: 180,
@@ -51,10 +51,19 @@ export const CFG = {
   branches: {
     /** warrior: the blade sweeps the arc and back; enemies are barely pushed so the return pass hits them too */
     sword: { name: '검', desc: '왕복 베기: 앞쪽을 쓸고 되돌아 한 번 더', gap: 0.08, damageScale: 0.7, knockbackScale: 0.2, cooldownScale: 1 },
-    /** warrior: a short, thick line right in front is chopped once; hit enemies are knocked down (stand still) */
-    axe: { name: '도끼', desc: '내려찍기: 바로 앞 한 줄을 크게, 잠깐 쓰러뜨림', drop: 0.16, lengthScale: 0.8, width: 22, damageScale: 2.2, stun: 0.9, knockback: 60, cooldownScale: 1.4 },
-    /** warrior: a narrow line is thrust forward, piercing; damage falls from nearScale (at the warrior) to farScale (at the tip) */
-    spear: { name: '창', desc: '찌르기: 앞으로 한 줄을 꿰뚫음, 가까울수록 셈', thrust: 0.1, lengthScale: 1.05, width: 12, nearScale: 1.6, farScale: 0.7, knockback: 120, damageScale: 1, cooldownScale: 1 },
+    /**
+     * warrior: a short, thick line right in front is chopped once; hit enemies are knocked down (stand still).
+     * proto-0.11 (사용자 2026-11-28 "도끼는 너무 범위가 작아서 힘들고"): longer and wider line, a little stronger and
+     * quicker (was lengthScale 0.8, width 22, damageScale 2.2, cooldownScale 1.4). Picked with an aiming bot so axe and
+     * spear kill as many as the sword but keep a little less HP at the end (scratchpad warriorcmp.mts, variant D).
+     */
+    axe: { name: '도끼', desc: '내려찍기: 바로 앞 한 줄을 크게, 잠깐 쓰러뜨림', drop: 0.16, lengthScale: 1.05, width: 38, damageScale: 2.3, stun: 0.9, knockback: 60, cooldownScale: 1.35 },
+    /**
+     * warrior: a narrow line is thrust forward, piercing; damage falls from nearScale (at the warrior) to farScale (at the tip).
+     * proto-0.11 (사용자 2026-11-28 "창도 그래"): longer and wider, a little stronger, pushes less so the line keeps its
+     * enemies (was lengthScale 1.05, width 12, knockback 120, damageScale 1). Same check as the axe.
+     */
+    spear: { name: '창', desc: '찌르기: 앞으로 한 줄을 꿰뚫음, 가까울수록 셈', thrust: 0.1, lengthScale: 1.6, width: 20, nearScale: 1.6, farScale: 0.7, knockback: 80, damageScale: 1.3, cooldownScale: 1 },
     /**
      * proto-0.10: the mage weapons are bolts fired toward the pointer (design/content/skills.md 벌 하, systems.json
      * classes bolt_*), no longer rings. `speed` px/s, `reach` how far a bolt flies, `size` its radius when it looks
