@@ -69,7 +69,7 @@ const stamp = () => new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
 
 // ---------- state
 /** proto-0.8: 'weapon' picks the class's weapon between the title and the run */
-type Screen = 'title' | 'weapon' | 'play' | 'pause' | 'questions' | 'end';
+type Screen = 'title' | 'weapon' | 'play' | 'pause' | 'questions' | 'end' | 'tryout';
 const params = new URLSearchParams(location.search);
 const botParam = params.get('bot') as PolicyName | null;
 const settingParam = params.get('setting') as Setting | null;
@@ -104,6 +104,7 @@ function startRun(weapon: BranchId | null = null) {
   } else {
     sim = new Sim(nextSeed(selected), CFG.classes[selected].move, 'human', selected, weapon);
     bot = null;
+    if (god) sim.setGod(true);
   }
   sim.log.look = look;
   viewFor(look).consume(sim);
@@ -120,6 +121,8 @@ const held = new Set<string>();
 let specialQueued = false;
 /** proto-0.9: key skill presses waiting for the next step (0: right mouse, 1: Q) */
 const keyQueued: [boolean, boolean] = [false, false];
+/** proto-0.13: invincibility for trying things out (G), kept for the next runs until turned off */
+let god = false;
 window.addEventListener('keydown', (ev) => {
   const k = ev.key;
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(k)) ev.preventDefault();
@@ -129,6 +132,18 @@ window.addEventListener('keydown', (ev) => {
   }
   held.add(k.toLowerCase());
   // proto-0.9: Q by its place on the keyboard, so it also works with the Korean input method (ㅂ)
+  // proto-0.13: G by its place on the keyboard too (ㅎ with the Korean input method)
+  if (ev.code === 'KeyG' && !bot && ['title', 'weapon', 'play', 'pause'].includes(screen)) {
+    god = !god;
+    if (screen === 'play' || screen === 'pause') sim.setGod(god);
+    toast(god ? '무적 켬 (G로 끄기) · 이 판 기록에 해 보기로 남습니다' : '무적 끔');
+    return;
+  }
+  // proto-0.13: T (ㅅ) opens and closes the try-out switches for the key skills; the run waits meanwhile
+  if (ev.code === 'KeyT' && !bot && (screen === 'play' || screen === 'tryout') && sim.keySkills && sim.pendingLevelUps <= 0) {
+    screen = screen === 'play' ? 'tryout' : 'play';
+    return;
+  }
   if (ev.code === 'KeyQ' && screen === 'play' && !bot && sim.pendingLevelUps <= 0) {
     keyQueued[1] = true;
     return;
@@ -208,6 +223,12 @@ function onKey(k: string) {
     if (k === 'F2') viewFor(look).readabilityPass = !viewFor(look).readabilityPass;
     return;
   }
+  if (screen === 'tryout') {
+    const i = ['1', '2', '3', '4', '5', '6', '7', '8'].indexOf(k);
+    if (i >= 0) sim.tryToggle(i >> 2, TRY_CELLS[i & 3]);
+    else if (k === 'Escape') screen = 'play';
+    return;
+  }
   if (screen === 'pause') {
     if (k === 'Escape' || k === 'p' || k === 'P') screen = 'play';
     else if (k === 'q' || k === 'Q') {
@@ -244,6 +265,12 @@ function onKey(k: string) {
 }
 
 canvas.addEventListener('click', (ev) => {
+  if (screen === 'tryout') {
+    const m = toCanvas(ev);
+    const hit = tryRects.find((c) => m.x >= c.x && m.x <= c.x + c.w && m.y >= c.y && m.y <= c.y + c.h);
+    if (hit) sim.tryToggle(hit.slot, hit.cell);
+    return;
+  }
   if (screen === 'weapon') {
     const m = toCanvas(ev);
     const hit = weaponRects.find((c) => m.x >= c.x && m.x <= c.x + c.w && m.y >= c.y && m.y <= c.y + c.h);
@@ -266,6 +293,9 @@ let acc = 0;
 let last = performance.now();
 let cardRects: { x: number; y: number; w: number; h: number; kind: Pick }[] = [];
 let weaponRects: { x: number; y: number; w: number; h: number; weapon: BranchId }[] = [];
+/** proto-0.13: the try-out switches (T) in key order: open, change, end 퍼뜨리기, end 모으기, for slot 0 then slot 1 */
+const TRY_CELLS = ['open', 'change', 0, 1] as const;
+let tryRects: { x: number; y: number; w: number; h: number; slot: number; cell: (typeof TRY_CELLS)[number] }[] = [];
 
 function tick(now: number) {
   const dt = Math.min(0.1, (now - last) / 1000);
@@ -357,6 +387,7 @@ function render() {
   const { ox, oy, w } = view;
   cardRects = [];
   weaponRects = [];
+  tryRects = [];
 
   if (screen === 'title') {
     ctx.fillStyle = 'rgba(6, 8, 20, 0.55)';
@@ -379,6 +410,7 @@ function render() {
     text(`Enter: 무기 고르기   (시드 ${nextSeed(selected)} · 이 빌드 기록 ${done.length}판)`, cxm, oy + 250 * u, 12 * u, '#ffffff', 'center', 700);
     text('이동 WASD/방향키 · 마우스 쪽을 바라봄(베기·마법 탄·점프) · 특수 이동 Space · 우클릭 공격 스킬 · Q 보조 스킬 · 일시정지 Esc · 스킬 트리 1~9', cxm, oy + 290 * u, 9.5 * u, '#b8c4df', 'center', 500);
     text('L: 기록 모두 내려받기 · Delete: 기록 지우기', cxm, oy + 308 * u, 9 * u, '#8d99b8', 'center', 500);
+    text(`해 보기용: G 무적${god ? '(켜짐)' : ''} · 판 안에서 T 스킬 켜고 끄기 (쓴 판은 기록에 해 보기로 남음)`, cxm, oy + 324 * u, 9 * u, god ? '#ffe9a8' : '#8d99b8', 'center', god ? 800 : 500);
     text(BUILD, ox + w - 8 * u, oy + 350 * u, 8 * u, '#6f7a99', 'right', 500);
   } else if (screen === 'weapon') {
     drawWeapons(u, ox, oy, w);
@@ -393,6 +425,7 @@ function render() {
     text('일시정지', ox + w / 2, oy + 150 * u, 22 * u, '#ffffff', 'center', 800);
     text('Esc: 계속 · Q: 이 판 그만두기(기록에 중단으로 남음)', ox + w / 2, oy + 185 * u, 11 * u, '#cbd6ee', 'center', 500);
   }
+  if (screen === 'tryout') drawTryout(u, ox, oy, w);
   if (screen === 'questions') drawQuestions(u, ox, oy, w);
   if (screen === 'end') drawEnd(u, ox, oy, w);
   if (messageT > 0) text(message, ox + w / 2, oy + 340 * u, 11 * u, '#ffe9a8', 'center', 700);
@@ -404,6 +437,7 @@ function drawHud(u: number, ox: number, oy: number, w: number) {
   text(`Lv ${sim.level}`, ox + 10 * u, oy + 16 * u, 10 * u, '#c8ffc0', 'left', 800);
   bar(ox + 10 * u, oy + 26 * u, 110 * u, 9 * u, p.hp / p.maxHp, '#ff5a64');
   text(`${Math.max(0, Math.ceil(p.hp))} / ${p.maxHp}`, ox + 65 * u, oy + 30.5 * u, 7.5 * u, '#ffffff', 'center', 700);
+  if (sim.god) text('무적 (G로 끄기)', ox + 126 * u, oy + 33.5 * u, 8.5 * u, '#ffe9a8', 'left', 800);
   text(`${mmss(sim.t)} / ${mmss(CFG.runSeconds)}`, ox + w / 2, oy + 18 * u, 13 * u, '#ffffff', 'center', 800);
   text(`처치 ${sim.kills}`, ox + w / 2, oy + 33 * u, 8.5 * u, '#cbd6ee', 'center', 500);
   const tag = bot ? `봇: ${bot.name}` : `시드 ${sim.seed}`;
@@ -434,7 +468,42 @@ function drawHud(u: number, ox: number, oy: number, w: number) {
       const state = open ? support : sim.keyLocked(slot) ? ' · 잠김' : ' · 트리에서 열기';
       text(`${label}${state}`, x, y - 9 * u, 8.5 * u, ready ? '#ffe9a8' : '#8d99b8', 'left', 700);
     });
+    if (!bot) text('T 스킬 켜고 끄기 · G 무적', ox + w - 10 * u, oy + 340 * u, 7.5 * u, '#8d99b8', 'right', 600);
   }
+}
+
+/** proto-0.13: the try-out switches (T): every cell of both key skills, on or off at no point cost */
+function drawTryout(u: number, ox: number, oy: number, w: number) {
+  ctx.fillStyle = 'rgba(6, 8, 20, 0.6)';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  text('스킬 켜고 끄기 (해 보기용 · 판은 멈춰 있음)', ox + w / 2, oy + 62 * u, 14 * u, '#ffe9a8', 'center', 800);
+  const cw = 236 * u;
+  const rh = 46 * u;
+  const gap = 14 * u;
+  const x0 = ox + w / 2 - (cw * 2 + gap) / 2;
+  const y0 = oy + 80 * u;
+  sim.keySkills!.forEach((skill, slot) => {
+    const x = x0 + slot * (cw + gap);
+    const cells = sim.keyCellsOf(slot);
+    panel(x, y0, cw, 24 * u + rh * 4);
+    text(`${skill.key} ${skill.name}`, x + 10 * u, y0 + 13 * u, 11 * u, '#bff4ff', 'left', 800);
+    TRY_CELLS.forEach((cell, r) => {
+      const d = cell === 'open' ? { name: '열기', desc: skill.desc } : cell === 'change' ? cells?.change : cells?.ends[cell];
+      if (!d) return;
+      const on = cell === 'open' ? sim.keyOpen[slot] : cell === 'change' ? sim.keyChange[slot] : sim.keyEnd[slot] === cell;
+      const ry = y0 + 24 * u + r * rh;
+      const kind = cell === 'open' ? '' : cell === 'change' ? '바꾸는 칸 · ' : cell === 0 ? '끝 칸 퍼뜨리기 · ' : '끝 칸 모으기 · ';
+      ctx.strokeStyle = on ? 'rgba(159, 240, 176, 0.8)' : 'rgba(111, 122, 153, 0.5)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(x + 6 * u, ry + 2 * u, cw - 12 * u, rh - 4 * u);
+      tryRects.push({ x: x + 6 * u, y: ry + 2 * u, w: cw - 12 * u, h: rh - 4 * u, slot, cell });
+      text(`[${slot * 4 + r + 1}] ${kind}${d.name}`, x + 12 * u, ry + 11 * u, 9 * u, on ? '#9ff0b0' : '#dfe6f6', 'left', 800);
+      text(on ? '● 켬' : '○ 끔', x + cw - 12 * u, ry + 11 * u, 9 * u, on ? '#9ff0b0' : '#8d99b8', 'right', 800);
+      wrap(d.desc, cw - 30 * u, 7 * u).slice(0, 3).forEach((line, j) => text(line, x + 16 * u, ry + (22 + j * 8) * u, 7 * u, on ? '#cbd6ee' : '#7f8aa8', 'left', 500));
+    });
+  });
+  text('숫자나 클릭으로 켜고 끔 · 켜면 앞 칸도 켜지고 바로 쓸 수 있음 · 끄면 뒤 칸도 꺼짐 · 끝 칸은 둘 중 하나', ox + w / 2, oy + 300 * u, 8.5 * u, '#9aa6c4', 'center', 500);
+  text(`T나 Esc: 닫고 계속 · G 무적 ${sim.god ? '켜짐' : '꺼짐'} · 이 판은 기록에 해 보기로 남음`, ox + w / 2, oy + 314 * u, 8.5 * u, '#9aa6c4', 'center', 500);
 }
 
 function drawLevelUp(u: number, ox: number, oy: number, w: number) {

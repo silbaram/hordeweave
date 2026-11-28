@@ -384,6 +384,8 @@ export interface RunLog {
   keys?: KeyLog[];
   /** proto-0.13: key skill change and end cells taken, in the order taken */
   keyCells?: string[];
+  /** proto-0.13: try-out tools used in this run (invincible G, skill switches T); such a run is not a playtest run */
+  tryout?: string[];
 }
 
 const r1 = (v: number) => Math.round(v * 10) / 10;
@@ -441,6 +443,8 @@ export class Sim {
   keyEnd = [-1, -1];
   /** proto-0.13: ids of the key skill change and end cells taken */
   keyCells = new Set<string>();
+  /** proto-0.13: invincibility for trying things out (G); the run log says so. Bots never turn it on */
+  god = false;
   keyCd = [0, 0];
   private keyReadyAt = [0, 0];
   /** proto-0.9: key skills playing out now */
@@ -726,6 +730,60 @@ export class Sim {
 
   quit() {
     if (!this.over) this.finish('quit');
+  }
+
+  /** proto-0.13: notes a try-out tool in the run log (once per tool), so the run is told apart from playtest runs */
+  private markTryout(what: string) {
+    const used = this.log.tryout ?? [];
+    if (used.includes(what)) return;
+    this.log.tryout = [...used, what];
+    this.log.deviation = [this.log.deviation, `try-out: ${what}`].filter(Boolean).join('; ');
+  }
+
+  /** proto-0.13: turn invincibility on or off (G) */
+  setGod(on: boolean) {
+    this.god = on;
+    if (on) this.markTryout('invincible (G)');
+  }
+
+  /**
+   * proto-0.13: try-out switch (T): turns one cell of a key skill's line on or off outside the tree, at no point cost.
+   * On also turns on the cells before it in the line (open, change) and turns the other end off; off also turns off
+   * the cells after it. A cell turned on is ready at once.
+   */
+  tryToggle(slot: number, cell: 'open' | 'change' | 0 | 1) {
+    if (!this.keySkills) return;
+    const cells = this.keyCellsOf(slot);
+    if (cell !== 'open' && !cells) return;
+    const ids = cells ? [cells.change.id, ...cells.ends.map((d) => d.id)] : [];
+    const on = cell === 'open' ? this.keyOpen[slot] : cell === 'change' ? this.keyChange[slot] : this.keyEnd[slot] === cell;
+    if (on) {
+      if (cell === 'open') this.keyOpen[slot] = false;
+      if (cell === 'open' || cell === 'change') {
+        this.keyChange[slot] = false;
+        this.keyEnd[slot] = -1;
+        for (const id of ids) this.keyCells.delete(id);
+      } else {
+        this.keyEnd[slot] = -1;
+        this.keyCells.delete(cells!.ends[cell].id);
+      }
+    } else {
+      if (!this.keyOpen[slot]) this.openKey(slot);
+      if (cell !== 'open' && !this.keyChange[slot]) {
+        this.keyChange[slot] = true;
+        this.keyCells.add(cells!.change.id);
+      }
+      if (cell === 0 || cell === 1) {
+        if (this.keyEnd[slot] >= 0) this.keyCells.delete(cells!.ends[this.keyEnd[slot]].id);
+        this.keyEnd[slot] = cell;
+        this.keyCells.add(cells!.ends[cell].id);
+      }
+      this.keyCd[slot] = 0;
+      this.keyReadyAt[slot] = this.t;
+    }
+    this.log.keyOpen = [...this.keyOpen];
+    this.log.keyCells = [...this.keyCells];
+    this.markTryout('skill switches (T)');
   }
 
   nearestEnemyDist(x: number, y: number): number {
@@ -2109,7 +2167,7 @@ export class Sim {
         }
       }
     }
-    if (this.invulnerable) return;
+    if (this.invulnerable || this.god) return;
     for (const e of this.enemies) {
       const dx = e.x - p.x;
       const dy = e.y - p.y;
