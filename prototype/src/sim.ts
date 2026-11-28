@@ -353,6 +353,9 @@ export interface MoveLog {
 }
 export interface GemLog { dropT: number; pickT: number | null }
 export interface LevelLog { t: number; level: number; choice: Pick | null }
+/** proto-0.17: the class stats points go into: main (전사 힘, 마법사 지능), vit (체력), agi (민첩) */
+export type StatKey = 'main' | 'vit' | 'agi';
+export const STAT_KEYS: readonly StatKey[] = ['main', 'vit', 'agi'];
 /** proto-0.7: a fire burst (an enemy that died burning) and what it hit */
 export interface BurstLog { t: number; x: number; y: number; hits: number; kills: number }
 export interface RunLog {
@@ -392,6 +395,9 @@ export interface RunLog {
   keyCells?: string[];
   /** proto-0.13: try-out tools used in this run (invincible G, skill switches T); such a run is not a playtest run */
   tryout?: string[];
+  /** proto-0.17: stat points put in, and every point spent (stat or skill cell) with when */
+  stats?: Record<StatKey, number>;
+  spends?: { t: number; what: string }[];
 }
 
 const r1 = (v: number) => Math.round(v * 10) / 10;
@@ -449,6 +455,10 @@ export class Sim {
   keyEnd = [-1, -1];
   /** proto-0.13: ids of the key skill change and end cells taken */
   keyCells = new Set<string>();
+  /** proto-0.17: points banked by level-ups in a class run with a weapon (spent in the growth window, Tab) */
+  skillPoints = 0;
+  statPoints = 0;
+  stats: Record<StatKey, number> = { main: 0, vit: 0, agi: 0 };
   /** proto-0.15: true while burning-death bursts are landing */
   private inBurst = false;
   /** proto-0.13: invincibility for trying things out (G); the run log says so. Bots never turn it on */
@@ -729,6 +739,93 @@ export class Sim {
     this.pendingLevelUps--;
   }
 
+  /** proto-0.17: a class run with a weapon grows by banked points and stats (사용자 결정 2026-11-29 '성장 다듬기') */
+  get grows(): boolean {
+    return this.cls !== null && this.branch !== null;
+  }
+
+  /** proto-0.17: how much harder every attack of the class hits (main stat) */
+  get attackScale(): number {
+    return this.grows ? 1 + this.stats.main * CFG.stats.mainPerPoint : 1;
+  }
+
+  /** proto-0.17: how much faster the character walks (민첩) */
+  get moveScale(): number {
+    return this.grows ? 1 + this.stats.agi * CFG.stats.agiPerPoint : 1;
+  }
+
+  /** proto-0.17: the basic attack fork's pick (which of the weapon's three shape cells), or -1 */
+  get basicPick(): number {
+    return this.grows ? this.tree.findIndex((n) => n > 0) : -1;
+  }
+
+  /** proto-0.17: puts one stat point into a stat (체력 also heals as much as it adds) */
+  spendStat(k: StatKey): boolean {
+    if (!this.grows || this.statPoints <= 0) return false;
+    this.statPoints--;
+    this.stats[k]++;
+    if (k === 'vit') {
+      this.player.maxHp += CFG.stats.vitHp;
+      this.player.hp += CFG.stats.vitHp;
+    }
+    this.log.stats = { ...this.stats };
+    (this.log.spends ??= []).push({ t: r3(this.t), what: k });
+    return true;
+  }
+
+  /**
+   * proto-0.17: puts one skill point into the growth lines: the basic attack fork (one of three shape cells; the others
+   * close), or the next cell of a key skill line (open, change, one of two ends). False if it cannot be taken.
+   */
+  spendSkill(kind: Pick): boolean {
+    if (!this.grows || this.skillPoints <= 0) return false;
+    let ok = false;
+    if (isKey(kind)) {
+      const s = KEY_PICKS.indexOf(kind);
+      const next = this.keyNext(s);
+      if (next === 'open' && !this.keyLocked(s)) {
+        this.openKey(s);
+        ok = true;
+      } else if (next === 'change') {
+        this.keyChange[s] = true;
+        this.takeKeyCell(s, this.keyCellsOf(s)!.change.id);
+        ok = true;
+      }
+    } else if (isEnd(kind)) {
+      const i = END_PICKS.indexOf(kind);
+      const s = i >> 1;
+      if (this.keyNext(s) === 'end') {
+        this.keyEnd[s] = i & 1;
+        this.takeKeyCell(s, this.keyCellsOf(s)!.ends[i & 1].id);
+        ok = true;
+      }
+    } else if (isTree(kind) && this.basicPick < 0) {
+      const i = TREE_PICKS.indexOf(kind);
+      this.tree[i] = 1;
+      this.shapes.add(CFG.trees[this.branch!][i].shape.id);
+      this.log.tree = [...this.tree];
+      this.log.shapes = [...this.shapes];
+      ok = true;
+    }
+    if (!ok) return false;
+    this.skillPoints--;
+    (this.log.spends ??= []).push({ t: r3(this.t), what: kind });
+    return true;
+  }
+
+  /**
+   * proto-0.17: bots spend points as soon as they get them: stats in turn (main, vit, agi), then the basic attack fork
+   * (the branch after the seed), then the key skills they can open. Like before, they never take change or end cells.
+   */
+  private botSpend() {
+    while (this.statPoints > 0) this.spendStat(STAT_KEYS[(this.stats.main + this.stats.vit + this.stats.agi) % 3]);
+    while (this.skillPoints > 0) {
+      const can = (k: Pick) => (isTree(k) ? this.basicPick < 0 : this.keyNext(KEY_PICKS.indexOf(k as KeyPick)) === 'open' && !this.keyLocked(KEY_PICKS.indexOf(k as KeyPick)));
+      const k = [TREE_PICKS[(this.seed - 1) % 3], KEY_PICKS[0], KEY_PICKS[1]].find(can);
+      if (!k || !this.spendSkill(k)) break;
+    }
+  }
+
   private upgrade(kind: UpgradeKind) {
     const u = CFG.upgrades;
     if (kind === 'range') this.ring.radius *= u.range;
@@ -844,8 +941,9 @@ export class Sim {
         this.arrive(p.x, p.y, j.move, CFG.move.jump.shockwave);
       }
     } else if (p.moving) {
-      p.x += ix * CFG.player.speed * dt;
-      p.y += iy * CFG.player.speed * dt;
+      // proto-0.17: 민첩 makes the walk faster
+      p.x += ix * CFG.player.speed * this.moveScale * dt;
+      p.y += iy * CFG.player.speed * this.moveScale * dt;
       if (!this.aim) {
         p.fx = ix;
         p.fy = iy;
@@ -2093,6 +2191,8 @@ export class Sim {
    * proto-0.10: while the support skill is on, the damage is multiplied by its bonus (not for `unboosted` hits).
    */
   private damageEnemy(e: Enemy, cx: number, cy: number, dmg: number, knock: number, quiet = false, unboosted = false): boolean {
+    // proto-0.17: the class's main stat (전사 힘, 마법사 지능) makes every attack of the class hit harder
+    dmg *= this.attackScale;
     e.hp -= !unboosted && this.boosted ? dmg * (1 + this.boost.bonus) : dmg;
     if (!quiet) e.flash = 0.1;
     const d = Math.hypot(e.x - cx, e.y - cy) || 1;
@@ -2272,9 +2372,14 @@ export class Sim {
     while (this.xp >= this.xpNeeded) {
       this.xp -= this.xpNeeded;
       this.level++;
-      this.pendingLevelUps++;
       this.log.levelups.push({ t: r3(this.t), level: this.level, choice: null });
       this.emit({ kind: 'levelup', x: p.x, y: p.y });
+      // proto-0.17: a class run with a weapon banks points and does not stop; bots spend them at once
+      if (this.grows) {
+        this.skillPoints++;
+        this.statPoints += CFG.stats.pointsPerLevel;
+        if (this.log.policy !== 'human') this.botSpend();
+      } else this.pendingLevelUps++;
     }
   }
 }

@@ -3,7 +3,7 @@
  * (the brief in design/concepts.json is the source of the test criteria, not this file).
  * Distances are world pixels; the view is 640x360 world pixels.
  */
-export const BUILD = 'proto-0.16';
+export const BUILD = 'proto-0.17';
 
 /** proto-0.13: one change or end cell of a key skill (CFG.keySkills.cells); each cell uses some of the numbers */
 export interface KeyCellDef {
@@ -104,6 +104,15 @@ export const CFG = {
    * and then one shape cell that changes the attack. Cells outnumber the points of a run (law 8) — with
    * these values a branch has 4 cells, a weapon 12. All values are assumptions.
    */
+  /**
+   * proto-0.17 (사용자 결정 2026-11-29 '성장 다듬기'): a class run with a weapon banks points on level-ups (one skill
+   * point and `pointsPerLevel` stat points) and the player spends them in the growth window (Tab; the run waits only
+   * while it is open). Stats per class: main (전사 힘, 마법사 지능) makes every attack of the class hit `mainPerPoint`
+   * harder, vit (체력) adds `vitHp` to max health (and heals as much), agi (민첩) makes the walk `agiPerPoint` faster.
+   * The basic attack line is one fork: one of the weapon's three shape cells (the stat cells are gone). All assumptions.
+   */
+  stats: { pointsPerLevel: 3, mainPerPoint: 0.1, vitHp: 5, agiPerPoint: 0.01 },
+  /** proto-0.8 to 0.16: stat cells per branch before its shape cell (kept for runs that still use the old tree) */
   tree: { statCells: 3 },
   trees: {
     sword: [
