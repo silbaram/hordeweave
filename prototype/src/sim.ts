@@ -1,4 +1,4 @@
-import { BUILD, CFG } from './config';
+import { BUILD, CFG, KeyCellDef } from './config';
 import { Rng } from './rng';
 
 export type Setting = 'none' | 'jump' | 'teleport';
@@ -22,11 +22,22 @@ export const TREE_PICKS: TreePick[] = ['tree0', 'tree1', 'tree2'];
 /** proto-0.9: a level-up of a class run with a weapon can instead open key skill slot 0 (right mouse) or 1 (Q) */
 export type KeyPick = 'key0' | 'key1';
 export const KEY_PICKS: KeyPick[] = ['key0', 'key1'];
-/** what a level-up card offers: an upgrade, (proto-0.7) a branch, (proto-0.8) a tree branch, or (proto-0.9) a key skill */
-export type Pick = UpgradeKind | BranchId | TreePick | KeyPick;
+/**
+ * proto-0.13: a key pick takes the next cell of that key skill's line (open, then the change cell); an end pick
+ * takes one of the two end cells of slot 0 or 1 (a: 퍼뜨리기, b: 모으기), which closes the other
+ */
+export type EndPick = 'end0a' | 'end0b' | 'end1a' | 'end1b';
+export const END_PICKS: EndPick[] = ['end0a', 'end0b', 'end1a', 'end1b'];
+/** what a level-up card offers: an upgrade, (proto-0.7) a branch, (proto-0.8) a tree branch, (proto-0.9) a key skill, or (proto-0.13) a key skill's end cell */
+export type Pick = UpgradeKind | BranchId | TreePick | KeyPick | EndPick;
 export const isTree = (k: Pick): k is TreePick => (TREE_PICKS as string[]).includes(k);
 export const isKey = (k: Pick): k is KeyPick => (KEY_PICKS as string[]).includes(k);
-export const isBranch = (k: Pick): k is BranchId => !(UPGRADES as string[]).includes(k) && !isTree(k) && !isKey(k);
+export const isEnd = (k: Pick): k is EndPick => (END_PICKS as string[]).includes(k);
+export const isBranch = (k: Pick): k is BranchId => !(UPGRADES as string[]).includes(k) && !isTree(k) && !isKey(k) && !isEnd(k);
+/** proto-0.13: the change cell and the two end cells of a key skill (CFG.keySkills.cells) */
+export interface KeyCells { change: KeyCellDef; ends: [KeyCellDef, KeyCellDef] }
+/** proto-0.13: the next cell a key pick would take in a slot's line: open it, its change cell, an end cell, or none left */
+export type KeyNext = 'open' | 'change' | 'end' | null;
 /** proto-0.9: one weapon's key skill as set in the config (CFG.keySkills); each skill uses some of the numbers */
 export interface KeySkill {
   id: string;
@@ -67,12 +78,25 @@ export interface KeySkill {
   rateShare?: number;
 }
 /** proto-0.10: a support skill's effect while it is on (bonus: extra damage factor, rate: extra firing speed factor) */
-export interface Boost { skill: string; until: number; bonus: number; rate: number; count: number }
+export interface Boost {
+  skill: string;
+  until: number;
+  bonus: number;
+  rate: number;
+  count: number;
+  /** proto-0.13 drain_store: a big bolt is due when it ends, and whether it went */
+  store?: boolean;
+  fired?: boolean;
+}
 /** proto-0.9: the area a key skill strikes (also drawn as its marker before it is used) */
 export type KeyShape =
   | { kind: 'cone'; x: number; y: number; dx: number; dy: number; r: number; half: number }
   | { kind: 'line'; x: number; y: number; dx: number; dy: number; len: number; width: number }
-  | { kind: 'circle'; x: number; y: number; r: number };
+  | { kind: 'circle'; x: number; y: number; r: number }
+  /** proto-0.13 blast_ring: a ring between `inner` and `r` (the middle is not struck) */
+  | { kind: 'ring'; x: number; y: number; r: number; inner: number }
+  /** proto-0.13 barrage_point: a thin line from (x, y) to (tx, ty) and a small circle of radius r at its end */
+  | { kind: 'pin'; x: number; y: number; tx: number; ty: number; width: number; r: number };
 /** proto-0.9: one use of a key skill, alive while it plays out (drawn by the views) */
 export interface KeyCast {
   skill: KeySkill;
@@ -83,9 +107,28 @@ export interface KeyCast {
   dur: number;
   /** enemies already hit (by the current spin or stab for the repeating ones) */
   hit: Set<number>;
-  /** spins or stabs done, or 1 once a one-off effect has landed */
+  /** spins or stabs done, or 1 once a one-off effect has landed (proto-0.13: 2 once its second strike has) */
   n: number;
   log: KeyLog;
+  /** proto-0.13: where and toward where it was cast, and the struck shape's radius then */
+  ox: number;
+  oy: number;
+  dx: number;
+  dy: number;
+  r0: number;
+  /** proto-0.13: where the pointer aimed when it was cast (within its reach) */
+  tx: number;
+  ty: number;
+  /** proto-0.13: fire pops it set off (blast_pillar), and whether the lightning pull was done (bolt_pull) */
+  pops: number;
+  pulled: boolean;
+  /** proto-0.13: the change and end cells of this key skill taken when it was cast (for drawing) */
+  cells: string[];
+  /** proto-0.13: the outlines its cells add, as when it was cast (keyExtras), for drawing */
+  extras: KeyShape[];
+  /** proto-0.13: spins or stabs it makes in all, and the age of its second strike (0 without one) */
+  times: number;
+  t2: number;
 }
 /** proto-0.9: a key skill use in the run log: how long after it was ready, and what it hit */
 export interface KeyLog { t: number; slot: 0 | 1; skill: string; waited: number; x: number; y: number; hits: number; kills: number }
@@ -122,6 +165,8 @@ export interface Enemy {
   burn: number;
   /** proto-0.9: seconds left on the lightning mark (the next ring also strikes and pulls it) */
   mark: number;
+  /** proto-0.13 drain_slow: seconds left walking slower (absent on enemies made before proto-0.13) */
+  slow?: number;
 }
 export interface Gem {
   id: number;
@@ -207,7 +252,11 @@ export interface Bolt {
   /** lightning: sum of where the hit enemies were pulled to, for lightning_reburst */
   gx: number;
   gy: number;
+  /** proto-0.13 drain_split: a side bolt split off another (it does not split again) */
+  child?: boolean;
 }
+/** proto-0.13: a bolt from somewhere else than the mage (drain_split) or bigger (drain_store) */
+interface BoltOpts { x?: number; y?: number; dx?: number; dy?: number; reach?: number; sizeScale?: number; burstScale?: number; child?: boolean; skip?: Iterable<number> }
 
 /** proto-0.8: the unit directions an axe chop strikes along (the facing, and with axe_split two more) */
 export function chopDirs(pu: Pulse): [number, number][] {
@@ -333,6 +382,8 @@ export interface RunLog {
   /** proto-0.9: key skill slots opened in the tree, and every key skill use */
   keyOpen?: boolean[];
   keys?: KeyLog[];
+  /** proto-0.13: key skill change and end cells taken, in the order taken */
+  keyCells?: string[];
 }
 
 const r1 = (v: number) => Math.round(v * 10) / 10;
@@ -385,6 +436,11 @@ export class Sim {
 
   /** proto-0.9: key skill slots (0: right mouse, 1: Q): opened in the tree, seconds of cooldown left, time it became ready */
   keyOpen = [false, false];
+  /** proto-0.13: each slot's change cell is taken; the end cell taken (-1 none, 0 퍼뜨리기, 1 모으기) */
+  keyChange = [false, false];
+  keyEnd = [-1, -1];
+  /** proto-0.13: ids of the key skill change and end cells taken */
+  keyCells = new Set<string>();
   keyCd = [0, 0];
   private keyReadyAt = [0, 0];
   /** proto-0.9: key skills playing out now */
@@ -399,6 +455,31 @@ export class Sim {
   /** proto-0.8: the shape cell is taken */
   has(id: string): boolean {
     return this.shapes.has(id);
+  }
+
+  /** proto-0.13: the key skill change or end cell is taken */
+  hasCell(id: string): boolean {
+    return this.keyCells.has(id);
+  }
+
+  /** proto-0.13: the numbers of a key skill cell by its id */
+  cell(id: string): Record<string, number> {
+    for (const k of Object.values(CFG.keySkills.cells)) for (const d of [k.change, ...k.ends]) if (d.id === id) return d as unknown as Record<string, number>;
+    throw new Error(`no key cell ${id}`);
+  }
+
+  /** proto-0.13: the change and end cells of the key skill in this slot */
+  keyCellsOf(slot: number): KeyCells | null {
+    const ks = this.keySkills?.[slot];
+    return ks ? (CFG.keySkills.cells[ks.id] ?? null) : null;
+  }
+
+  /** proto-0.13: what the next point in this slot's line would take */
+  keyNext(slot: number): KeyNext {
+    if (!this.keyOpen[slot]) return 'open';
+    if (!this.keyCellsOf(slot)) return null;
+    if (!this.keyChange[slot]) return 'change';
+    return this.keyEnd[slot] < 0 ? 'end' : null;
   }
 
   /**
@@ -440,7 +521,9 @@ export class Sim {
 
   /** proto-0.9: points spent in the tree so far (stat and shape cells and opened key skills) */
   get treePoints(): number {
-    return this.tree.reduce((a, b) => a + b, 0) + this.keyOpen.filter(Boolean).length;
+    // proto-0.13: and the key skills' change and end cells
+    const key = [0, 1].reduce((a, s) => a + (this.keyOpen[s] ? 1 : 0) + (this.keyChange[s] ? 1 : 0) + (this.keyEnd[s] >= 0 ? 1 : 0), 0);
+    return this.tree.reduce((a, b) => a + b, 0) + key;
   }
 
   /** proto-0.9: slot 1 (Q) opens only once enough points are in the tree */
@@ -548,15 +631,24 @@ export class Sim {
 
   /**
    * proto-0.8: the run spends level-ups on the weapon's tree (a class run with a weapon, while a cell is left).
-   * proto-0.9: the two key skill cells count as cells of the tree.
+   * proto-0.9: the two key skill cells count as cells of the tree. proto-0.13: so do their change and end cells.
    */
   get usesTree(): boolean {
-    return this.cls !== null && this.branch !== null && (this.tree.some((n) => n < branchCells()) || this.keyOpen.some((o) => !o));
+    return this.cls !== null && this.branch !== null && (this.tree.some((n) => n < branchCells()) || [0, 1].some((s) => this.keyNext(s) !== null));
   }
 
-  /** what the pending level-up offers, in card order: the three tree branches and (proto-0.9) the two key skills, or the three upgrades */
+  /**
+   * what the pending level-up offers, in card order (keys 1 to 9): the three tree branches, (proto-0.9) the two key
+   * skills, and (proto-0.13) their four end cells; or the three upgrades
+   */
   offer(): readonly Pick[] {
-    return this.usesTree ? [...TREE_PICKS, ...KEY_PICKS] : UPGRADES;
+    return this.usesTree ? [...TREE_PICKS, ...KEY_PICKS, ...END_PICKS] : UPGRADES;
+  }
+
+  /** proto-0.13: takes a change or end cell of a key skill */
+  private takeKeyCell(slot: number, id: string) {
+    this.keyCells.add(id);
+    this.log.keyCells = [...this.keyCells];
   }
 
   /** proto-0.9: opens a key skill slot, ready at once */
@@ -572,14 +664,29 @@ export class Sim {
    * full). An upgrade kind from a bot that only knows upgrades takes the branch in the same card position,
    * or the next one with room (proto-0.9: and once every branch is full, the next key skill it can open).
    * proto-0.9: a key pick opens that key skill (ignored if it is open or still locked).
+   * proto-0.13: on an open key skill it takes the change cell; an end pick takes that end cell once the change cell
+   * is taken (ignored otherwise or if an end is already taken). A bot that only knows upgrades never takes these
+   * cells: once the branches are full and both key skills open, its pick is an upgrade as before.
    */
   choose(kind: Pick) {
     if (this.pendingLevelUps <= 0 || isBranch(kind)) return;
     let picked: Pick = kind;
     if (this.usesTree && isKey(kind)) {
       const s = KEY_PICKS.indexOf(kind);
-      if (this.keyOpen[s] || this.keyLocked(s)) return;
-      this.openKey(s);
+      const next = this.keyNext(s);
+      if (next === 'open') {
+        if (this.keyLocked(s)) return;
+        this.openKey(s);
+      } else if (next === 'change') {
+        this.keyChange[s] = true;
+        this.takeKeyCell(s, this.keyCellsOf(s)!.change.id);
+      } else return;
+    } else if (this.usesTree && isEnd(kind)) {
+      const i = END_PICKS.indexOf(kind);
+      const s = i >> 1;
+      if (this.keyNext(s) !== 'end') return;
+      this.keyEnd[s] = i & 1;
+      this.takeKeyCell(s, this.keyCellsOf(s)!.ends[i & 1].id);
     } else if (this.usesTree) {
       const cells = branchCells();
       let i = isTree(kind) ? TREE_PICKS.indexOf(kind) : Math.max(0, UPGRADES.indexOf(kind as UpgradeKind));
@@ -587,9 +694,11 @@ export class Sim {
       for (let n = 0; n < 3 && this.tree[i] >= cells; n++) i = (i + 1) % 3;
       if (this.tree[i] >= cells) {
         const s = this.keyOpen.findIndex((o, j) => !o && !this.keyLocked(j));
-        if (s < 0) return;
-        this.openKey(s);
-        picked = KEY_PICKS[s];
+        if (s >= 0) {
+          this.openKey(s);
+          picked = KEY_PICKS[s];
+        } else if (isTree(kind) || this.keyOpen.some((o) => !o)) return;
+        else this.upgrade(kind as UpgradeKind);
       } else {
         const br = CFG.trees[this.branch!][i];
         const cell = this.tree[i]++;
@@ -600,7 +709,7 @@ export class Sim {
         picked = TREE_PICKS[i];
       }
     } else {
-      if (isTree(kind) || isKey(kind)) return;
+      if (isTree(kind) || isKey(kind) || isEnd(kind)) return;
       this.upgrade(kind);
     }
     const open = this.log.levelups.find((l) => l.choice === null);
@@ -939,6 +1048,8 @@ export class Sim {
         this.emit({ kind: 'zap', x: pu.x, y: pu.y, tx: e.x, ty: e.y });
         break;
     }
+    // proto-0.13 shout_ring: while the shout is on, the warrior's auto attack makes the enemies it hits flinch
+    if (this.cls === 'warrior' && this.boosted && this.hasCell('shout_ring')) e.stun = Math.max(e.stun, this.cell('shout_ring').stun);
     const killed = this.damageEnemy(e, pu.x, pu.y, dmg, knock);
     // proto-0.8 spear_gather: pierced enemies are pulled toward the spear's line
     if (gather) {
@@ -1052,39 +1163,52 @@ export class Sim {
   // ---------- proto-0.10: mage bolts (systems.json classes bolt_*)
 
   /** fires one bolt of the mage's weapon from the mage along its facing (the pointer), with the current stats */
-  private shootBolt(dmgScale = 1) {
+  private shootBolt(dmgScale = 1, o: BoltOpts = {}) {
     const p = this.player;
     const w = this.branch as BoltWeapon;
     const g = this.boltGeom!;
+    const x = o.x ?? p.x;
+    const y = o.y ?? p.y;
     const b: Bolt = {
       id: this.nextId++,
       t: this.t,
-      x: p.x,
-      y: p.y,
-      dx: p.fx,
-      dy: p.fy,
+      x,
+      y,
+      dx: o.dx ?? p.fx,
+      dy: o.dy ?? p.fy,
       weapon: w,
       speed: CFG.branches[w].speed,
-      reach: g.reach,
+      reach: o.reach ?? g.reach,
       dist: 0,
-      size: g.size,
-      burst: g.burst,
+      size: g.size * (o.sizeScale ?? 1),
+      burst: g.burst * (o.burstScale ?? 1),
       age: 0,
       doneAt: -1,
-      hx: p.x,
-      hy: p.y,
+      hx: x,
+      hy: y,
       hits: 0,
       kills: 0,
-      hit: new Set(),
+      hit: new Set(o.skip ?? []),
       hit2: new Set(),
       dmgScale,
       logged: false,
       gx: 0,
       gy: 0,
+      ...(o.child ? { child: true } : {}),
     };
     this.bolts.push(b);
     // the lightning bolt shows its whole line at once (it flies too fast to follow)
-    if (w === 'lightning') this.emit({ kind: 'zap', x: p.x, y: p.y, tx: p.x + b.dx * b.reach, ty: p.y + b.dy * b.reach });
+    if (w === 'lightning') this.emit({ kind: 'zap', x, y, tx: x + b.dx * b.reach, ty: y + b.dy * b.reach });
+  }
+
+  /** proto-0.13 drain_split: while the drain is on, a bolt's first hit splits off two side bolts there (they do not split again) */
+  private splitBolt(b: Bolt, x: number, y: number, skip: Iterable<number>) {
+    if (b.child || !this.boosted || !this.hasCell('drain_split')) return;
+    const S = this.cell('drain_split');
+    const a0 = Math.atan2(b.dy, b.dx);
+    const da = (S.angleDeg * Math.PI) / 180;
+    const ids = [...skip];
+    for (const o of [-da, da]) this.shootBolt(b.dmgScale * S.damageScale, { x, y, dx: Math.cos(a0 + o), dy: Math.sin(a0 + o), reach: b.reach * S.reachScale, child: true, skip: ids });
   }
 
   /** moves the bolts on, hits what they pass, and logs each one once it is done */
@@ -1109,6 +1233,11 @@ export class Sim {
           b.hit.add(e.id);
           b.hits++;
           if (this.boltPierce(b, e)) b.kills++;
+          // proto-0.13 drain_split: the first enemy the line passes through
+          if (b.hits === 1) this.splitBolt(b, e.x, e.y, b.hit);
+        } else if (b.hit.has(e.id)) {
+          // proto-0.13: a side bolt passes the enemies its parent already hit
+          continue;
         } else if (along < firstAlong) {
           first = e;
           firstAlong = along;
@@ -1176,8 +1305,11 @@ export class Sim {
         killed = this.damageEnemy(e, x, y, this.ring.damage * b.dmgScale * B.fire.damageScale, B.fire.knockback);
       }
       if (killed) b.kills++;
+      b.hit.add(e.id);
     }
     this.emit({ kind: 'burst', x, y, r: b.burst, tone: b.weapon === 'frost' ? 'ice' : 'fire' });
+    // proto-0.13 drain_split: where it splashed or burst on an enemy (not at the end of its reach)
+    if (b.hits > 0) this.splitBolt(b, x, y, b.hit);
   }
 
   /** the lightning bolt passing through an enemy: a hit, a pull toward the bolt's line, and (lightning_chain) its neighbours */
@@ -1244,19 +1376,119 @@ export class Sim {
     const p = this.player;
     const [dx, dy] = this.keyDir();
     switch (ks.id) {
-      case 'spear_barrage':
+      case 'spear_barrage': {
+        // proto-0.13 barrage_point: a line to a point within the barrage's reach and a small circle there
+        if (this.hasCell('barrage_point')) {
+          const P = this.cell('barrage_point');
+          const [tx, ty] = this.keyPoint(ks.radius! - P.radius);
+          return { kind: 'pin', x: p.x, y: p.y, tx, ty, width: P.width, r: P.radius };
+        }
         return { kind: 'cone', x: p.x, y: p.y, dx, dy, r: ks.radius!, half: (ks.arcDeg! * Math.PI) / 360 };
+      }
       case 'frost_break':
       case 'fire_blast':
       case 'lightning_bolt': {
         // proto-0.10: frost_break moved from around the mage to the pointer (the arrows freeze enemies far away)
         const [x, y] = this.keyPoint(ks.reach!);
+        // proto-0.13 break_path: a path from near the mage to past the end of its reach, about as wide as the circle
+        if (ks.id === 'frost_break' && this.hasCell('break_path')) {
+          const B = this.cell('break_path');
+          const sx = p.x + dx * B.start;
+          const sy = p.y + dy * B.start;
+          // the pointer gives only the direction: the path runs to the end of the reach
+          const len = ks.reach! - B.start + ks.radius! * B.tail;
+          return { kind: 'line', x: sx, y: sy, dx, dy, len, width: ks.radius! * B.widthScale };
+        }
+        // proto-0.13 blast_ring: a wider ring with an empty middle
+        if (ks.id === 'fire_blast' && this.hasCell('blast_ring')) {
+          const R = this.cell('blast_ring');
+          return { kind: 'ring', x, y, r: ks.radius! * R.outerScale, inner: ks.radius! * R.innerScale };
+        }
         return { kind: 'circle', x, y, r: ks.radius! };
       }
-      default:
+      default: {
         // sword_spin, axe_quake, and (proto-0.10) the support skills' counting circle: around the caster
-        return { kind: 'circle', x: p.x, y: p.y, r: ks.radius! };
+        // proto-0.13 spin_double: the outer of the two rounds
+        const r = ks.radius! * (ks.id === 'sword_spin' && this.hasCell('spin_double') ? this.cell('spin_double').outerScale : 1);
+        return { kind: 'circle', x: p.x, y: p.y, r };
+      }
     }
+  }
+
+  /**
+   * proto-0.13: more outlines the ready key skill shows faintly with its marker, for what its cells add (the inner
+   * round, where the spin drifts to, the cracks, the back cone, the spike, the pillar, the pull reach, the forks)
+   */
+  keyExtras(slot: number): KeyShape[] {
+    const ks = this.keySkills?.[slot];
+    const s = this.keyShape(slot);
+    if (!ks || !s || !this.keyChange[slot]) return [];
+    const p = this.player;
+    const [dx, dy] = this.keyDir();
+    const out: KeyShape[] = [];
+    const end = this.keyEndId(slot);
+    switch (ks.id) {
+      case 'sword_spin':
+        if (s.kind !== 'circle') break;
+        out.push({ kind: 'circle', x: s.x, y: s.y, r: ks.radius! });
+        if (end === 'spin_drift') {
+          const D = this.cell('spin_drift');
+          out.push({ kind: 'circle', x: s.x + dx * D.travel, y: s.y + dy * D.travel, r: s.r });
+        }
+        if (end === 'spin_tighten') out.push({ kind: 'circle', x: s.x, y: s.y, r: s.r * (1 - this.cell('spin_tighten').shrink) });
+        break;
+      case 'axe_quake':
+        if (s.kind !== 'circle') break;
+        if (end === 'quake_crack') for (const [cx, cy] of this.crackDirs(dx, dy)) out.push(this.crackLine(s, cx, cy));
+        if (end === 'quake_sink') out.push({ kind: 'circle', x: s.x, y: s.y, r: s.r * this.cell('quake_sink').innerScale });
+        break;
+      case 'spear_barrage':
+        if (end === 'barrage_frontback' && s.kind === 'cone') out.push({ ...s, dx: -s.dx, dy: -s.dy });
+        break;
+      case 'frost_break':
+        if (end === 'break_spike' && s.kind === 'line') {
+          const [x, y] = this.keyPoint(ks.reach!);
+          out.push({ kind: 'circle', x, y, r: this.cell('break_spike').radius });
+        }
+        break;
+      case 'fire_blast':
+        if (end === 'blast_pillar' && s.kind === 'ring') out.push({ kind: 'circle', x: s.x, y: s.y, r: s.inner });
+        break;
+      case 'lightning_bolt':
+        if (s.kind !== 'circle') break;
+        out.push({ kind: 'circle', x: s.x, y: s.y, r: s.r * this.cell('bolt_pull').range });
+        if (end === 'bolt_fork') for (const l of this.forkLines(s, dx, dy)) out.push(l);
+        break;
+      case 'shout':
+        if (end === 'shout_draw' && s.kind === 'circle') out.push({ kind: 'circle', x: p.x, y: p.y, r: s.r * this.cell('shout_draw').range });
+        break;
+    }
+    return out;
+  }
+
+  /** proto-0.13: the id of the end cell taken in this slot ('' if none) */
+  keyEndId(slot: number): string {
+    const k = this.keyCellsOf(slot);
+    return k && this.keyEnd[slot] >= 0 ? k.ends[this.keyEnd[slot]].id : '';
+  }
+
+  /** proto-0.13 quake_crack: the four directions the ground cracks along (the facing first) */
+  private crackDirs(dx: number, dy: number): [number, number][] {
+    return [[dx, dy], [-dy, dx], [-dx, -dy], [dy, -dx]];
+  }
+
+  /** proto-0.13 quake_crack: one crack, from the quake's centre to past its edge */
+  crackLine(s: { x: number; y: number; r: number }, dx: number, dy: number): KeyShape {
+    const C = this.cell('quake_crack');
+    return { kind: 'line', x: s.x, y: s.y, dx, dy, len: s.r + C.length, width: C.width };
+  }
+
+  /** proto-0.13 bolt_fork: three short lines from the strike, the middle one toward where it was aimed */
+  forkLines(s: { x: number; y: number; r: number }, dx: number, dy: number): KeyShape[] {
+    const F = this.cell('bolt_fork');
+    const a0 = Math.atan2(dy, dx);
+    const da = (F.angleDeg * Math.PI) / 180;
+    return [-da, 0, da].map((o) => ({ kind: 'line' as const, x: s.x, y: s.y, dx: Math.cos(a0 + o), dy: Math.sin(a0 + o), len: s.r + F.length, width: F.width }));
   }
 
   /** an enemy is inside the shape (a line only up to `upto` of its length), widened by the enemy's size */
@@ -1265,6 +1497,19 @@ export class Sim {
     const ex = e.x - s.x;
     const ey = e.y - s.y;
     if (s.kind === 'circle') return Math.hypot(ex, ey) <= s.r + er;
+    // proto-0.13 blast_ring and barrage_point
+    if (s.kind === 'ring') {
+      const d = Math.hypot(ex, ey);
+      return d <= s.r + er && d >= s.inner - er;
+    }
+    if (s.kind === 'pin') {
+      const vx = s.tx - s.x;
+      const vy = s.ty - s.y;
+      const l = Math.hypot(vx, vy) || 1;
+      const a = (vx * ex + vy * ey) / l;
+      if (a >= -er && a <= l + er && Math.abs(vx * ey - vy * ex) / l <= s.width / 2 + er) return true;
+      return Math.hypot(e.x - s.tx, e.y - s.ty) <= s.r + er;
+    }
     if (s.kind === 'line') {
       const a = s.dx * ex + s.dy * ey;
       return a >= -er && a <= s.len * upto + er && Math.abs(s.dx * ey - s.dy * ex) <= s.width / 2 + er;
@@ -1287,6 +1532,13 @@ export class Sim {
       }
     }
     if (input.keys) for (let s = 0; s < 2; s++) if (input.keys[s] && this.keyReady(s)) this.cast(s as 0 | 1);
+    // proto-0.13 drain_store: when the drain ends, one big bolt toward the pointer with what it gathered
+    const B = this.boost;
+    if (B.store && !B.fired && this.t >= B.until && this.attack === 'bolt') {
+      B.fired = true;
+      const S = this.cell('drain_store');
+      this.shootBolt(S.damageScale * (1 + B.bonus), { sizeScale: S.sizeScale, burstScale: S.burstScale });
+    }
     if (this.casts.length === 0) return;
     for (const c of this.casts) {
       c.age += dt;
@@ -1303,17 +1555,44 @@ export class Sim {
     this.keyCd[slot] = ks.cooldown;
     const log: KeyLog = { t: r3(this.t), slot, skill: ks.id, waited: r3(this.t - this.keyReadyAt[slot]), x: r1(shape.x), y: r1(shape.y), hits: 0, kills: 0 };
     (this.log.keys ??= []).push(log);
+    // proto-0.13: a second quake, a pillar or a second bolt make some casts last longer
+    const twice = ks.id === 'axe_quake' && this.hasCell('quake_twice') ? this.cell('quake_twice').gap : 0;
     const dur =
       ks.id === 'sword_spin' || ks.id === 'spear_barrage'
         ? ks.duration!
         : ks.id === 'axe_quake'
-          ? ks.windup! + 0.35
+          ? ks.windup! + twice + 0.35
           : ks.id === 'lightning_bolt'
-            ? ks.delay! + 0.35
+            ? ks.delay! + (this.hasCell('bolt_twice') ? this.cell('bolt_twice').gap : 0) + 0.35
             : ks.id === 'shout' || ks.id === 'drain'
               ? 0.45
-              : 0.35;
-    const c: KeyCast = { skill: ks, slot, weapon: this.branch!, shape, age: 0, dur, hit: new Set(), n: 0, log };
+              : ks.id === 'fire_blast' && this.hasCell('blast_pillar')
+                ? this.cell('blast_pillar').delay + 0.35
+                : 0.35;
+    const p = this.player;
+    const [dx, dy] = this.keyDir();
+    const [tx, ty] = this.keyPoint(ks.reach ?? 0);
+    const k = this.keyCellsOf(slot);
+    const cells = k ? [k.change, ...k.ends].map((d) => d.id).filter((id) => this.hasCell(id)) : [];
+    const r0 = shape.kind === 'circle' || shape.kind === 'ring' || shape.kind === 'cone' ? shape.r : 0;
+    const times =
+      ks.id === 'sword_spin'
+        ? ks.spins! * (this.hasCell('spin_double') ? 2 : 1)
+        : ks.id === 'spear_barrage'
+          ? this.hasCell('barrage_frontback')
+            ? this.cell('barrage_frontback').stabs
+            : ks.stabs!
+          : 1;
+    const t2 =
+      ks.id === 'axe_quake' && twice > 0
+        ? ks.windup! + twice
+        : ks.id === 'lightning_bolt' && this.hasCell('bolt_twice')
+          ? ks.delay! + this.cell('bolt_twice').gap
+          : ks.id === 'fire_blast' && this.hasCell('blast_pillar')
+            ? this.cell('blast_pillar').delay
+            : 0;
+    const extras = this.keyExtras(slot);
+    const c: KeyCast = { skill: ks, slot, weapon: this.branch!, shape, age: 0, dur, hit: new Set(), n: 0, log, ox: p.x, oy: p.y, dx, dy, r0, tx, ty, pops: 0, pulled: false, cells, extras, times, t2 };
     this.casts.push(c);
     this.playCast(c);
   }
@@ -1326,89 +1605,311 @@ export class Sim {
     return killed;
   }
 
+  /** proto-0.13: pulls an enemy toward (x, y) by about `frac` of its distance (knockback decays at 7/s) */
+  private pullToward(e: Enemy, x: number, y: number, frac: number) {
+    e.kx += (x - e.x) * 7 * frac;
+    e.ky += (y - e.y) * 7 * frac;
+  }
+
   /** what a cast does at its current age */
   private playCast(c: KeyCast) {
     const ks = c.skill;
     const s = c.shape;
-    const p = this.player;
+    const er = CFG.enemy.radius;
     const once = () => (c.n === 0 ? ((c.n = 1), true) : false);
     switch (ks.id) {
       case 'shout':
       case 'drain': {
         // proto-0.10 support skills: count the enemies in the circle now; stronger the more there are, for a while
         if (!once()) return;
-        let n = 0;
-        for (const e of this.enemies) if (e.hp > 0 && this.inShape(e, s)) n++;
+        // proto-0.13 shout_draw: those just outside the circle are pulled in and counted too
+        const draw = ks.id === 'shout' && this.hasCell('shout_draw') ? this.cell('shout_draw') : null;
+        const counted: Enemy[] = [];
+        for (const e of this.enemies) {
+          if (e.hp <= 0) continue;
+          if (this.inShape(e, s)) counted.push(e);
+          else if (draw && s.kind === 'circle' && Math.hypot(e.x - s.x, e.y - s.y) <= s.r * draw.range + er) {
+            this.pullToward(e, s.x, s.y, draw.pull);
+            counted.push(e);
+          }
+        }
+        // proto-0.13 shout_flinch: the counted enemies flinch; drain_slow: they walk slower for a while
+        if (ks.id === 'shout' && this.hasCell('shout_flinch')) {
+          const F = this.cell('shout_flinch');
+          for (const e of counted) e.stun = Math.max(e.stun, F.stun);
+        }
+        if (ks.id === 'drain' && this.hasCell('drain_slow')) {
+          const D = this.cell('drain_slow');
+          for (const e of counted) e.slow = Math.max(e.slow ?? 0, D.slow);
+        }
+        const n = counted.length;
         const bonus = Math.min(ks.maxBonus!, ks.perEnemy! * n);
-        this.boost = { skill: ks.id, until: this.t + ks.duration!, bonus, rate: bonus * (ks.rateShare ?? 0), count: n };
+        // proto-0.13 drain_store: the bolts do not speed up; a big bolt goes when it ends (updateKeys)
+        const store = ks.id === 'drain' && this.hasCell('drain_store');
+        this.boost = { skill: ks.id, until: this.t + ks.duration!, bonus, rate: store ? 0 : bonus * (ks.rateShare ?? 0), count: n, ...(store ? { store: true, fired: false } : {}) };
         c.log.hits = n;
         return;
       }
       case 'sword_spin':
-      case 'spear_barrage': {
-        // the spin follows the warrior; the stabs stay where they were aimed
-        if (ks.id === 'sword_spin') {
-          s.x = p.x;
-          s.y = p.y;
-        }
-        const times = ks.id === 'sword_spin' ? ks.spins! : ks.stabs!;
-        const due = Math.min(times, Math.floor((c.age / c.dur) * times) + 1);
-        while (c.n < due) {
-          c.n++;
-          for (const e of this.enemies) if (e.hp > 0 && this.inShape(e, s)) this.keyHit(c, e, ks.damageScale, ks.knockback!);
-        }
-        return;
-      }
+        return this.playSpin(c);
+      case 'spear_barrage':
+        return this.playBarrage(c);
       case 'axe_quake': {
-        if (c.age < ks.windup! || !once()) return;
+        if (c.age < ks.windup! || s.kind !== 'circle') return;
+        const twice = this.hasCell('quake_twice') ? this.cell('quake_twice') : null;
+        const sink = this.hasCell('quake_sink') ? this.cell('quake_sink') : null;
+        const crack = this.hasCell('quake_crack') ? this.cell('quake_crack') : null;
+        if (c.n === 0) {
+          c.n = 1;
+          for (const e of this.enemies) {
+            if (e.hp <= 0 || !this.inShape(e, s)) continue;
+            // proto-0.13 quake_twice: the first quake is weaker and knocks down; quake_sink: it pulls them to the middle
+            const killed = this.keyHit(c, e, ks.damageScale * (twice ? twice.firstScale : 1) * (e.stun > 0 ? ks.downedScale! : 1), 0);
+            if (twice && !killed) e.stun = Math.max(e.stun, twice.down);
+            if (sink && !killed) this.pullToward(e, s.x, s.y, sink.pull);
+          }
+          return;
+        }
+        if (!twice || c.n !== 1 || c.age < ks.windup! + twice.gap) return;
+        c.n = 2;
+        // the second quake: the whole circle, or (quake_sink) only its middle and harder; (quake_crack) and four cracks
+        const area: KeyShape = sink ? { kind: 'circle', x: s.x, y: s.y, r: s.r * sink.innerScale } : s;
+        const struck = new Set<number>();
         for (const e of this.enemies) {
-          if (e.hp <= 0 || !this.inShape(e, s)) continue;
-          this.keyHit(c, e, ks.damageScale * (e.stun > 0 ? ks.downedScale! : 1), 0);
+          if (e.hp <= 0 || !this.inShape(e, area)) continue;
+          struck.add(e.id);
+          this.keyHit(c, e, ks.damageScale * twice.secondScale * (sink ? sink.damageScale : 1) * (e.stun > 0 ? ks.downedScale! : 1), 0);
+        }
+        if (crack) {
+          for (const [cx, cy] of this.crackDirs(c.dx, c.dy)) {
+            const line = this.crackLine(s, cx, cy);
+            for (const e of this.enemies) {
+              if (e.hp <= 0 || struck.has(e.id) || !this.inShape(e, line)) continue;
+              struck.add(e.id);
+              if (!this.keyHit(c, e, ks.damageScale * crack.damageScale * (e.stun > 0 ? ks.downedScale! : 1), 0)) e.stun = Math.max(e.stun, twice.down);
+            }
+          }
         }
         return;
       }
       case 'frost_break': {
         if (!once()) return;
+        const spike = this.hasCell('break_spike') ? this.cell('break_spike') : null;
+        const spread = this.hasCell('break_spread') ? this.cell('break_spread') : null;
+        const broke: Enemy[] = [];
+        const struck = new Set<number>();
         for (const e of this.enemies) {
           if (e.hp <= 0 || !this.inShape(e, s)) continue;
+          struck.add(e.id);
           const frozen = e.frozen > 0;
-          if (frozen) this.emit({ kind: 'burst', x: e.x, y: e.y, r: 14, tone: 'ice' });
-          if (!this.keyHit(c, e, frozen ? ks.frozenScale! : ks.damageScale, 0) && frozen) {
+          let scale = frozen ? ks.frozenScale! : ks.damageScale;
+          // proto-0.13 break_spike: enemies near the spike at the pointer break harder (frozen or not), the other frozen ones weaker
+          if (spike) {
+            const near = Math.hypot(e.x - c.tx, e.y - c.ty) <= spike.radius + er;
+            if (near) scale = ks.frozenScale! * spike.spikeScale * (frozen ? 1 : spike.unfrozenScale);
+            else if (frozen) scale *= spike.restScale;
+          }
+          if (frozen) {
+            broke.push(e);
+            this.emit({ kind: 'burst', x: e.x, y: e.y, r: 14, tone: 'ice' });
+          }
+          if (!this.keyHit(c, e, scale, 0) && frozen) {
             e.frozen = 0;
             e.stun = 0;
+          }
+        }
+        // proto-0.13 break_spread: shards fly from each enemy that broke and hit those beside it; frozen ones there
+        // break too (one layer: what they hit passes nothing on)
+        if (spread) {
+          for (const b of broke) {
+            for (const e of this.enemies) {
+              if (e.hp <= 0 || struck.has(e.id) || Math.hypot(e.x - b.x, e.y - b.y) > spread.link + er) continue;
+              struck.add(e.id);
+              const frozen = e.frozen > 0;
+              if (frozen) this.emit({ kind: 'burst', x: e.x, y: e.y, r: 9, tone: 'ice' });
+              if (!this.keyHit(c, e, ks.frozenScale! * (frozen ? spread.damageScale : spread.shardScale), 0, { kind: 'circle', x: b.x, y: b.y, r: 0 }) && frozen) {
+                e.frozen = 0;
+                e.stun = 0;
+              }
+            }
           }
         }
         return;
       }
       case 'fire_blast': {
+        const pillar = this.hasCell('blast_pillar') ? this.cell('blast_pillar') : null;
+        // proto-0.13 blast_pillar: a moment later the fire that popped gathers into one pillar in the middle
+        if (pillar && c.n === 1 && c.age >= pillar.delay) {
+          c.n = 2;
+          const inner = s.kind === 'ring' ? s.inner : ks.radius! * 0.5;
+          const area: KeyShape = { kind: 'circle', x: s.x, y: s.y, r: inner };
+          const scale = pillar.damageScale * Math.min(pillar.maxScale, 1 + pillar.perPop * c.pops);
+          for (const e of this.enemies) if (e.hp > 0 && this.inShape(e, area)) this.keyHit(c, e, scale, pillar.knockback, area);
+          this.emit({ kind: 'burst', x: s.x, y: s.y, r: inner, tone: 'fire' });
+          return;
+        }
         if (!once()) return;
-        const pops: [number, number][] = [];
+        const chain = this.hasCell('blast_chain') ? this.cell('blast_chain') : null;
+        const pops: [number, number, boolean][] = [];
+        const popped = new Set<number>();
         for (const e of this.enemies) {
           if (e.hp <= 0 || !this.inShape(e, s)) continue;
           const burning = e.burn > 0;
           if (burning) {
             // its own pop replaces the burning-death burst
             e.burn = 0;
-            pops.push([e.x, e.y]);
+            pops.push([e.x, e.y, false]);
+            popped.add(e.id);
           }
           this.keyHit(c, e, burning ? ks.burningScale! : ks.damageScale, 0);
         }
-        for (const [x, y] of pops) {
-          const reach = ks.popRadius! + CFG.enemy.radius;
+        // proto-0.13 blast_chain: burning enemies beside one that popped pop too (one layer, smaller pops); the pops
+        // below then set alight the enemies they hit and leave alive
+        if (chain) {
+          for (const [x, y] of pops.slice()) {
+            for (const e of this.enemies) {
+              if (e.hp <= 0 || popped.has(e.id) || e.burn <= 0 || Math.hypot(e.x - x, e.y - y) > chain.link + er) continue;
+              popped.add(e.id);
+              e.burn = 0;
+              pops.push([e.x, e.y, true]);
+              this.keyHit(c, e, ks.burningScale! * chain.damageScale, 0, { kind: 'circle', x, y, r: 0 });
+            }
+          }
+        }
+        c.pops = pops.length;
+        for (const [x, y, chained] of pops) {
+          const r = ks.popRadius! * (chained ? 0.7 : 1);
+          const reach = r + er;
+          const from: KeyShape = { kind: 'circle', x, y, r };
           for (const e of this.enemies) {
             if (e.hp <= 0 || Math.hypot(e.x - x, e.y - y) > reach) continue;
-            this.keyHit(c, e, ks.popScale!, ks.popKnockback!, { kind: 'circle', x, y, r: ks.popRadius! });
+            if (!this.keyHit(c, e, ks.popScale! * (chained ? 0.7 : 1), ks.popKnockback!, from) && chain && !popped.has(e.id)) e.burn = CFG.branches.fire.burn;
           }
-          this.emit({ kind: 'burst', x, y, r: ks.popRadius!, tone: 'fire' });
+          this.emit({ kind: 'burst', x, y, r, tone: 'fire' });
         }
         return;
       }
       case 'lightning_bolt': {
+        if (s.kind !== 'circle') return;
+        // proto-0.13 bolt_pull: as it is cast, enemies just outside the circle are pulled in to about half its radius
+        if (!c.pulled) {
+          c.pulled = true;
+          if (this.hasCell('bolt_pull')) {
+            const P = this.cell('bolt_pull');
+            for (const e of this.enemies) {
+              if (e.hp <= 0) continue;
+              const d = Math.hypot(e.x - s.x, e.y - s.y);
+              if (d > s.r && d <= s.r * P.range + er) this.pullToward(e, s.x, s.y, P.pull * (1 - (s.r * 0.5) / d));
+            }
+          }
+        }
+        const twice = this.hasCell('bolt_twice') ? this.cell('bolt_twice') : null;
+        // proto-0.13 bolt_twice: a second bolt on the same spot
+        if (twice && c.n === 1 && c.age >= ks.delay! + twice.gap) {
+          c.n = 2;
+          for (const e of this.enemies) if (e.hp > 0 && this.inShape(e, s)) this.keyHit(c, e, ks.damageScale * twice.damageScale, ks.knockback!);
+          this.emit({ kind: 'shock', x: s.x, y: s.y, r: s.r });
+          return;
+        }
         if (c.age < ks.delay! || !once()) return;
-        for (const e of this.enemies) if (e.hp > 0 && this.inShape(e, s)) this.keyHit(c, e, ks.damageScale, ks.knockback!);
-        if (s.kind === 'circle') this.emit({ kind: 'shock', x: s.x, y: s.y, r: s.r });
+        const struck = new Set<number>();
+        for (const e of this.enemies) {
+          if (e.hp <= 0 || !this.inShape(e, s)) continue;
+          struck.add(e.id);
+          this.keyHit(c, e, ks.damageScale, ks.knockback!);
+        }
+        this.emit({ kind: 'shock', x: s.x, y: s.y, r: s.r });
+        // proto-0.13 bolt_twice: before the second bolt, enemies around are pulled in again (bolt_pull's reach)
+        if (twice && this.hasCell('bolt_pull')) {
+          const P = this.cell('bolt_pull');
+          for (const e of this.enemies) {
+            if (e.hp <= 0) continue;
+            const d = Math.hypot(e.x - s.x, e.y - s.y);
+            if (d > s.r * 0.5 && d <= s.r * P.range + er) this.pullToward(e, s.x, s.y, P.pull * (1 - (s.r * 0.5) / d));
+          }
+        }
+        // proto-0.13 bolt_fork: three short lines run along the ground from the strike
+        if (this.hasCell('bolt_fork')) {
+          const F = this.cell('bolt_fork');
+          for (const line of this.forkLines(s, c.dx, c.dy)) {
+            if (line.kind !== 'line') continue;
+            this.emit({ kind: 'zap', x: line.x + line.dx * s.r * 0.5, y: line.y + line.dy * s.r * 0.5, tx: line.x + line.dx * line.len, ty: line.y + line.dy * line.len });
+            for (const e of this.enemies) {
+              if (e.hp <= 0 || struck.has(e.id) || !this.inShape(e, line)) continue;
+              struck.add(e.id);
+              this.keyHit(c, e, ks.damageScale * F.damageScale, ks.knockback!);
+            }
+          }
+        }
         return;
       }
+    }
+  }
+
+  /**
+   * proto-0.9 sword_spin: rounds of cuts around the warrior. proto-0.13: spin_double alternates the inner round
+   * and an outer band; spin_drift moves the spin from where it was cast toward the aim (it no longer follows the
+   * warrior) and each cut is weaker; spin_tighten shrinks it as it turns, pulls the cut enemies in, and the last
+   * round is strong.
+   */
+  private playSpin(c: KeyCast) {
+    const ks = c.skill;
+    const s = c.shape;
+    const p = this.player;
+    if (s.kind !== 'circle') return;
+    const k = Math.min(1, c.age / c.dur);
+    const dbl = this.hasCell('spin_double') ? this.cell('spin_double') : null;
+    const drift = this.hasCell('spin_drift') ? this.cell('spin_drift') : null;
+    const tight = this.hasCell('spin_tighten') ? this.cell('spin_tighten') : null;
+    if (drift) {
+      s.x = c.ox + c.dx * drift.travel * k;
+      s.y = c.oy + c.dy * drift.travel * k;
+    } else {
+      // the spin follows the warrior
+      s.x = p.x;
+      s.y = p.y;
+    }
+    if (tight) s.r = c.r0 * (1 - tight.shrink * k);
+    const passes = ks.spins! * (dbl ? 2 : 1);
+    const due = Math.min(passes, Math.floor(k * passes) + 1);
+    const er = CFG.enemy.radius;
+    while (c.n < due) {
+      c.n++;
+      const inner = dbl ? s.r / dbl.outerScale : 0;
+      const outer = dbl !== null && c.n % 2 === 0;
+      const last = c.n === passes;
+      const dmg = ks.damageScale * (drift ? drift.damageScale : 1) * (tight && last ? tight.lastScale : 1);
+      for (const e of this.enemies) {
+        if (e.hp <= 0 || !this.inShape(e, s)) continue;
+        if (dbl) {
+          const d = Math.hypot(e.x - s.x, e.y - s.y);
+          if (outer ? d < inner - er : d > inner + er) continue;
+        }
+        if (tight) {
+          if (!this.keyHit(c, e, dmg, 0)) this.pullToward(e, s.x, s.y, tight.pull);
+        } else this.keyHit(c, e, dmg, ks.knockback!);
+      }
+    }
+  }
+
+  /**
+   * proto-0.9 spear_barrage: stabs over the cone. proto-0.13: barrage_aim turns each stab toward the pointer as it is
+   * then; barrage_frontback stabs front and back in turn (more, weaker stabs); barrage_point sends every stab along
+   * a line into one point within reach, harder.
+   */
+  private playBarrage(c: KeyCast) {
+    const ks = c.skill;
+    const fb = this.hasCell('barrage_frontback') ? this.cell('barrage_frontback') : null;
+    const pt = this.hasCell('barrage_point') ? this.cell('barrage_point') : null;
+    const times = fb ? fb.stabs : ks.stabs!;
+    const due = Math.min(times, Math.floor((c.age / c.dur) * times) + 1);
+    while (c.n < due) {
+      c.n++;
+      if (this.hasCell('barrage_aim')) c.shape = this.keyShape(0)!;
+      let s = c.shape;
+      if (fb && c.n % 2 === 0 && s.kind === 'cone') s = { ...s, dx: -s.dx, dy: -s.dy };
+      const dmg = ks.damageScale * (fb ? fb.damageScale : 1) * (pt ? pt.damageScale : 1);
+      for (const e of this.enemies) if (e.hp > 0 && this.inShape(e, s)) this.keyHit(c, e, dmg, ks.knockback!, s);
     }
   }
 
@@ -1563,7 +2064,9 @@ export class Sim {
         continue;
       }
       // proto-0.7: a frozen or knocked-down enemy does not chase (knockback still moves it)
-      const chase = e.stun > 0 ? 0 : E.speed;
+      // proto-0.13 drain_slow: a slowed enemy walks slower (enemies without the field are not slowed)
+      const chase = e.stun > 0 ? 0 : e.slow && e.slow > 0 ? E.speed * this.cell('drain_slow').speedScale : E.speed;
+      if (e.slow && e.slow > 0) e.slow = Math.max(0, e.slow - dt);
       e.stun = Math.max(0, e.stun - dt);
       e.frozen = Math.max(0, e.frozen - dt);
       e.burn = Math.max(0, e.burn - dt);

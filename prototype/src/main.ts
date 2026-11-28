@@ -2,7 +2,7 @@ import { makeBot, PolicyName, Bot } from './bots';
 import { BUILD, CFG } from './config';
 import { Hd2dRenderer } from './hd2d';
 import { Renderer } from './render';
-import { branchCells, BranchId, ClassId, CLASSES, Input, KEY_PICKS, Look, LOOKS, NO_INPUT, Pick, RunLog, Setting, Sim, TREE_PICKS, UPGRADES, UpgradeKind } from './sim';
+import { branchCells, BranchId, ClassId, CLASSES, END_PICKS, Input, KEY_PICKS, Look, LOOKS, NO_INPUT, Pick, RunLog, Setting, Sim, TREE_PICKS, UPGRADES, UpgradeKind } from './sim';
 
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 const ctx = canvas.getContext('2d')!;
@@ -197,7 +197,8 @@ function onKey(k: string) {
   }
   if (screen === 'play') {
     if (sim.pendingLevelUps > 0 && !bot) {
-      const i = ['1', '2', '3', '4', '5'].indexOf(k);
+      // proto-0.13: 6 to 9 take the end cells of the key skills
+      const i = ['1', '2', '3', '4', '5', '6', '7', '8', '9'].indexOf(k);
       const offer = sim.offer();
       if (i >= 0 && i < offer.length) sim.choose(offer[i]);
       return;
@@ -362,7 +363,7 @@ function render() {
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     const cxm = ox + w / 2;
     text('HORDEWEAVE', cxm, oy + 70 * u, 34 * u, '#bff4ff', 'center', 800);
-    text('우클릭 무기 공격 스킬 · Q 직업 보조 스킬 · 마법사 마법 탄 해 보기 · 넓은 야외 전장(설원)', cxm, oy + 98 * u, 11 * u, '#cbd6ee', 'center', 500);
+    text('키 스킬 바꾸는 칸 해 보기(트리 4·5로 찍고 끝 칸은 6~9) · 우클릭 무기 공격 · Q 직업 보조 · 넓은 야외 전장(설원)', cxm, oy + 98 * u, 11 * u, '#cbd6ee', 'center', 500);
     const done = runsDone();
     CLASSES.forEach((c, i) => {
       const y = oy + (128 + i * 26) * u;
@@ -376,7 +377,7 @@ function render() {
       text(`${on ? '▶ ' : '   '}[${l === 'flat' ? 'F' : 'H'}] ${LOOK_NAME[l]}`, cxm - 160 * u, y, 11 * u, on ? '#bff4ff' : '#9aa6c4', 'left', on ? 800 : 500);
     });
     text(`Enter: 무기 고르기   (시드 ${nextSeed(selected)} · 이 빌드 기록 ${done.length}판)`, cxm, oy + 250 * u, 12 * u, '#ffffff', 'center', 700);
-    text('이동 WASD/방향키 · 마우스 쪽을 바라봄(베기·마법 탄·점프) · 특수 이동 Space · 우클릭 공격 스킬 · Q 보조 스킬 · 일시정지 Esc · 스킬 트리 1~5', cxm, oy + 290 * u, 9.5 * u, '#b8c4df', 'center', 500);
+    text('이동 WASD/방향키 · 마우스 쪽을 바라봄(베기·마법 탄·점프) · 특수 이동 Space · 우클릭 공격 스킬 · Q 보조 스킬 · 일시정지 Esc · 스킬 트리 1~9', cxm, oy + 290 * u, 9.5 * u, '#b8c4df', 'center', 500);
     text('L: 기록 모두 내려받기 · Delete: 기록 지우기', cxm, oy + 308 * u, 9 * u, '#8d99b8', 'center', 500);
     text(BUILD, ox + w - 8 * u, oy + 350 * u, 8 * u, '#6f7a99', 'right', 500);
   } else if (screen === 'weapon') {
@@ -497,11 +498,12 @@ function drawTree(u: number, ox: number, oy: number, w: number) {
   const tree = CFG.trees[weapon];
   const cells = branchCells();
   text(`레벨 ${sim.level - sim.pendingLevelUps + 1} — ${CFG.branches[weapon].name}: 가지나 키 스킬을 골라 찍으세요 (스킬 포인트 1)`, ox + w / 2, oy + 62 * u, 13 * u, '#ffe9a8', 'center', 800);
-  // proto-0.9: three branches and a fourth column for the two key skills
+  // proto-0.9: three branches and a fourth column for the two key skills (proto-0.13: wider, for their change and end cells)
   const cw = 122 * u;
+  const kcw = 196 * u;
   const ch = 210 * u;
   const gap = 10 * u;
-  const x0 = ox + w / 2 - (cw * 4 + gap * 3) / 2;
+  const x0 = ox + w / 2 - (cw * 3 + kcw + gap * 3) / 2;
   const y = oy + 80 * u;
   tree.forEach((br, i) => {
     const x = x0 + i * (cw + gap);
@@ -524,22 +526,54 @@ function drawTree(u: number, ox: number, oy: number, w: number) {
       if (shape) wrap(br.shape.desc, cw - 24 * u, 7.5 * u).forEach((line, j) => text(line, x + 22 * u, cy + (13 + j * 10) * u, 7.5 * u, done || next ? '#cbd6ee' : '#6f7a99', 'left', 500));
     }
   });
-  // proto-0.9: the key skills: right mouse from the first point, Q once enough points are in the tree
+  // proto-0.9: the key skills: right mouse from the first point, Q once enough points are in the tree.
+  // proto-0.13: under each, its change cell and its two end cells side by side (one of the two)
   const kx = x0 + 3 * (cw + gap);
   const half = (ch - 6 * u) / 2;
   sim.keySkills!.forEach((skill, slot) => {
     const ky = y + slot * (half + 6 * u);
     const open = sim.keyOpen[slot];
     const locked = sim.keyLocked(slot);
-    panel(kx, ky, cw, half);
-    if (!open && !locked) cardRects.push({ x: kx, y: ky, w: cw, h: half, kind: KEY_PICKS[slot] });
-    const color = open ? '#9ff0b0' : locked ? '#6f7a99' : '#ffe9a8';
-    text(`[${4 + slot}] ${skill.key} ${skill.name}`, kx + cw / 2, ky + 14 * u, 10.5 * u, open ? '#9ff0b0' : locked ? '#8d99b8' : '#ffd9a0', 'center', 800);
-    wrap(skill.desc, cw - 16 * u, 7.5 * u).forEach((line, j) => text(line, kx + 8 * u, ky + (32 + j * 10) * u, 7.5 * u, open || !locked ? '#cbd6ee' : '#6f7a99', 'left', 500));
+    const next = sim.keyNext(slot);
+    const cells = sim.keyCellsOf(slot);
+    panel(kx, ky, kcw, half);
+    if ((next === 'open' && !locked) || next === 'change') cardRects.push({ x: kx, y: ky, w: kcw, h: half * 0.55, kind: KEY_PICKS[slot] });
+    text(`[${4 + slot}] ${skill.key} ${skill.name}`, kx + 8 * u, ky + 12 * u, 10 * u, open ? '#9ff0b0' : locked ? '#8d99b8' : '#ffd9a0', 'left', 800);
     const state = open ? '● 열림' : locked ? `○ 트리에 ${CFG.keySkills.unlockPoints}포인트 넣으면 열 수 있음 (지금 ${sim.treePoints})` : '▶ 찍으면 열림';
-    wrap(state, cw - 16 * u, 8 * u).forEach((line, j) => text(line, kx + 8 * u, ky + half - (16 - j * 10) * u, 8 * u, color, 'left', 700));
+    text(state, kx + kcw - 8 * u, ky + 12 * u, 7.5 * u, open ? '#9ff0b0' : locked ? '#6f7a99' : '#ffe9a8', 'right', 700);
+    if (!open) {
+      wrap(skill.desc, kcw - 16 * u, 7.5 * u).slice(0, 2).forEach((line, j) => text(line, kx + 8 * u, ky + (25 + j * 9.5) * u, 7.5 * u, locked ? '#6f7a99' : '#cbd6ee', 'left', 500));
+    }
+    if (!cells) return;
+    // the change cell
+    const cy = ky + (open ? 27 : 47) * u;
+    const cDone = sim.keyChange[slot];
+    const cNext = next === 'change';
+    const cMark = cDone ? '●' : cNext ? '▶' : '○';
+    const cColor = cDone ? '#9ff0b0' : cNext ? '#ffe9a8' : '#6f7a99';
+    text(`${cMark} ${cells.change.name}${cNext ? ` [${4 + slot}]` : ''}`, kx + 8 * u, cy, 8.5 * u, cColor, 'left', 800);
+    if (open) wrap(cells.change.desc, kcw - 24 * u, 7 * u).slice(0, 2).forEach((line, j) => text(line, kx + 16 * u, cy + (10 + j * 8.5) * u, 7 * u, cDone || cNext ? '#cbd6ee' : '#6f7a99', 'left', 500));
+    // the two end cells: 퍼뜨리기 and 모으기, one of the two
+    const ew = (kcw - 22 * u) / 2;
+    const ey = ky + (open ? 55 : 58) * u;
+    const eh = half - (ey - ky) - 4 * u;
+    cells.ends.forEach((d, e) => {
+      const ex = kx + 8 * u + e * (ew + 6 * u);
+      const taken = sim.keyEnd[slot] === e;
+      const closed = sim.keyEnd[slot] >= 0 && !taken;
+      const pick = next === 'end';
+      ctx.strokeStyle = taken ? 'rgba(159, 240, 176, 0.8)' : pick ? 'rgba(255, 233, 168, 0.8)' : 'rgba(111, 122, 153, 0.5)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(ex, ey, ew, eh);
+      if (pick) cardRects.push({ x: ex, y: ey, w: ew, h: eh, kind: END_PICKS[slot * 2 + e] });
+      const mark = taken ? '●' : closed ? '✕' : pick ? '▶' : '○';
+      const color = taken ? '#9ff0b0' : pick ? '#ffe9a8' : '#6f7a99';
+      text(`${mark} ${pick ? `[${6 + slot * 2 + e}] ` : ''}${d.name}`, ex + 4 * u, ey + 9 * u, 7.5 * u, color, 'left', 800);
+      text(`${e === 0 ? '퍼뜨리기' : '모으기'}${closed ? ' · 닫힘' : ''}`, ex + 4 * u, ey + 17.5 * u, 6.5 * u, closed ? '#555e7a' : '#9aa6c4', 'left', 600);
+      if (open) wrap(d.desc, ew - 8 * u, 6.5 * u).slice(0, 3).forEach((line, j) => text(line, ex + 4 * u, ey + (25.5 + j * 7) * u, 6.5 * u, closed ? '#555e7a' : taken || pick ? '#cbd6ee' : '#7f8aa8', 'left', 500));
+    });
   });
-  text('칸은 한 판에 다 찍을 수 없습니다. 무엇을 찍지 않을지도 고르기입니다 · 키 스킬: 우클릭 공격, Q 보조', ox + w / 2, oy + 304 * u, 9 * u, '#9aa6c4', 'center', 500);
+  text('칸은 한 판에 다 찍을 수 없습니다. 무엇을 찍지 않을지도 고르기입니다 · 키 스킬: 우클릭 공격, Q 보조 · 끝 칸은 둘 중 하나만', ox + w / 2, oy + 304 * u, 9 * u, '#9aa6c4', 'center', 500);
 }
 
 /** splits a line into lines no wider than maxW at the given font size (breaks at spaces) */

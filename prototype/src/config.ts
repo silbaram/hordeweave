@@ -3,7 +3,15 @@
  * (the brief in design/concepts.json is the source of the test criteria, not this file).
  * Distances are world pixels; the view is 640x360 world pixels.
  */
-export const BUILD = 'proto-0.12';
+export const BUILD = 'proto-0.13';
+
+/** proto-0.13: one change or end cell of a key skill (CFG.keySkills.cells); each cell uses some of the numbers */
+export interface KeyCellDef {
+  id: string;
+  name: string;
+  desc: string;
+  [value: string]: number | string;
+}
 
 export const CFG = {
   runSeconds: 180,
@@ -201,6 +209,73 @@ export const CFG = {
       warrior: { id: 'shout', key: 'Q', name: '함성', desc: '외칠 때 둘레에 적이 많을수록 잠깐 공격이 세진다', cooldown: 14, radius: 80, duration: 4, perEnemy: 0.04, maxBonus: 1.2, damageScale: 0 },
       mage: { id: 'drain', key: 'Q', name: '마력 들이켜기', desc: '켤 때 넓은 둘레에 적이 많을수록 잠깐 마법 탄이 자주·세게', cooldown: 14, radius: 140, duration: 4, perEnemy: 0.03, maxBonus: 1, rateShare: 0.5, damageScale: 0 },
     },
+    /**
+     * proto-0.13: the change cells of each key skill (design/content/skills.md 고른 것 '바꾸는 칸', 정할 것 '바꾸는 칸
+     * 다듬기', systems.json growth key_skill_cells). After a key skill is opened in the tree: one change cell that
+     * changes its shape, then two end cells side by side, 퍼뜨리기 (wider, each hit weaker) and 모으기 (toward the
+     * middle, bigger on a well-herded crowd). Taking one end closes the other for the run. An end needs the change
+     * cell, which it builds on. Names are working names. Distances are world px, times seconds, damage scales
+     * multiply the key skill's own. `pull` is the fraction of its distance an enemy is pulled (knockback decays at
+     * 7/s, so a pull of k travels about k/7). Every value is an assumption to be tuned by play.
+     */
+    cells: {
+      sword_spin: {
+        change: { id: 'spin_double', name: '두 겹 회오리', desc: '안쪽과 바깥쪽 두 둘레를 번갈아 벤다', outerScale: 1.45 },
+        ends: [
+          { id: 'spin_drift', name: '떠도는 회오리', desc: '마우스 쪽으로 천천히 나아가며 지나는 적을 벤다. 전사 곁에서 끝난다', travel: 70, damageScale: 0.8 },
+          { id: 'spin_tighten', name: '조이는 회오리', desc: '돌수록 둘레가 좁아지며 적을 한가운데로 모으고 마지막 바퀴가 세다', shrink: 0.4, pull: 0.45, lastScale: 2.2 },
+        ],
+      },
+      axe_quake: {
+        change: { id: 'quake_twice', name: '두 번 울림', desc: '쪼갠 뒤 한 번 더 울린다. 첫 울림에 쓰러진 적이 크게 다친다', gap: 0.4, down: 0.7, firstScale: 0.8, secondScale: 0.4 },
+        ends: [
+          { id: 'quake_crack', name: '뻗는 금', desc: '둘째 울림 때 땅이 네 쪽으로 갈라져 원 밖까지 뻗는다', length: 70, width: 16, damageScale: 0.7 },
+          { id: 'quake_sink', name: '꺼지는 땅', desc: '첫 울림이 적을 한가운데로 끌어 넘어뜨리고 둘째 울림이 한가운데만 세게 친다', pull: 0.55, innerScale: 0.6, damageScale: 2.4 },
+        ],
+      },
+      spear_barrage: {
+        change: { id: 'barrage_aim', name: '겨누며 찌르기', desc: '찌르는 동안 마우스를 따라 찌르는 쪽이 바뀐다' },
+        ends: [
+          { id: 'barrage_frontback', name: '앞뒤 소나기', desc: '앞과 뒤를 번갈아 찌른다. 한 번 찌르기는 약하다', stabs: 10, damageScale: 0.9 },
+          { id: 'barrage_point', name: '한 점 소나기', desc: '찌르기가 창이 닿는 거리 안의 마우스 자리 한 점으로 모여 그 둘레를 거듭 꿰뚫는다', radius: 24, width: 12, damageScale: 1.8 },
+        ],
+      },
+      frost_break: {
+        change: { id: 'break_path', name: '얼음 길', desc: '원이 마우스 쪽으로 닿는 거리 끝까지 긴 길이 되어 화살이 지나간 줄에 언 적을 한 번에 깬다', start: 16, widthScale: 1.1, tail: 0.4 },
+        ends: [
+          { id: 'break_spread', name: '번지는 깨짐', desc: '깨진 적에서 얼음 조각이 튀어 곁의 적을 맞히고, 곁에 언 적은 이어 깨진다(한 겹만)', link: 34, damageScale: 0.8, shardScale: 0.45 },
+          { id: 'break_spike', name: '얼음 송곳', desc: '마우스 자리에 송곳이 솟아 그 둘레 적을 크게 깨고(얼지 않은 적도), 길 위 나머지는 약하게 깬다', radius: 34, spikeScale: 1.5, unfrozenScale: 0.15, restScale: 0.55 },
+        ],
+      },
+      fire_blast: {
+        change: { id: 'blast_ring', name: '불 테', desc: '맞는 곳이 가운데가 빈 넓은 테로 바뀐다', outerScale: 1.4, innerScale: 0.5 },
+        ends: [
+          { id: 'blast_chain', name: '이어 터짐', desc: '터진 불이 곁의 적에게 옮겨붙고, 이미 불붙어 있던 적은 이어 터진다(한 겹만)', link: 36, damageScale: 1.3 },
+          { id: 'blast_pillar', name: '불기둥', desc: '테에서 터진 불이 한가운데로 모여 불기둥으로 크게 터진다', delay: 0.25, damageScale: 0.5, perPop: 0.3, maxScale: 4, knockback: 90 },
+        ],
+      },
+      lightning_bolt: {
+        change: { id: 'bolt_pull', name: '끌어당기는 낙뢰', desc: '떨어지기 전에 원 바로 바깥 적을 원 안으로 끌어온다', range: 1.9, pull: 1 },
+        ends: [
+          { id: 'bolt_fork', name: '갈라지는 번개', desc: '떨어진 자리에서 번개가 세 갈래로 땅을 따라 짧게 뻗는다', length: 80, width: 14, angleDeg: 45, damageScale: 0.5 },
+          { id: 'bolt_twice', name: '거듭 낙뢰', desc: '같은 자리에 잠깐 뒤 한 번 더 떨어지고, 그 사이 둘레 적을 다시 끌어온다', gap: 0.4, damageScale: 0.8 },
+        ],
+      },
+      shout: {
+        change: { id: 'shout_flinch', name: '움찔', desc: '외칠 때 둘레 적이 잠깐 멈칫한다', stun: 0.5 },
+        ends: [
+          { id: 'shout_ring', name: '울려 퍼짐', desc: '켜 있는 동안 기본 공격에 맞은 적도 움찔한다', stun: 0.3 },
+          { id: 'shout_draw', name: '끌어들이는 외침', desc: '외칠 때 둘레 바로 바깥의 적을 끌어들여 함께 센다', range: 1.6, pull: 0.8 },
+        ],
+      },
+      drain: {
+        change: { id: 'drain_slow', name: '들이켜 늦추기', desc: '켤 때 센 둘레 적이 잠깐 느려진다', slow: 2, speedScale: 0.5 },
+        ends: [
+          { id: 'drain_split', name: '갈라지는 탄', desc: '켜 있는 동안 마법 탄이 처음 맞은 적에서 양옆 두 갈래로 한 번 갈라진다', angleDeg: 35, reachScale: 0.55, damageScale: 0.5 },
+          { id: 'drain_store', name: '모아 쏘기', desc: '켜 있는 동안 탄이 빨라지지 않고, 끝날 때 모은 만큼 큰 탄 하나가 마우스 쪽으로 나간다', damageScale: 2.5, sizeScale: 2, burstScale: 1.8 },
+        ],
+      },
+    } as Record<string, { change: KeyCellDef; ends: [KeyCellDef, KeyCellDef] }>,
   },
   enemy: {
     speed: 50,

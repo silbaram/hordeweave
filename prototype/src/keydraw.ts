@@ -5,6 +5,8 @@ import { easeOutCubic, KeyCast, KeyShape, Sim } from './sim';
  * shared by the flat and the HD-2D look. All in world pixels on a 2D canvas already translated to the camera.
  * A ready key skill shows its real hit area faintly at the pointer (law 4). A cast is bigger and brighter than
  * the auto attack (law 12) but only at the moment it lands, and nothing stays on the floor afterwards.
+ * proto-0.13: the change and end cells (고른 것 '바꾸는 칸') draw in the same key skill's colour; what a cell adds to
+ * the struck area is outlined faintly with the marker too (Sim.keyExtras).
  */
 
 /** "r, g, b" of each weapon's key skill light: warm for the warrior, the element's colour for the mage */
@@ -17,29 +19,44 @@ const TONE: Record<string, { band: string; edge: string; core: string }> = {
   lightning: { band: '230, 190, 40', edge: '255, 252, 220', core: '255, 255, 245' },
 };
 const tone = (c: { weapon: string }) => TONE[c.weapon] ?? TONE.sword;
+type Tone = { band: string; edge: string; core: string };
+
+function linePath(ctx: CanvasRenderingContext2D, x: number, y: number, dx: number, dy: number, len: number, width: number) {
+  const h = width / 2;
+  const nx = -dy * h;
+  const ny = dx * h;
+  ctx.moveTo(x + nx, y + ny);
+  ctx.lineTo(x + dx * len + nx, y + dy * len + ny);
+  ctx.lineTo(x + dx * len - nx, y + dy * len - ny);
+  ctx.lineTo(x - nx, y - ny);
+  ctx.closePath();
+}
 
 function path(ctx: CanvasRenderingContext2D, s: KeyShape, upto = 1) {
   ctx.beginPath();
   if (s.kind === 'circle') ctx.arc(s.x, s.y, Math.max(0, s.r * upto), 0, Math.PI * 2);
-  else if (s.kind === 'cone') {
+  else if (s.kind === 'ring') {
+    // proto-0.13 blast_ring: the outer edge, then the inner edge the other way round (the middle stays empty)
+    ctx.arc(s.x, s.y, Math.max(0, s.r * upto), 0, Math.PI * 2);
+    ctx.moveTo(s.x + s.inner, s.y);
+    ctx.arc(s.x, s.y, s.inner, 0, Math.PI * 2, true);
+  } else if (s.kind === 'pin') {
+    // proto-0.13 barrage_point: the thin line and the small circle at its end
+    const vx = s.tx - s.x;
+    const vy = s.ty - s.y;
+    const l = Math.hypot(vx, vy) || 1;
+    linePath(ctx, s.x, s.y, vx / l, vy / l, l * upto, s.width);
+    ctx.moveTo(s.tx + s.r, s.ty);
+    ctx.arc(s.tx, s.ty, s.r, 0, Math.PI * 2);
+  } else if (s.kind === 'cone') {
     const f = Math.atan2(s.dy, s.dx);
     ctx.moveTo(s.x, s.y);
     ctx.arc(s.x, s.y, Math.max(0, s.r * upto), f - s.half, f + s.half);
     ctx.closePath();
-  } else {
-    const h = s.width / 2;
-    const nx = -s.dy * h;
-    const ny = s.dx * h;
-    const len = s.len * upto;
-    ctx.moveTo(s.x + nx, s.y + ny);
-    ctx.lineTo(s.x + s.dx * len + nx, s.y + s.dy * len + ny);
-    ctx.lineTo(s.x + s.dx * len - nx, s.y + s.dy * len - ny);
-    ctx.lineTo(s.x - nx, s.y - ny);
-    ctx.closePath();
-  }
+  } else linePath(ctx, s.x, s.y, s.dx, s.dy, s.len * upto, s.width);
 }
 
-/** faint outlines of the ready key skills' real hit areas (right mouse: dashes, Q: dots) */
+/** faint outlines of the ready key skills' real hit areas (right mouse: dashes, Q: dots), and (proto-0.13) what their cells add */
 export function keyMarkers(ctx: CanvasRenderingContext2D, sim: Sim, strength = 1) {
   const ks = sim.keySkills;
   if (!ks || !sim.branch) return;
@@ -53,6 +70,11 @@ export function keyMarkers(ctx: CanvasRenderingContext2D, sim: Sim, strength = 1
     ctx.strokeStyle = `rgba(${T.edge}, ${0.3 * strength})`;
     path(ctx, s);
     ctx.stroke();
+    ctx.strokeStyle = `rgba(${T.edge}, ${0.18 * strength})`;
+    for (const x of sim.keyExtras(slot)) {
+      path(ctx, x);
+      ctx.stroke();
+    }
   }
   ctx.setLineDash([]);
 }
@@ -86,6 +108,13 @@ export function keyFloor(ctx: CanvasRenderingContext2D, c: KeyCast, strength = 1
   ctx.fillStyle = `rgba(${T.band}, ${0.22 * fade * strength})`;
   path(ctx, c.shape, ks.id === 'axe_throw' && c.age > ks.fly! ? 1 : reach);
   ctx.fill();
+  // proto-0.13: the back cone of barrage_frontback, and the cracks of quake_crack once the second quake lands
+  for (const x of c.extras) {
+    const crack = ks.id === 'axe_quake' && x.kind === 'line';
+    if (!(ks.id === 'spear_barrage' && x.kind === 'cone') && !(crack && c.age >= c.t2)) continue;
+    path(ctx, x);
+    ctx.fill();
+  }
 }
 
 /** the bright part of a cast: edges, streaks, the flying head, the bolt */
@@ -95,6 +124,7 @@ export function keyLight(ctx: CanvasRenderingContext2D, c: KeyCast) {
   const s = c.shape;
   const k = Math.min(1, c.age / c.dur);
   const fade = 1 - k;
+  const has = (id: string) => c.cells.includes(id);
   switch (ks.id) {
     case 'shout':
     case 'drain': {
@@ -103,57 +133,84 @@ export function keyLight(ctx: CanvasRenderingContext2D, c: KeyCast) {
       if (s.kind !== 'circle') return;
       const e = easeOutCubic(Math.min(1, k * 1.6));
       const r = ks.id === 'shout' ? s.r * (0.25 + 0.75 * e) : s.r * (1 - 0.75 * e);
-      ctx.strokeStyle = `rgba(${T.band}, ${0.5 * fade})`;
-      ctx.lineWidth = 6;
-      ctx.beginPath();
-      ctx.arc(s.x, s.y, Math.max(0, r - 3), 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.strokeStyle = `rgba(${T.edge}, ${0.95 * fade})`;
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(s.x, s.y, Math.max(0, r), 0, Math.PI * 2);
-      ctx.stroke();
+      rim(ctx, s.x, s.y, r, fade, T);
+      // proto-0.13 shout_draw: a second rim coming in from the wider circle, the way the enemies are pulled
+      const draw = has('shout_draw') ? c.extras.find((x) => x.kind === 'circle') : undefined;
+      if (draw && draw.kind === 'circle') rim(ctx, s.x, s.y, draw.r - (draw.r - s.r) * e, fade * 0.8, T);
       return;
     }
     case 'sword_spin': {
       if (s.kind !== 'circle') return;
       // two blades going round, a bright rim that is the real reach
       const turns = ks.spins! * (c.age / c.dur);
+      // proto-0.13 spin_double: the blades take the inner round and the outer band in turn
+      const dbl = has('spin_double');
+      const innerR = dbl && c.extras[0]?.kind === 'circle' ? c.extras[0].r * (s.r / Math.max(1, c.r0)) : s.r;
+      const pass = Math.min(c.times - 1, Math.floor(k * c.times));
+      const bladeR = dbl && pass % 2 === 0 ? innerR : s.r;
+      // proto-0.13 spin_tighten: the last round flashes brighter
+      const last = has('spin_tighten') && pass === c.times - 1 ? 1 : 0;
       for (const off of [0, Math.PI]) {
-        const a = turns * Math.PI * 2 + off;
-        ctx.strokeStyle = `rgba(${T.band}, ${0.6 * fade + 0.2})`;
-        ctx.lineWidth = 7;
+        const a = turns * Math.PI * 2 * (dbl ? 2 : 1) + off;
+        ctx.strokeStyle = `rgba(${T.band}, ${0.6 * fade + 0.2 + 0.2 * last})`;
+        ctx.lineWidth = 7 + 4 * last;
         ctx.beginPath();
-        ctx.arc(s.x, s.y, s.r - 4, a - 0.9, a);
+        ctx.arc(s.x, s.y, Math.max(0, bladeR - 4), a - 0.9, a);
         ctx.stroke();
         ctx.strokeStyle = `rgba(${T.edge}, 0.95)`;
         ctx.lineWidth = 2;
         ctx.beginPath();
-        ctx.arc(s.x, s.y, s.r, a - 0.5, a);
+        ctx.arc(s.x, s.y, Math.max(0, bladeR), a - 0.5, a);
         ctx.stroke();
       }
-      ctx.strokeStyle = `rgba(${T.edge}, ${0.35 * fade})`;
-      ctx.lineWidth = 1;
+      ctx.strokeStyle = `rgba(${T.edge}, ${0.35 * fade + 0.3 * last})`;
+      ctx.lineWidth = 1 + last;
       path(ctx, s);
       ctx.stroke();
+      if (dbl) {
+        ctx.strokeStyle = `rgba(${T.edge}, ${0.25 * fade})`;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, Math.max(0, innerR), 0, Math.PI * 2);
+        ctx.stroke();
+      }
       return;
     }
     case 'spear_barrage': {
-      if (s.kind !== 'cone') return;
       // a bright thrust line at each stab, spread over the cone
-      const n = ks.stabs!;
+      const n = c.times;
       const per = c.dur / n;
-      const f = Math.atan2(s.dy, s.dx);
       for (let i = 0; i < n; i++) {
         const age = c.age - i * per;
         if (age < 0 || age > per * 1.6) continue;
-        const a = f - s.half + ((i * 0.618) % 1) * 2 * s.half;
         const q = 1 - age / (per * 1.6);
+        let x0: number;
+        let y0: number;
+        let x1: number;
+        let y1: number;
+        if (s.kind === 'pin') {
+          // proto-0.13 barrage_point: every thrust runs into the point, from a little to either side
+          const side = (((i * 0.618) % 1) - 0.5) * 10;
+          const vx = s.tx - s.x;
+          const vy = s.ty - s.y;
+          const l = Math.hypot(vx, vy) || 1;
+          x0 = s.x + (vx / l) * 8 - (vy / l) * side;
+          y0 = s.y + (vy / l) * 8 + (vx / l) * side;
+          x1 = s.tx;
+          y1 = s.ty;
+        } else if (s.kind === 'cone') {
+          const f = Math.atan2(s.dy, s.dx) + (has('barrage_frontback') && i % 2 === 1 ? Math.PI : 0);
+          const a = f - s.half + ((i * 0.618) % 1) * 2 * s.half;
+          x0 = s.x + Math.cos(a) * 8;
+          y0 = s.y + Math.sin(a) * 8;
+          x1 = s.x + Math.cos(a) * s.r;
+          y1 = s.y + Math.sin(a) * s.r;
+        } else continue;
         ctx.strokeStyle = `rgba(${T.band}, ${0.6 * q})`;
         ctx.lineWidth = 5;
         ctx.beginPath();
-        ctx.moveTo(s.x + Math.cos(a) * 8, s.y + Math.sin(a) * 8);
-        ctx.lineTo(s.x + Math.cos(a) * s.r, s.y + Math.sin(a) * s.r);
+        ctx.moveTo(x0, y0);
+        ctx.lineTo(x1, y1);
         ctx.stroke();
         ctx.strokeStyle = `rgba(${T.edge}, ${0.95 * q})`;
         ctx.lineWidth = 1.5;
@@ -163,6 +220,12 @@ export function keyLight(ctx: CanvasRenderingContext2D, c: KeyCast) {
       ctx.lineWidth = 1.5;
       path(ctx, s);
       ctx.stroke();
+      if (s.kind === 'pin') ring(ctx, s.tx, s.ty, s.r, fade, T);
+      for (const x of c.extras) {
+        if (x.kind !== 'cone') continue;
+        path(ctx, { ...x, x: s.x, y: s.y, ...(s.kind === 'cone' ? { dx: -s.dx, dy: -s.dy } : {}) });
+        ctx.stroke();
+      }
       return;
     }
     case 'sword_pull': {
@@ -211,40 +274,139 @@ export function keyLight(ctx: CanvasRenderingContext2D, c: KeyCast) {
       return;
     }
     case 'lightning_bolt': {
-      if (s.kind !== 'circle' || c.age < ks.delay!) return;
-      const q = 1 - (c.age - ks.delay!) / (c.dur - ks.delay!);
-      // a column of light falling into the circle, then the circle's edge
-      const g = ctx.createLinearGradient(0, s.y - 90, 0, s.y);
-      g.addColorStop(0, `rgba(${T.band}, 0)`);
-      g.addColorStop(1, `rgba(${T.core}, ${0.95 * q})`);
-      ctx.fillStyle = g;
-      const w = 6 + 10 * q;
-      ctx.fillRect(s.x - w / 2, s.y - 90, w, 90);
-      ring(ctx, s.x, s.y, s.r, q, T);
+      if (s.kind !== 'circle') return;
+      // proto-0.13 bolt_pull: during the warning a rim closes in from the wider circle, the way enemies are pulled
+      const pull = has('bolt_pull') ? c.extras.find((x) => x.kind === 'circle') : undefined;
+      if (pull && pull.kind === 'circle' && c.age < ks.delay!) {
+        const w = easeOutCubic(c.age / ks.delay!);
+        rim(ctx, s.x, s.y, pull.r - (pull.r - s.r) * w, 0.7 * (1 - w) + 0.2, T);
+      }
+      if (c.age < ks.delay!) return;
+      column(ctx, s.x, s.y, s.r, 1 - (c.age - ks.delay!) / (c.dur - ks.delay!), T, c.t2 > 0 && c.age >= c.t2 ? 0.55 : 1);
+      // proto-0.13 bolt_twice: the second bolt
+      if (c.t2 > 0 && c.age >= c.t2) column(ctx, s.x, s.y, s.r, 1 - (c.age - c.t2) / Math.max(0.01, c.dur - c.t2), T, 1);
       return;
     }
-    default: {
-      // the bursts in a circle: axe_quake, frost_break, fire_seed, fire_blast
+    case 'axe_quake': {
       if (s.kind !== 'circle') return;
-      const start = ks.id === 'axe_quake' ? ks.windup! : 0;
-      if (c.age < start) {
+      if (c.age < ks.windup!) {
         // the axe rising before it comes down: a tightening rim
-        const w = c.age / start;
+        const w = c.age / ks.windup!;
         ctx.strokeStyle = `rgba(${T.edge}, ${0.3 + 0.5 * w})`;
         ctx.lineWidth = 1.5;
         path(ctx, s, 0.4 + 0.6 * w);
         ctx.stroke();
         return;
       }
-      const q = 1 - (c.age - start) / Math.max(0.01, c.dur - start);
+      // the first quake; (proto-0.13 quake_twice) a second one later, (quake_sink) in the middle only
+      const end1 = c.t2 > 0 ? c.t2 + 0.15 : c.dur;
+      if (c.age < end1) {
+        const q = Math.max(0, 1 - (c.age - ks.windup!) / Math.max(0.01, end1 - ks.windup!));
+        ring(ctx, s.x, s.y, s.r * easeOutCubic(Math.min(1, (1 - q) * 3)), q, T);
+      }
+      if (c.t2 > 0 && c.age >= c.t2) {
+        const q = 1 - (c.age - c.t2) / Math.max(0.01, c.dur - c.t2);
+        const sink = has('quake_sink') ? c.extras.find((x) => x.kind === 'circle') : undefined;
+        const r = sink && sink.kind === 'circle' ? sink.r : s.r;
+        ring(ctx, s.x, s.y, r * easeOutCubic(Math.min(1, (1 - q) * 4)), q, T);
+        for (const x of c.extras) {
+          if (x.kind !== 'line') continue;
+          ctx.strokeStyle = `rgba(${T.edge}, ${0.9 * q})`;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(x.x + x.dx * s.r * 0.6, x.y + x.dy * s.r * 0.6);
+          ctx.lineTo(x.x + x.dx * x.len, x.y + x.dy * x.len);
+          ctx.stroke();
+        }
+      }
+      return;
+    }
+    case 'frost_break': {
+      const q = fade;
+      if (s.kind === 'line') {
+        // proto-0.13 break_path: the path's edge, and (break_spike) the spike at its end
+        ctx.strokeStyle = `rgba(${T.band}, ${0.55 * q})`;
+        ctx.lineWidth = 6;
+        path(ctx, s);
+        ctx.stroke();
+        ctx.strokeStyle = `rgba(${T.edge}, ${0.95 * q})`;
+        ctx.lineWidth = 2;
+        path(ctx, s);
+        ctx.stroke();
+        const spike = has('break_spike') ? c.extras.find((x) => x.kind === 'circle') : undefined;
+        if (spike && spike.kind === 'circle') {
+          ring(ctx, spike.x, spike.y, spike.r * easeOutCubic(Math.min(1, k * 3)), q, T);
+          ctx.strokeStyle = `rgba(${T.core}, ${0.95 * q})`;
+          ctx.lineWidth = 2;
+          for (let i = 0; i < 6; i++) {
+            const a = (i / 6) * Math.PI * 2 + 0.3;
+            ctx.beginPath();
+            ctx.moveTo(spike.x + Math.cos(a) * 4, spike.y + Math.sin(a) * 4);
+            ctx.lineTo(spike.x + Math.cos(a) * spike.r * 0.8, spike.y + Math.sin(a) * spike.r * 0.8 - 6);
+            ctx.stroke();
+          }
+        }
+        return;
+      }
+      if (s.kind === 'circle') ring(ctx, s.x, s.y, s.r * easeOutCubic(Math.min(1, k * 3)), q, T);
+      return;
+    }
+    case 'fire_blast': {
+      const end1 = c.t2 > 0 ? c.t2 + 0.1 : c.dur;
+      const q = Math.max(0, 1 - c.age / end1);
+      if (s.kind === 'ring') {
+        // proto-0.13 blast_ring: both edges of the ring light up, the middle stays dark
+        ring(ctx, s.x, s.y, s.r * easeOutCubic(Math.min(1, (1 - q) * 3)), q, T, false);
+        ctx.strokeStyle = `rgba(${T.edge}, ${0.8 * q})`;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.inner, 0, Math.PI * 2);
+        ctx.stroke();
+      } else if (s.kind === 'circle' && q > 0) ring(ctx, s.x, s.y, s.r * easeOutCubic(Math.min(1, (1 - q) * 3)), q, T);
+      // proto-0.13 blast_pillar: a column of fire in the middle
+      if (c.t2 > 0 && c.age >= c.t2 && (s.kind === 'ring' || s.kind === 'circle')) {
+        const r = s.kind === 'ring' ? s.inner : s.r * 0.5;
+        column(ctx, s.x, s.y, r, 1 - (c.age - c.t2) / Math.max(0.01, c.dur - c.t2), T, 1);
+      }
+      return;
+    }
+    default: {
+      if (s.kind !== 'circle') return;
+      const q = 1 - k;
       ring(ctx, s.x, s.y, s.r * easeOutCubic(Math.min(1, (1 - q) * 3)), q, T);
       return;
     }
   }
 }
 
-/** a fast ring burst: soft band, crisp edge (= the real reach once grown), bright centre */
-function ring(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, q: number, T: { band: string; edge: string; core: string }) {
+/** a thin bright rim (the support skills' sweep, the pulls of proto-0.13) */
+function rim(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, q: number, T: Tone) {
+  ctx.strokeStyle = `rgba(${T.band}, ${0.5 * q})`;
+  ctx.lineWidth = 6;
+  ctx.beginPath();
+  ctx.arc(x, y, Math.max(0, r - 3), 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.strokeStyle = `rgba(${T.edge}, ${0.95 * q})`;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(x, y, Math.max(0, r), 0, Math.PI * 2);
+  ctx.stroke();
+}
+
+/** a column of light falling into a circle, then its edge (the lightning bolt, and the fire pillar of proto-0.13) */
+function column(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, q: number, T: Tone, edge: number) {
+  if (q <= 0) return;
+  const g = ctx.createLinearGradient(0, y - 90, 0, y);
+  g.addColorStop(0, `rgba(${T.band}, 0)`);
+  g.addColorStop(1, `rgba(${T.core}, ${0.95 * q})`);
+  ctx.fillStyle = g;
+  const w = 6 + 10 * q;
+  ctx.fillRect(x - w / 2, y - 90, w, 90);
+  ring(ctx, x, y, r, q * edge, T);
+}
+
+/** a fast ring burst: soft band, crisp edge (= the real reach once grown), bright centre (proto-0.13: or without it) */
+function ring(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, q: number, T: Tone, centre = true) {
   ctx.strokeStyle = `rgba(${T.band}, ${0.55 * q})`;
   ctx.lineWidth = 9;
   ctx.beginPath();
@@ -255,6 +417,7 @@ function ring(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, q:
   ctx.beginPath();
   ctx.arc(x, y, Math.max(0, r), 0, Math.PI * 2);
   ctx.stroke();
+  if (!centre) return;
   const g = ctx.createRadialGradient(x, y - 3, 0, x, y - 3, Math.max(10, r * 0.6));
   g.addColorStop(0, `rgba(${T.core}, ${0.85 * q})`);
   g.addColorStop(1, `rgba(${T.band}, 0)`);
