@@ -160,7 +160,7 @@ export interface Pulse {
   width: number;
   /** proto-0.7: sword: enemies hit by the return pass (proto-0.8 lightning_chain: enemies hit by the chain) */
   hit2: Set<number>;
-  /** proto-0.8: a sword attack with one pass only (sword_third's third pass, sword_wave) */
+  /** proto-0.8: a sword attack with one pass only (proto-0.12: the base sword without sword_return, and sword_wave) */
   single: boolean;
   /** proto-0.8: sword_wave: hits only beyond this distance (a band outside the sword's reach) */
   inner: number;
@@ -222,8 +222,8 @@ export function chopDirs(pu: Pulse): [number, number][] {
 }
 
 /**
- * proto-0.7: the blade's pass at the pulse's age. The base slash has one pass; the sword sweeps the arc
- * and back (pass 1 runs the other way) with a short gap between. Null during the gap.
+ * proto-0.7: the blade's pass at the pulse's age. The base slash has one pass; a two-pass sword (proto-0.12: only
+ * with sword_return) sweeps the arc and back (pass 1 runs the other way) with a short gap between. Null during the gap.
  */
 export function sweepPass(pu: Pulse): { pass: 0 | 1; k: number } | null {
   if (pu.branch !== 'sword' || pu.single) return { pass: 0, k: Math.min(1, pu.age / pu.expand) };
@@ -486,6 +486,8 @@ export class Sim {
     if (cls && weapon && (CFG.classes[cls].branches as readonly BranchId[]).includes(weapon)) {
       this.branch = weapon;
       this.ring.cooldown *= CFG.branches[weapon].cooldownScale;
+      // proto-0.12: the sword reaches a little less than the plain slash (사용자 2026-11-28 "범위를 약간 줄이면")
+      if (weapon === 'sword') this.ring.radius *= CFG.branches.sword.radiusScale;
       // proto-0.10: a mage with a weapon fires bolts instead of the ring (a mage run without one keeps the ring)
       if (this.attack === 'ring') this.attack = 'bolt';
     }
@@ -897,10 +899,11 @@ export class Sim {
     let gather = false;
     switch (pu.branch) {
       case 'sword':
-        dmg *= B.sword.damageScale * (pu.inner > 0 ? H.sword_wave.damageScale : 1);
+        dmg *= B.sword.damageScale * (pu.inner > 0 ? H.sword_wave.damageScale : 1) * (second ? H.sword_return.damageScale : 1);
         knock *= B.sword.knockbackScale;
-        // proto-0.8 sword_launch: the return pass sends them flying
-        if (second && this.has('sword_launch')) knock = H.sword_launch.knockback;
+        // proto-0.8 sword_launch: the last pass sends them flying (proto-0.12: the only pass, or the pass back with
+        // sword_return; never sword_wave's band)
+        if ((second || (pu.single && pu.inner === 0)) && this.has('sword_launch')) knock = H.sword_launch.knockback;
         break;
       case 'axe':
         dmg *= B.axe.damageScale;
@@ -969,8 +972,10 @@ export class Sim {
     const slash = this.attack === 'slash';
     const b = this.branch;
     const B = CFG.branches;
-    // proto-0.7: how long the hit front takes, per branch (sword: two passes and a gap; axe: the drop; spear: the thrust)
-    const expand = !slash ? R.expand : b === 'sword' ? 2 * S.sweep + B.sword.gap : b === 'axe' ? B.axe.drop : b === 'spear' ? B.spear.thrust : S.sweep;
+    // proto-0.7: how long the hit front takes, per branch (sword: one pass, proto-0.12 two passes and a gap with
+    // sword_return; axe: the drop; spear: the thrust)
+    const back = b === 'sword' && this.has('sword_return');
+    const expand = !slash ? R.expand : back ? 2 * S.sweep + B.sword.gap : b === 'axe' ? B.axe.drop : b === 'spear' ? B.spear.thrust : S.sweep;
     const len = b === 'axe' ? r.radius * B.axe.lengthScale : b === 'spear' ? r.radius * B.spear.lengthScale : r.radius;
     return {
       id: this.nextId++,
@@ -994,7 +999,7 @@ export class Sim {
       len,
       width: b === 'axe' ? B.axe.width : b === 'spear' ? B.spear.width : 0,
       hit2: new Set(),
-      single: false,
+      single: b === 'sword' && !back,
       inner: 0,
       spread: b === 'axe' && this.has('axe_split') ? (CFG.shapes.axe_split.angleDeg * Math.PI) / 180 : 0,
       dmgScale: 1,
@@ -1010,7 +1015,6 @@ export class Sim {
     const again = (o: Partial<Pulse>) => () => this.pulses.push(this.makePulse(p.x, p.y, p.fx, p.fy, o));
     switch (pu.branch) {
       case 'sword':
-        if (this.has('sword_third')) at(pu.expand + H.sword_third.delay, again({ single: true, expand: CFG.slash.sweep }));
         if (this.has('sword_wave')) {
           const r = pu.radius;
           at(pu.expand, again({ single: true, expand: H.sword_wave.sweep, inner: r, radius: r + H.sword_wave.reach }));

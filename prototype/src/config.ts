@@ -3,7 +3,7 @@
  * (the brief in design/concepts.json is the source of the test criteria, not this file).
  * Distances are world pixels; the view is 640x360 world pixels.
  */
-export const BUILD = 'proto-0.11';
+export const BUILD = 'proto-0.12';
 
 export const CFG = {
   runSeconds: 180,
@@ -49,8 +49,16 @@ export const CFG = {
    * Scales multiply the attack's current stats, so later upgrades still apply. Every value is an assumption.
    */
   branches: {
-    /** warrior: the blade sweeps the arc and back; enemies are barely pushed so the return pass hits them too */
-    sword: { name: '검', desc: '왕복 베기: 앞쪽을 쓸고 되돌아 한 번 더', gap: 0.08, damageScale: 0.7, knockbackScale: 0.2, cooldownScale: 1 },
+    /**
+     * warrior: the blade sweeps the arc once. proto-0.12 (사용자 2026-11-28 "검 일반공격이 2번인데 이걸 한번으로 바꾸고
+     * 범위를 약간 줄이면"): one pass instead of the arc and back, reach x radiusScale (was two passes, full reach,
+     * damageScale 0.7 a pass). The pass back is now the 넓게 cell (sword_return, `gap` before it); enemies are still
+     * barely pushed so that pass hits them too. One pass does a little less than the old two together (0.7 + 0.7): with
+     * the full 1.4 an aiming bot ended with more HP than with the old sword (16 seeds: 61 against 52; axe 43, spear 45),
+     * with 1.35 it ends a little below the axe and spear (30, 2 of 16 died; kills 681 against 691 and 685). Scratchpad
+     * swordcmp.mts.
+     */
+    sword: { name: '검', desc: '베기: 앞쪽 부채꼴을 한 번 쓴다', gap: 0.08, radiusScale: 0.9, damageScale: 1.35, knockbackScale: 0.2, cooldownScale: 1 },
     /**
      * warrior: a short, thick line right in front is chopped once; hit enemies are knocked down (stand still).
      * proto-0.11 (사용자 2026-11-28 "도끼는 너무 범위가 작아서 힘들고"): longer and wider line, a little stronger and
@@ -89,9 +97,9 @@ export const CFG = {
   tree: { statCells: 3 },
   trees: {
     sword: [
-      { name: '넓게', stat: 'range', shape: { id: 'sword_third', name: '세 번째 쓸기', desc: '왕복 뒤 한 번 더 쓴다' } },
+      { name: '넓게', stat: 'range', shape: { id: 'sword_return', name: '되돌아 쓸기', desc: '쓸고 나서 되돌아 한 번 더 쓴다' } },
       { name: '빠르게', stat: 'speed', shape: { id: 'sword_wave', name: '칼바람', desc: '쓸고 난 바깥으로 짧은 칼바람이 닿는다' } },
-      { name: '세게', stat: 'damage', shape: { id: 'sword_launch', name: '날려 보내기', desc: '되돌아 쓸 때 적을 크게 날려 보낸다' } },
+      { name: '세게', stat: 'damage', shape: { id: 'sword_launch', name: '날려 보내기', desc: '마지막으로 쓸 때 맞은 적을 크게 날려 보낸다' } },
     ],
     axe: [
       { name: '넓게', stat: 'range', shape: { id: 'axe_split', name: '갈라 찍기', desc: '찍은 줄이 양옆으로 갈라진다' } },
@@ -121,10 +129,16 @@ export const CFG = {
   },
   /** proto-0.8: what each shape cell does (names in `trees`). Every value is an assumption */
   shapes: {
-    /** a third, single pass right after the sword's two */
-    sword_third: { delay: 0.04 },
-    /** a band just outside the sword's reach, hit once as the passes end */
-    sword_wave: { reach: 18, damageScale: 0.5, sweep: 0.08 },
+    /**
+     * proto-0.12: the sword sweeps back once more after its pass (timing is branches.sword.gap). The pass back does half,
+     * so the cell adds about what the old third pass did (0.7 of the slash damage).
+     */
+    sword_return: { damageScale: 0.5 },
+    /**
+     * a band just outside the sword's reach, hit once as the passes end. proto-0.12: damageScale 0.5 -> 0.26 so the band
+     * still does what it did (0.35 of the slash damage) now that one sword pass is stronger.
+     */
+    sword_wave: { reach: 18, damageScale: 0.26, sweep: 0.08 },
     /** the return pass knocks enemies this hard instead of barely */
     sword_launch: { knockback: 320 },
     /** two more chop lines at plus and minus this angle */
