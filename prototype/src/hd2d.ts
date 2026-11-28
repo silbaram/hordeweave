@@ -452,7 +452,8 @@ export class Hd2dRenderer {
 
   draw(sim: Sim, out: CanvasRenderingContext2D, ow: number, oh: number) {
     const scale = Math.min(ow / W, oh / H);
-    const k = scale >= 1 ? Math.floor(scale) : scale;
+    // proto-0.11: fill the window (사용자 2026-11-28 "꽉 차게"); was whole multiples only, which left wide empty borders
+    const k = scale;
     const dw = W * k;
     const dh = H * k;
     const ox = Math.floor((ow - dw) / 2);
