@@ -3,7 +3,7 @@
  * (the brief in design/concepts.json is the source of the test criteria, not this file).
  * Distances are world pixels; the view is 640x360 world pixels.
  */
-export const BUILD = 'proto-0.15';
+export const BUILD = 'proto-0.16';
 
 /** proto-0.13: one change or end cell of a key skill (CFG.keySkills.cells); each cell uses some of the numbers */
 export interface KeyCellDef {
@@ -257,14 +257,17 @@ export const CFG = {
       fire_blast: {
         change: { id: 'blast_ring', name: '불 테', desc: '맞는 곳이 가운데가 빈 넓은 테로 바뀐다', outerScale: 1.4, innerScale: 0.5 },
         ends: [
-          // proto-0.15 (사용자 결정 2026-11-29 "러 불비와 메테오 이걸로 가자", 벌 러): replaces blast_chain and blast_pillar
-          // (proto-0.13/0.14, their values are in git history). blast_rain: after the ring pops, a small fireball falls where
-          // each enemy within wideScale x the ring's outer radius stood (burning ones first, then nearest the middle; at most maxDrops),
-          // the first `delay` after the pops and one every `gap`; each hits within `radius`. blast_meteor: `delay` after the
-          // pops a meteor lands in the ring's middle; radius = the hole's x min(maxSize, baseScale + sizePerPop * pops),
-          // damage = damageScale x min(maxScale, 1 + perPop * pops); knockback pushes outward
-          { id: 'blast_rain', name: '불비', desc: '테에서 터진 뒤 넓은 둘레 안의 적에게(불붙은 적 먼저) 작은 불덩이가 하나씩 떨어진다', wideScale: 1.7, delay: 0.15, gap: 0.05, maxDrops: 8, radius: 18, damageScale: 0.5 },
-          { id: 'blast_meteor', name: '메테오', desc: '테에서 터진 불이 모여 잠깐 뒤 테 가운데로 큰 메테오가 떨어져 둘레를 밀어낸다. 터진 적이 많을수록 크고 세다', delay: 0.45, baseScale: 1.6, sizePerPop: 0.12, maxSize: 2.2, damageScale: 1.8, perPop: 0.5, maxScale: 4, knockback: 130 },
+          // proto-0.15 (사용자 결정 2026-11-29 "러 불비와 메테오 이걸로 가자", 벌 러): blast_rain replaces blast_chain. blast_rain:
+          // after the ring pops, a small fireball falls where each enemy within wideScale x the ring's outer radius stood
+          // (burning ones first, then nearest the middle; at most maxDrops), the first `delay` after the pops and one every
+          // `gap`; each hits within `radius`. proto-0.16 (사용자 2026-11-29 "불비에 갯수를 좀더 늘리고"): more drops, faster
+          // and each a little weaker (before: maxDrops 8, gap 0.05, damageScale 0.5)
+          { id: 'blast_rain', name: '불비', desc: '테에서 터진 뒤 넓은 둘레 안의 적에게(불붙은 적 먼저) 작은 불덩이가 하나씩 떨어진다', wideScale: 1.7, delay: 0.15, gap: 0.035, maxDrops: 14, radius: 18, damageScale: 0.35 },
+          // proto-0.16 (사용자 2026-11-29 "메테오는 뺴고 불기둥이 좋겠어"): blast_pillar is back as in proto-0.14 (blast_meteor of
+          // proto-0.15 is gone, its values are in git history). A moment (`delay`) after the pops the fire gathers into one
+          // pillar in the middle: radius = the hole's x radiusScale, damage = damageScale x min(maxScale, 1 + perPop * pops).
+          // Retuned with the one-layer fireball bursts (proto-0.14: damageScale 1.1, perPop 0.45, radiusScale 1.45)
+          { id: 'blast_pillar', name: '불기둥', desc: '테에서 터진 불이 한가운데로 모여 불기둥으로 크게 터진다', delay: 0.25, damageScale: 1.8, perPop: 0.5, maxScale: 4, knockback: 90, radiusScale: 1.6 },
         ],
       },
       lightning_bolt: {

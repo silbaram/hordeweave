@@ -129,9 +129,8 @@ export interface KeyCast {
   /** proto-0.13: spins or stabs it makes in all, and the age of its second strike (0 without one) */
   times: number;
   t2: number;
-  /** proto-0.15 blast_rain: where and when each small fireball falls; blast_meteor: the meteor's radius */
+  /** proto-0.15 blast_rain: where and when each small fireball falls */
   drops?: { x: number; y: number; t: number; r: number; done: boolean }[];
-  big?: number;
 }
 /** proto-0.9: a key skill use in the run log: how long after it was ready, and what it hit */
 export interface KeyLog { t: number; slot: 0 | 1; skill: string; waited: number; x: number; y: number; hits: number; kills: number }
@@ -1530,9 +1529,9 @@ export class Sim {
         }
         break;
       case 'fire_blast':
-        // proto-0.15 blast_rain: the wide circle the small fireballs fall in; blast_meteor: where the meteor lands (at its smallest)
+        // proto-0.15 blast_rain: the wide circle the small fireballs fall in; (proto-0.16) blast_pillar: where the pillar rises
         if (end === 'blast_rain' && s.kind === 'ring') out.push({ kind: 'circle', x: s.x, y: s.y, r: s.r * this.cell('blast_rain').wideScale });
-        if (end === 'blast_meteor' && s.kind === 'ring') out.push({ kind: 'circle', x: s.x, y: s.y, r: s.inner * this.cell('blast_meteor').baseScale });
+        if (end === 'blast_pillar' && s.kind === 'ring') out.push({ kind: 'circle', x: s.x, y: s.y, r: s.inner * this.cell('blast_pillar').radiusScale });
         break;
       case 'lightning_bolt':
         if (s.kind !== 'circle') break;
@@ -1649,8 +1648,8 @@ export class Sim {
             ? ks.delay! + (this.hasCell('bolt_twice') ? this.cell('bolt_twice').gap : 0) + 0.35
             : ks.id === 'shout' || ks.id === 'drain'
               ? 0.45
-              : ks.id === 'fire_blast' && this.hasCell('blast_meteor')
-                ? this.cell('blast_meteor').delay + 0.4
+              : ks.id === 'fire_blast' && this.hasCell('blast_pillar')
+                ? this.cell('blast_pillar').delay + 0.35
               : ks.id === 'fire_blast' && this.hasCell('blast_rain')
                 ? this.cell('blast_rain').delay + this.cell('blast_rain').gap * this.cell('blast_rain').maxDrops + 0.3
                 : ks.id === 'frost_break' && this.hasCell('break_block')
@@ -1675,8 +1674,8 @@ export class Sim {
         ? ks.windup! + twice
         : ks.id === 'lightning_bolt' && this.hasCell('bolt_twice')
           ? ks.delay! + this.cell('bolt_twice').gap
-          : ks.id === 'fire_blast' && this.hasCell('blast_meteor')
-            ? this.cell('blast_meteor').delay
+          : ks.id === 'fire_blast' && this.hasCell('blast_pillar')
+            ? this.cell('blast_pillar').delay
             : ks.id === 'frost_break' && this.hasCell('break_block')
               ? this.cell('break_block').delay
               : 0;
@@ -1841,15 +1840,16 @@ export class Sim {
         return;
       }
       case 'fire_blast': {
-        const meteor = this.hasCell('blast_meteor') ? this.cell('blast_meteor') : null;
+        const pillar = this.hasCell('blast_pillar') ? this.cell('blast_pillar') : null;
         const rain = this.hasCell('blast_rain') ? this.cell('blast_rain') : null;
-        // proto-0.15 blast_meteor: a moment later a meteor lands in the ring's middle, bigger and harder the more popped
-        if (meteor && c.n === 1 && c.age >= meteor.delay) {
+        // proto-0.13 blast_pillar (back in proto-0.16): a moment later the fire that popped gathers into one pillar in the middle
+        if (pillar && c.n === 1 && c.age >= pillar.delay) {
           c.n = 2;
-          const area: KeyShape = { kind: 'circle', x: s.x, y: s.y, r: c.big ?? 0 };
-          const scale = meteor.damageScale * Math.min(meteor.maxScale, 1 + meteor.perPop * c.pops);
-          for (const e of this.enemies) if (e.hp > 0 && this.inShape(e, area)) this.keyHit(c, e, scale, meteor.knockback, area);
-          this.emit({ kind: 'burst', x: s.x, y: s.y, r: area.r, tone: 'fire' });
+          const inner = (s.kind === 'ring' ? s.inner : ks.radius! * 0.5) * pillar.radiusScale;
+          const area: KeyShape = { kind: 'circle', x: s.x, y: s.y, r: inner };
+          const scale = pillar.damageScale * Math.min(pillar.maxScale, 1 + pillar.perPop * c.pops);
+          for (const e of this.enemies) if (e.hp > 0 && this.inShape(e, area)) this.keyHit(c, e, scale, pillar.knockback, area);
+          this.emit({ kind: 'burst', x: s.x, y: s.y, r: inner, tone: 'fire' });
           return;
         }
         // proto-0.15 blast_rain: the small fireballs fall one after another where their burning enemies stood
@@ -1882,7 +1882,6 @@ export class Sim {
           for (const e of this.enemies) if (e.hp > 0 && Math.hypot(e.x - x, e.y - y) <= reach) this.keyHit(c, e, ks.popScale!, ks.popKnockback!, from);
           this.emit({ kind: 'burst', x, y, r, tone: 'fire' });
         }
-        if (meteor && s.kind === 'ring') c.big = s.inner * Math.min(meteor.maxSize, meteor.baseScale + meteor.sizePerPop * c.pops);
         if (rain && s.kind === 'ring') {
           // the enemies still standing in the wide circle after the pops: the burning ones first, then nearest the middle
           const wide = s.r * rain.wideScale;
