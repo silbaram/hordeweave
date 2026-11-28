@@ -3,7 +3,7 @@
  * (the brief in design/concepts.json is the source of the test criteria, not this file).
  * Distances are world pixels; the view is 640x360 world pixels.
  */
-export const BUILD = 'proto-0.17';
+export const BUILD = 'proto-0.18';
 
 /** proto-0.13: one change or end cell of a key skill (CFG.keySkills.cells); each cell uses some of the numbers */
 export interface KeyCellDef {
@@ -111,7 +111,16 @@ export const CFG = {
    * harder, vit (체력) adds `vitHp` to max health (and heals as much), agi (민첩) makes the walk `agiPerPoint` faster.
    * The basic attack line is one fork: one of the weapon's three shape cells (the stat cells are gone). All assumptions.
    */
-  stats: { pointsPerLevel: 3, mainPerPoint: 0.1, vitHp: 5, agiPerPoint: 0.01 },
+  // proto-0.18 (사용자 2026-11-29 "1렙에 능력치 포인트 1개랑 힘, 지력 퍼센트가 너무 높아 작게하자"): before pointsPerLevel 3, mainPerPoint 0.1
+  // with one point a level each point counts more for 체력 and 민첩 (before vitHp 5, agiPerPoint 0.01)
+  stats: { pointsPerLevel: 1, mainPerPoint: 0.07, vitHp: 12, agiPerPoint: 0.02 },
+  /**
+   * proto-0.18 (사용자 2026-11-29 "기본 공격 갈림이 1렙 부터가 이나리 레벨제한을 두는게 좋겠어 마우스우클릭, q 스킬도"): the level
+   * from which each growth cell can be taken in a run with a weapon. basic: the basic attack fork. key[slot] = [open,
+   * change, end] for 우클릭 (0) and Q (1). In these runs the Q lock by points in the tree (keySkills.unlockPoints) gives
+   * way to its level. All assumptions
+   */
+  growGates: { basic: 5, key: [[2, 4, 6], [3, 5, 7]] as [number, number, number][] },
   /** proto-0.8 to 0.16: stat cells per branch before its shape cell (kept for runs that still use the old tree) */
   tree: { statCells: 3 },
   trees: {

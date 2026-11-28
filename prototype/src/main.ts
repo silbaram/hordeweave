@@ -500,7 +500,7 @@ function drawHud(u: number, ox: number, oy: number, w: number) {
       const storing = sim.boosted && sim.boost.store && !sim.boost.fired;
       const on = storing ? ` · 모음 ${sim.boost.count} · 큰 탄 ${Math.ceil(sim.boost.until - sim.t)}초` : ` · 켜짐 +${Math.round(sim.boost.bonus * 100)}%`;
       const support = slot === 1 && open ? (sim.boosted ? on : ` · 모인 적 ${sim.supportCount}`) : '';
-      const state = open ? support : sim.keyLocked(slot) ? ' · 잠김' : ' · 트리에서 열기';
+      const state = open ? support : sim.grows ? (sim.keyLocked(slot) ? ` · Lv ${CFG.growGates.key[slot][0]}부터` : ' · Tab에서 열기') : sim.keyLocked(slot) ? ' · 잠김' : ' · 트리에서 열기';
       text(`${label}${state}`, x, y - 9 * u, 8.5 * u, ready ? '#ffe9a8' : '#8d99b8', 'left', 700);
     });
     if (!bot) text('T 스킬 켜고 끄기 · G 무적', ox + w - 10 * u, oy + 340 * u, 7.5 * u, '#8d99b8', 'right', 600);
@@ -678,13 +678,15 @@ function drawGrow(u: number, ox: number, oy: number, w: number) {
   panel(bx, y, bw, ch);
   const picked = sim.basicPick;
   const canSkill = sim.skillPoints > 0;
+  // proto-0.18: the fork opens from its level
+  const basicOpen = sim.level >= CFG.growGates.basic;
   text('기본 공격 갈림', bx + 10 * u, y + 14 * u, 11 * u, '#bff4ff', 'left', 800);
-  text('셋 중 하나', bx + bw - 10 * u, y + 14 * u, 8 * u, '#9aa6c4', 'right', 600);
+  text(basicOpen ? '셋 중 하나' : `Lv ${CFG.growGates.basic}부터`, bx + bw - 10 * u, y + 14 * u, 8 * u, basicOpen ? '#9aa6c4' : '#ffb27a', 'right', 700);
   CFG.trees[sim.branch!].forEach((br, i) => {
     const ry = y + (28 + i * 60) * u;
     const taken = picked === i;
     const closed = picked >= 0 && !taken;
-    const pick = picked < 0 && canSkill;
+    const pick = picked < 0 && canSkill && basicOpen;
     ctx.strokeStyle = taken ? 'rgba(159, 240, 176, 0.8)' : pick ? 'rgba(255, 233, 168, 0.8)' : 'rgba(111, 122, 153, 0.5)';
     ctx.lineWidth = 1;
     ctx.strokeRect(bx + 6 * u, ry, bw - 12 * u, 54 * u);
@@ -697,7 +699,7 @@ function drawGrow(u: number, ox: number, oy: number, w: number) {
   });
   // the key skill lines
   drawKeyColumn(u, bx + bw + gap, y, kcw, ch, canSkill);
-  text('숫자나 클릭으로 스킬 칸 · Z X C나 클릭으로 능력치 · 갈림과 끝 칸은 하나를 찍으면 나머지가 닫힘', ox + w / 2, oy + 304 * u, 8.5 * u, '#9aa6c4', 'center', 500);
+  text('숫자나 클릭으로 스킬 칸 · Z X C나 클릭으로 능력치 · 칸마다 찍을 수 있는 레벨이 있음 · 갈림과 끝 칸은 하나를 찍으면 나머지가 닫힘', ox + w / 2, oy + 304 * u, 8.5 * u, '#9aa6c4', 'center', 500);
 }
 
 /** the key skill column (proto-0.9, cells proto-0.13): drawn on the old tree screen and (proto-0.17) the growth window */
@@ -712,9 +714,12 @@ function drawKeyColumn(u: number, kx: number, y: number, kcw: number, ch: number
     const next = sim.keyNext(slot);
     const cells = sim.keyCellsOf(slot);
     panel(kx, ky, kcw, half);
-    if (pickable && ((next === 'open' && !locked) || next === 'change')) cardRects.push({ x: kx, y: ky, w: kcw, h: half * 0.55, kind: KEY_PICKS[slot] });
+    // proto-0.18: in a run with a weapon each cell has a level from which it can be taken
+    const G = sim.grows ? CFG.growGates.key[slot] : null;
+    const lv = (n: number) => sim.level >= n;
+    if (pickable && ((next === 'open' && !locked) || (next === 'change' && (!G || lv(G[1]))))) cardRects.push({ x: kx, y: ky, w: kcw, h: half * 0.55, kind: KEY_PICKS[slot] });
     text(`[${4 + slot}] ${skill.key} ${skill.name}`, kx + 8 * u, ky + 12 * u, 10 * u, open ? '#9ff0b0' : locked ? '#8d99b8' : '#ffd9a0', 'left', 800);
-    const state = open ? '● 열림' : locked ? `○ ${sim.treePoints}/${CFG.keySkills.unlockPoints}칸 뒤 열림` : '▶ 찍으면 열림';
+    const state = open ? '● 열림' : locked ? (G ? `○ Lv ${G[0]}부터` : `○ ${sim.treePoints}/${CFG.keySkills.unlockPoints}칸 뒤 열림`) : '▶ 찍으면 열림';
     text(state, kx + kcw - 8 * u, ky + 12 * u, 7.5 * u, open ? '#9ff0b0' : locked ? '#6f7a99' : '#ffe9a8', 'right', 700);
     if (!open) {
       wrap(skill.desc, kcw - 16 * u, 7.5 * u).slice(0, 2).forEach((line, j) => text(line, kx + 8 * u, ky + (25 + j * 9.5) * u, 7.5 * u, locked ? '#6f7a99' : '#cbd6ee', 'left', 500));
@@ -723,10 +728,10 @@ function drawKeyColumn(u: number, kx: number, y: number, kcw: number, ch: number
     // the change cell
     const cy = ky + (open ? 27 : 47) * u;
     const cDone = sim.keyChange[slot];
-    const cNext = next === 'change';
+    const cNext = next === 'change' && (!G || lv(G[1]));
     const cMark = cDone ? '●' : cNext ? '▶' : '○';
     const cColor = cDone ? '#9ff0b0' : cNext ? '#ffe9a8' : '#6f7a99';
-    text(`${cMark} ${cells.change.name}${cNext ? ` [${4 + slot}]` : ''}`, kx + 8 * u, cy, 8.5 * u, cColor, 'left', 800);
+    text(`${cMark} ${cells.change.name}${cNext ? ` [${4 + slot}]` : ''}${G && !cDone && !lv(G[1]) ? ` · Lv ${G[1]}부터` : ''}`, kx + 8 * u, cy, 8.5 * u, cColor, 'left', 800);
     if (open) wrap(cells.change.desc, kcw - 24 * u, 7 * u).slice(0, 2).forEach((line, j) => text(line, kx + 16 * u, cy + (10 + j * 8.5) * u, 7 * u, cDone || cNext ? '#cbd6ee' : '#6f7a99', 'left', 500));
     // the two end cells: 퍼뜨리기 and 모으기, one of the two
     const ew = (kcw - 22 * u) / 2;
@@ -736,7 +741,7 @@ function drawKeyColumn(u: number, kx: number, y: number, kcw: number, ch: number
       const ex = kx + 8 * u + e * (ew + 6 * u);
       const taken = sim.keyEnd[slot] === e;
       const closed = sim.keyEnd[slot] >= 0 && !taken;
-      const pick = next === 'end' && pickable;
+      const pick = next === 'end' && pickable && (!G || lv(G[2]));
       ctx.strokeStyle = taken ? 'rgba(159, 240, 176, 0.8)' : pick ? 'rgba(255, 233, 168, 0.8)' : 'rgba(111, 122, 153, 0.5)';
       ctx.lineWidth = 1;
       ctx.strokeRect(ex, ey, ew, eh);
@@ -744,7 +749,7 @@ function drawKeyColumn(u: number, kx: number, y: number, kcw: number, ch: number
       const mark = taken ? '●' : closed ? '✕' : pick ? '▶' : '○';
       const color = taken ? '#9ff0b0' : pick ? '#ffe9a8' : '#6f7a99';
       text(`${mark} ${pick ? `[${6 + slot * 2 + e}] ` : ''}${d.name}`, ex + 4 * u, ey + 9 * u, 7.5 * u, color, 'left', 800);
-      text(`${e === 0 ? '퍼뜨리기' : '모으기'}${closed ? ' · 닫힘' : ''}`, ex + 4 * u, ey + 17.5 * u, 6.5 * u, closed ? '#555e7a' : '#9aa6c4', 'left', 600);
+      text(`${e === 0 ? '퍼뜨리기' : '모으기'}${closed ? ' · 닫힘' : G && !taken && !lv(G[2]) ? ` · Lv ${G[2]}부터` : ''}`, ex + 4 * u, ey + 17.5 * u, 6.5 * u, closed ? '#555e7a' : '#9aa6c4', 'left', 600);
       if (open) wrap(d.desc, ew - 8 * u, 6.5 * u).slice(0, 3).forEach((line, j) => text(line, ex + 4 * u, ey + (25.5 + j * 7) * u, 6.5 * u, closed ? '#555e7a' : taken || pick ? '#cbd6ee' : '#7f8aa8', 'left', 500));
     });
   });

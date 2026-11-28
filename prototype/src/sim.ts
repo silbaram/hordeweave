@@ -548,9 +548,24 @@ export class Sim {
     return this.tree.reduce((a, b) => a + b, 0) + key;
   }
 
-  /** proto-0.9: slot 1 (Q) opens only once enough points are in the tree */
+  /** proto-0.9: slot 1 (Q) opens only once enough points are in the tree. proto-0.18: in a run with a weapon, a slot opens from its level */
   keyLocked(slot: number): boolean {
+    if (this.grows) return !this.keyOpen[slot] && this.level < CFG.growGates.key[slot][0];
     return slot === 1 && !this.keyOpen[1] && this.treePoints < CFG.keySkills.unlockPoints;
+  }
+
+  /** proto-0.18: the level from which this growth cell can be taken (the next cell of a key skill line for a key pick); 0 if none */
+  levelGate(kind: Pick): number {
+    if (!this.grows) return 0;
+    const G = CFG.growGates;
+    if (isTree(kind)) return G.basic;
+    if (isKey(kind)) {
+      const s = KEY_PICKS.indexOf(kind);
+      const next = this.keyNext(s);
+      return next === 'open' ? G.key[s][0] : next === 'change' ? G.key[s][1] : G.key[s][2];
+    }
+    if (isEnd(kind)) return G.key[END_PICKS.indexOf(kind) >> 1][2];
+    return 0;
   }
 
   /** proto-0.9: the slot is open, cooled down, and the caster is on the ground */
@@ -779,6 +794,8 @@ export class Sim {
    */
   spendSkill(kind: Pick): boolean {
     if (!this.grows || this.skillPoints <= 0) return false;
+    // proto-0.18: not before its level
+    if (this.level < this.levelGate(kind)) return false;
     let ok = false;
     if (isKey(kind)) {
       const s = KEY_PICKS.indexOf(kind);
@@ -820,7 +837,7 @@ export class Sim {
   private botSpend() {
     while (this.statPoints > 0) this.spendStat(STAT_KEYS[(this.stats.main + this.stats.vit + this.stats.agi) % 3]);
     while (this.skillPoints > 0) {
-      const can = (k: Pick) => (isTree(k) ? this.basicPick < 0 : this.keyNext(KEY_PICKS.indexOf(k as KeyPick)) === 'open' && !this.keyLocked(KEY_PICKS.indexOf(k as KeyPick)));
+      const can = (k: Pick) => this.level >= this.levelGate(k) && (isTree(k) ? this.basicPick < 0 : this.keyNext(KEY_PICKS.indexOf(k as KeyPick)) === 'open' && !this.keyLocked(KEY_PICKS.indexOf(k as KeyPick)));
       const k = [TREE_PICKS[(this.seed - 1) % 3], KEY_PICKS[0], KEY_PICKS[1]].find(can);
       if (!k || !this.spendSkill(k)) break;
     }
