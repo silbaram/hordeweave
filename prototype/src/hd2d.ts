@@ -10,6 +10,7 @@ import { CFG } from './config';
 import { hash2, Rng } from './rng';
 import { BurstTone, easeOutCubic, Sim } from './sim';
 import { BURST_TONES, burstRing, markerOpts, ringTint, slashCore, slashFloor, slashLight, slashLit, slashMarker, statusTint, tinted, zapLine } from './slashdraw';
+import { keyFloor, keyLight, keyMarkers } from './keydraw';
 import { buildSprites, Sprite, Sprites } from './sprites';
 
 /**
@@ -554,6 +555,8 @@ export class Hd2dRenderer {
       f.fillRect(lx - 2.5, ly - 0.5, 5, 1);
       f.fillRect(lx - 0.5, ly - 2.5, 1, 5);
     }
+    // proto-0.9: where the ready key skills would strike
+    keyMarkers(f, sim, 1.2);
     f.setLineDash([]);
     f.setTransform(1, 0, 0, 1, 0, 0);
     f.drawImage(this.frameMask, 0, 0);
@@ -604,6 +607,11 @@ export class Hd2dRenderer {
         circle(l, pu.x, pu.y, pu.radius * 0.6);
         l.stroke();
       }
+    }
+    // proto-0.9: key skills landing
+    for (const c of sim.casts) {
+      keyFloor(l, c, 1.2);
+      keyLight(l, c);
     }
     for (const bu of this.bursts) {
       const a = 1 - bu.age / bu.max;

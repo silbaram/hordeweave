@@ -17,10 +17,70 @@ export type BranchId = 'sword' | 'axe' | 'spear' | 'frost' | 'fire' | 'lightning
 /** proto-0.8: a level-up of a class run with a weapon spends its point on the next cell of tree branch 0, 1 or 2 */
 export type TreePick = 'tree0' | 'tree1' | 'tree2';
 export const TREE_PICKS: TreePick[] = ['tree0', 'tree1', 'tree2'];
-/** what a level-up card offers: an upgrade, (proto-0.7) a branch, or (proto-0.8) a tree branch */
-export type Pick = UpgradeKind | BranchId | TreePick;
+/** proto-0.9: a level-up of a class run with a weapon can instead open key skill slot 0 (right mouse) or 1 (Q) */
+export type KeyPick = 'key0' | 'key1';
+export const KEY_PICKS: KeyPick[] = ['key0', 'key1'];
+/** what a level-up card offers: an upgrade, (proto-0.7) a branch, (proto-0.8) a tree branch, or (proto-0.9) a key skill */
+export type Pick = UpgradeKind | BranchId | TreePick | KeyPick;
 export const isTree = (k: Pick): k is TreePick => (TREE_PICKS as string[]).includes(k);
-export const isBranch = (k: Pick): k is BranchId => !(UPGRADES as string[]).includes(k) && !isTree(k);
+export const isKey = (k: Pick): k is KeyPick => (KEY_PICKS as string[]).includes(k);
+export const isBranch = (k: Pick): k is BranchId => !(UPGRADES as string[]).includes(k) && !isTree(k) && !isKey(k);
+/** proto-0.9: one weapon's key skill as set in the config (CFG.keySkills); each skill uses some of the numbers */
+export interface KeySkill {
+  id: string;
+  key: string;
+  name: string;
+  desc: string;
+  cooldown: number;
+  damageScale: number;
+  radius?: number;
+  arcDeg?: number;
+  reach?: number;
+  length?: number;
+  width?: number;
+  pullTo?: number;
+  knockback?: number;
+  spins?: number;
+  stabs?: number;
+  duration?: number;
+  fly?: number;
+  thrust?: number;
+  windup?: number;
+  delay?: number;
+  stun?: number;
+  downedScale?: number;
+  push?: number;
+  freeze?: number;
+  frozenScale?: number;
+  burn?: number;
+  burningScale?: number;
+  popRadius?: number;
+  popScale?: number;
+  popKnockback?: number;
+  mark?: number;
+  pull?: number;
+}
+/** proto-0.9: the area a key skill strikes (also drawn as its marker before it is used) */
+export type KeyShape =
+  | { kind: 'cone'; x: number; y: number; dx: number; dy: number; r: number; half: number }
+  | { kind: 'line'; x: number; y: number; dx: number; dy: number; len: number; width: number }
+  | { kind: 'circle'; x: number; y: number; r: number };
+/** proto-0.9: one use of a key skill, alive while it plays out (drawn by the views) */
+export interface KeyCast {
+  skill: KeySkill;
+  slot: 0 | 1;
+  weapon: BranchId;
+  shape: KeyShape;
+  age: number;
+  dur: number;
+  /** enemies already hit (by the current spin or stab for the repeating ones) */
+  hit: Set<number>;
+  /** spins or stabs done, or 1 once a one-off effect has landed */
+  n: number;
+  log: KeyLog;
+}
+/** proto-0.9: a key skill use in the run log: how long after it was ready, and what it hit */
+export interface KeyLog { t: number; slot: 0 | 1; skill: string; waited: number; x: number; y: number; hits: number; kills: number }
 /** proto-0.8: cells in one tree branch: the stat cells, then the shape cell */
 export const branchCells = () => CFG.tree.statCells + 1;
 
@@ -31,6 +91,8 @@ export interface Input {
   special: boolean;
   /** proto-0.6: the mouse pointer in world coordinates (absent for bots and before the mouse moves) */
   aim?: { x: number; y: number };
+  /** proto-0.9: key skill slots 0 (right mouse) and 1 (Q), true only on the step the key was pressed */
+  keys?: [boolean, boolean];
 }
 export const NO_INPUT: Input = { x: 0, y: 0, special: false };
 
@@ -50,6 +112,8 @@ export interface Enemy {
   frozen: number;
   /** proto-0.7: seconds left burning (fire); dying while burning bursts */
   burn: number;
+  /** proto-0.9: seconds left on the lightning mark (the next ring also strikes and pulls it) */
+  mark: number;
 }
 export interface Gem {
   id: number;
@@ -219,6 +283,9 @@ export interface RunLog {
   /** proto-0.8: cells taken in each tree branch, and the shape cells taken */
   tree?: number[];
   shapes?: string[];
+  /** proto-0.9: key skill slots opened in the tree, and every key skill use */
+  keyOpen?: boolean[];
+  keys?: KeyLog[];
 }
 
 const r1 = (v: number) => Math.round(v * 10) / 10;
@@ -266,9 +333,40 @@ export class Sim {
   private shatterQueue: { x: number; y: number }[] = [];
   private spreadAcc = 0;
 
+  /** proto-0.9: key skill slots (0: right mouse, 1: Q): opened in the tree, seconds of cooldown left, time it became ready */
+  keyOpen = [false, false];
+  keyCd = [0, 0];
+  private keyReadyAt = [0, 0];
+  /** proto-0.9: key skills playing out now */
+  casts: KeyCast[] = [];
+  /** proto-0.9: the mouse pointer this step for any class (key skills aim with it), null without one */
+  pointer: { x: number; y: number } | null = null;
+  /** proto-0.9: which lightning mark cast marked each enemy (its log counts what the ring then kills) */
+  private markLogs = new Map<number, KeyLog>();
+
   /** proto-0.8: the shape cell is taken */
   has(id: string): boolean {
     return this.shapes.has(id);
+  }
+
+  /** proto-0.9: the weapon's two key skills (a class run with a weapon), else null */
+  get keySkills(): readonly [KeySkill, KeySkill] | null {
+    return this.cls && this.branch ? (CFG.keySkills[this.branch] as unknown as [KeySkill, KeySkill]) : null;
+  }
+
+  /** proto-0.9: points spent in the tree so far (stat and shape cells and opened key skills) */
+  get treePoints(): number {
+    return this.tree.reduce((a, b) => a + b, 0) + this.keyOpen.filter(Boolean).length;
+  }
+
+  /** proto-0.9: slot 1 (Q) opens only once enough points are in the tree */
+  keyLocked(slot: number): boolean {
+    return slot === 1 && !this.keyOpen[1] && this.treePoints < CFG.keySkills.unlockPoints;
+  }
+
+  /** proto-0.9: the slot is open, cooled down, and the caster is on the ground */
+  keyReady(slot: number): boolean {
+    return this.keyOpen[slot] && this.keyCd[slot] <= 0 && !this.player.jump;
   }
   level = 1;
   xp = 0;
@@ -350,6 +448,7 @@ export class Sim {
     if (this.over || this.pendingLevelUps > 0) return;
     this.t += dt;
     this.updatePlayer(dt, input);
+    if (this.keySkills) this.updateKeys(dt, input);
     this.updateRing(dt);
     this.spawn(dt);
     this.updateEnemies(dt);
@@ -359,38 +458,61 @@ export class Sim {
     else if (this.t >= CFG.runSeconds) this.finish('clear');
   }
 
-  /** proto-0.8: the run spends level-ups on the weapon's tree (a class run with a weapon, while a cell is left) */
+  /**
+   * proto-0.8: the run spends level-ups on the weapon's tree (a class run with a weapon, while a cell is left).
+   * proto-0.9: the two key skill cells count as cells of the tree.
+   */
   get usesTree(): boolean {
-    return this.cls !== null && this.branch !== null && this.tree.some((n) => n < branchCells());
+    return this.cls !== null && this.branch !== null && (this.tree.some((n) => n < branchCells()) || this.keyOpen.some((o) => !o));
   }
 
-  /** what the pending level-up offers, in card order: the three tree branches, or the three upgrades */
+  /** what the pending level-up offers, in card order: the three tree branches and (proto-0.9) the two key skills, or the three upgrades */
   offer(): readonly Pick[] {
-    return this.usesTree ? TREE_PICKS : UPGRADES;
+    return this.usesTree ? [...TREE_PICKS, ...KEY_PICKS] : UPGRADES;
+  }
+
+  /** proto-0.9: opens a key skill slot, ready at once */
+  private openKey(slot: number) {
+    this.keyOpen[slot] = true;
+    this.keyCd[slot] = 0;
+    this.keyReadyAt[slot] = this.t;
+    this.log.keyOpen = [...this.keyOpen];
   }
 
   /**
    * Takes the pending level-up. A tree pick takes the next cell of that branch (ignored if the branch is
    * full). An upgrade kind from a bot that only knows upgrades takes the branch in the same card position,
-   * or the next one with room.
+   * or the next one with room (proto-0.9: and once every branch is full, the next key skill it can open).
+   * proto-0.9: a key pick opens that key skill (ignored if it is open or still locked).
    */
   choose(kind: Pick) {
     if (this.pendingLevelUps <= 0 || isBranch(kind)) return;
     let picked: Pick = kind;
-    if (this.usesTree) {
+    if (this.usesTree && isKey(kind)) {
+      const s = KEY_PICKS.indexOf(kind);
+      if (this.keyOpen[s] || this.keyLocked(s)) return;
+      this.openKey(s);
+    } else if (this.usesTree) {
       const cells = branchCells();
-      let i = isTree(kind) ? TREE_PICKS.indexOf(kind) : Math.max(0, UPGRADES.indexOf(kind));
+      let i = isTree(kind) ? TREE_PICKS.indexOf(kind) : Math.max(0, UPGRADES.indexOf(kind as UpgradeKind));
       if (isTree(kind) && this.tree[i] >= cells) return;
       for (let n = 0; n < 3 && this.tree[i] >= cells; n++) i = (i + 1) % 3;
-      const br = CFG.trees[this.branch!][i];
-      const cell = this.tree[i]++;
-      if (cell < CFG.tree.statCells) this.upgrade(br.stat as UpgradeKind);
-      else this.shapes.add(br.shape.id);
-      this.log.tree = [...this.tree];
-      if (this.shapes.size) this.log.shapes = [...this.shapes];
-      picked = TREE_PICKS[i];
+      if (this.tree[i] >= cells) {
+        const s = this.keyOpen.findIndex((o, j) => !o && !this.keyLocked(j));
+        if (s < 0) return;
+        this.openKey(s);
+        picked = KEY_PICKS[s];
+      } else {
+        const br = CFG.trees[this.branch!][i];
+        const cell = this.tree[i]++;
+        if (cell < CFG.tree.statCells) this.upgrade(br.stat as UpgradeKind);
+        else this.shapes.add(br.shape.id);
+        this.log.tree = [...this.tree];
+        if (this.shapes.size) this.log.shapes = [...this.shapes];
+        picked = TREE_PICKS[i];
+      }
     } else {
-      if (isTree(kind)) return;
+      if (isTree(kind) || isKey(kind)) return;
       this.upgrade(kind);
     }
     const open = this.log.levelups.find((l) => l.choice === null);
@@ -442,6 +564,7 @@ export class Sim {
       iy /= len;
     }
     this.aim = this.aimByPointer && input.aim ? input.aim : null;
+    this.pointer = input.aim ?? null;
     if (p.jump) {
       const j = p.jump;
       j.age += dt;
@@ -594,6 +717,7 @@ export class Sim {
       // the ring flashes at its centre; the slash's light is drawn at the blade instead
       if (!slash) this.emit({ kind: 'fire', x: p.x, y: p.y });
       if (this.shapes.size > 0) this.followUps(pu);
+      if (this.markLogs.size > 0 && this.branch === 'lightning') this.strikeMarks(pu);
     }
     const er = CFG.enemy.radius;
     for (const pu of this.pulses) {
@@ -832,6 +956,287 @@ export class Sim {
     if (this.enemies.some((e) => e.hp <= 0)) this.enemies = this.enemies.filter((e) => e.hp > 0);
   }
 
+  // ---------- proto-0.9: key skills (systems.json key_skill)
+
+  /** unit direction from the caster toward the pointer (the facing without a pointer) */
+  private keyDir(): [number, number] {
+    const p = this.player;
+    if (this.pointer) {
+      const vx = this.pointer.x - p.x;
+      const vy = this.pointer.y - p.y;
+      const l = Math.hypot(vx, vy);
+      if (l > 1) return [vx / l, vy / l];
+    }
+    return [p.fx, p.fy];
+  }
+
+  /** the pointer, pulled in to `reach` from the caster (without a pointer: defaultReach along the facing) */
+  private keyPoint(reach: number): [number, number] {
+    const p = this.player;
+    if (this.pointer) {
+      const vx = this.pointer.x - p.x;
+      const vy = this.pointer.y - p.y;
+      const l = Math.hypot(vx, vy);
+      const k = l > reach ? reach / l : 1;
+      return [p.x + vx * k, p.y + vy * k];
+    }
+    const d = Math.min(reach, CFG.keySkills.defaultReach);
+    return [p.x + p.fx * d, p.y + p.fy * d];
+  }
+
+  /** where the key skill in this slot would strike if used now (its marker shows the same area) */
+  keyShape(slot: number): KeyShape | null {
+    const ks = this.keySkills?.[slot];
+    if (!ks) return null;
+    const p = this.player;
+    const [dx, dy] = this.keyDir();
+    switch (ks.id) {
+      case 'sword_pull':
+      case 'spear_barrage':
+        return { kind: 'cone', x: p.x, y: p.y, dx, dy, r: ks.radius!, half: (ks.arcDeg! * Math.PI) / 360 };
+      case 'axe_throw':
+      case 'spear_hook':
+      case 'frost_lance':
+      case 'lightning_mark':
+        return { kind: 'line', x: p.x, y: p.y, dx, dy, len: ks.length!, width: ks.width! };
+      case 'fire_seed':
+      case 'fire_blast':
+      case 'lightning_bolt': {
+        const [x, y] = this.keyPoint(ks.reach!);
+        return { kind: 'circle', x, y, r: ks.radius! };
+      }
+      default:
+        // sword_spin, axe_quake, frost_break: around the caster
+        return { kind: 'circle', x: p.x, y: p.y, r: ks.radius! };
+    }
+  }
+
+  /** an enemy is inside the shape (a line only up to `upto` of its length), widened by the enemy's size */
+  private inShape(e: Enemy, s: KeyShape, upto = 1): boolean {
+    const er = CFG.enemy.radius;
+    const ex = e.x - s.x;
+    const ey = e.y - s.y;
+    if (s.kind === 'circle') return Math.hypot(ex, ey) <= s.r + er;
+    if (s.kind === 'line') {
+      const a = s.dx * ex + s.dy * ey;
+      return a >= -er && a <= s.len * upto + er && Math.abs(s.dx * ey - s.dy * ex) <= s.width / 2 + er;
+    }
+    const d = Math.hypot(ex, ey);
+    if (d > s.r + er) return false;
+    if (d < er) return true;
+    const rel = Math.atan2(s.dx * ey - s.dy * ex, s.dx * ex + s.dy * ey);
+    return Math.abs(rel) <= s.half + Math.asin(Math.min(1, er / d));
+  }
+
+  /** cooldowns, presses, and the casts playing out */
+  private updateKeys(dt: number, input: Input) {
+    for (let s = 0; s < 2; s++) {
+      if (!this.keyOpen[s] || this.keyCd[s] <= 0) continue;
+      this.keyCd[s] -= dt;
+      if (this.keyCd[s] <= 0) {
+        this.keyCd[s] = 0;
+        this.keyReadyAt[s] = this.t;
+      }
+    }
+    if (input.keys) for (let s = 0; s < 2; s++) if (input.keys[s] && this.keyReady(s)) this.cast(s as 0 | 1);
+    if (this.casts.length === 0) return;
+    for (const c of this.casts) {
+      c.age += dt;
+      this.playCast(c);
+    }
+    this.casts = this.casts.filter((c) => c.age < c.dur);
+    this.resolveBursts();
+    if (this.enemies.some((e) => e.hp <= 0)) this.enemies = this.enemies.filter((e) => e.hp > 0);
+  }
+
+  private cast(slot: 0 | 1) {
+    const ks = this.keySkills![slot];
+    const shape = this.keyShape(slot)!;
+    this.keyCd[slot] = ks.cooldown;
+    const log: KeyLog = { t: r3(this.t), slot, skill: ks.id, waited: r3(this.t - this.keyReadyAt[slot]), x: r1(shape.x), y: r1(shape.y), hits: 0, kills: 0 };
+    (this.log.keys ??= []).push(log);
+    const dur =
+      ks.id === 'sword_spin' || ks.id === 'spear_barrage'
+        ? ks.duration!
+        : ks.id === 'axe_throw'
+          ? 2 * ks.fly!
+          : ks.id === 'frost_lance'
+            ? ks.fly! + 0.15
+            : ks.id === 'axe_quake'
+              ? ks.windup! + 0.35
+              : ks.id === 'spear_hook'
+                ? ks.thrust! + 0.2
+                : ks.id === 'lightning_bolt'
+                  ? ks.delay! + 0.35
+                  : 0.35;
+    const c: KeyCast = { skill: ks, slot, weapon: this.branch!, shape, age: 0, dur, hit: new Set(), n: 0, log };
+    this.casts.push(c);
+    this.playCast(c);
+  }
+
+  /** one hit of a key skill; counts it in the cast's log */
+  private keyHit(c: KeyCast, e: Enemy, dmgScale: number, knock: number, from = c.shape): boolean {
+    c.log.hits++;
+    const killed = this.damageEnemy(e, from.x, from.y, this.ring.damage * dmgScale, knock);
+    if (killed) c.log.kills++;
+    return killed;
+  }
+
+  /** sets an enemy moving toward (tx, ty) so its knockback carries it about there (knockback decays at 7/s) */
+  private pullTo(e: Enemy, tx: number, ty: number) {
+    e.kx = 7 * (tx - e.x);
+    e.ky = 7 * (ty - e.y);
+  }
+
+  /** what a cast does at its current age */
+  private playCast(c: KeyCast) {
+    const ks = c.skill;
+    const s = c.shape;
+    const p = this.player;
+    const once = () => (c.n === 0 ? ((c.n = 1), true) : false);
+    switch (ks.id) {
+      case 'sword_pull': {
+        if (!once()) return;
+        if (s.kind !== 'cone') return;
+        const tx = s.x + s.dx * ks.pullTo!;
+        const ty = s.y + s.dy * ks.pullTo!;
+        for (const e of this.enemies) {
+          if (e.hp <= 0 || !this.inShape(e, s)) continue;
+          if (!this.keyHit(c, e, ks.damageScale, 0)) this.pullTo(e, tx, ty);
+        }
+        return;
+      }
+      case 'sword_spin':
+      case 'spear_barrage': {
+        // the spin follows the warrior; the stabs stay where they were aimed
+        if (ks.id === 'sword_spin') {
+          s.x = p.x;
+          s.y = p.y;
+        }
+        const times = ks.id === 'sword_spin' ? ks.spins! : ks.stabs!;
+        const due = Math.min(times, Math.floor((c.age / c.dur) * times) + 1);
+        while (c.n < due) {
+          c.n++;
+          for (const e of this.enemies) if (e.hp > 0 && this.inShape(e, s)) this.keyHit(c, e, ks.damageScale, ks.knockback!);
+        }
+        return;
+      }
+      case 'axe_throw':
+      case 'frost_lance': {
+        // the head flies out along the line and hits what it passes (the axe then flies back, hitting nothing)
+        if (s.kind !== 'line') return;
+        const k = Math.min(1, c.age / ks.fly!);
+        for (const e of this.enemies) {
+          if (e.hp <= 0 || c.hit.has(e.id) || !this.inShape(e, s, k)) continue;
+          c.hit.add(e.id);
+          if (ks.id === 'axe_throw') {
+            if (!this.keyHit(c, e, ks.damageScale, 0)) e.stun = Math.max(e.stun, ks.stun!);
+          } else if (!this.keyHit(c, e, ks.damageScale, 0)) {
+            e.kx += s.dx * ks.push!;
+            e.ky += s.dy * ks.push!;
+            e.stun = Math.max(e.stun, ks.freeze!);
+            e.frozen = Math.max(e.frozen, ks.freeze!);
+          }
+        }
+        return;
+      }
+      case 'axe_quake': {
+        if (c.age < ks.windup! || !once()) return;
+        for (const e of this.enemies) {
+          if (e.hp <= 0 || !this.inShape(e, s)) continue;
+          this.keyHit(c, e, ks.damageScale * (e.stun > 0 ? ks.downedScale! : 1), 0);
+        }
+        return;
+      }
+      case 'spear_hook': {
+        if (c.age < ks.thrust! || !once()) return;
+        if (s.kind !== 'line') return;
+        const tx = s.x + s.dx * ks.pullTo!;
+        const ty = s.y + s.dy * ks.pullTo!;
+        for (const e of this.enemies) {
+          if (e.hp <= 0 || !this.inShape(e, s)) continue;
+          if (!this.keyHit(c, e, ks.damageScale, 0)) this.pullTo(e, tx, ty);
+        }
+        return;
+      }
+      case 'frost_break': {
+        if (!once()) return;
+        for (const e of this.enemies) {
+          if (e.hp <= 0 || !this.inShape(e, s)) continue;
+          const frozen = e.frozen > 0;
+          if (frozen) this.emit({ kind: 'burst', x: e.x, y: e.y, r: 14, tone: 'ice' });
+          if (!this.keyHit(c, e, frozen ? ks.frozenScale! : ks.damageScale, 0) && frozen) {
+            e.frozen = 0;
+            e.stun = 0;
+          }
+        }
+        return;
+      }
+      case 'fire_seed': {
+        if (!once()) return;
+        for (const e of this.enemies) {
+          if (e.hp <= 0 || !this.inShape(e, s)) continue;
+          e.burn = Math.max(e.burn, ks.burn!);
+          this.keyHit(c, e, ks.damageScale, 0);
+        }
+        return;
+      }
+      case 'fire_blast': {
+        if (!once()) return;
+        const pops: [number, number][] = [];
+        for (const e of this.enemies) {
+          if (e.hp <= 0 || !this.inShape(e, s)) continue;
+          const burning = e.burn > 0;
+          if (burning) {
+            // its own pop replaces the burning-death burst
+            e.burn = 0;
+            pops.push([e.x, e.y]);
+          }
+          this.keyHit(c, e, burning ? ks.burningScale! : ks.damageScale, 0);
+        }
+        for (const [x, y] of pops) {
+          const reach = ks.popRadius! + CFG.enemy.radius;
+          for (const e of this.enemies) {
+            if (e.hp <= 0 || Math.hypot(e.x - x, e.y - y) > reach) continue;
+            this.keyHit(c, e, ks.popScale!, ks.popKnockback!, { kind: 'circle', x, y, r: ks.popRadius! });
+          }
+          this.emit({ kind: 'burst', x, y, r: ks.popRadius!, tone: 'fire' });
+        }
+        return;
+      }
+      case 'lightning_mark': {
+        if (!once()) return;
+        for (const e of this.enemies) {
+          if (e.hp <= 0 || !this.inShape(e, s)) continue;
+          e.mark = ks.mark!;
+          this.markLogs.set(e.id, c.log);
+          c.log.hits++;
+        }
+        return;
+      }
+      case 'lightning_bolt': {
+        if (c.age < ks.delay! || !once()) return;
+        for (const e of this.enemies) if (e.hp > 0 && this.inShape(e, s)) this.keyHit(c, e, ks.damageScale, ks.knockback!);
+        if (s.kind === 'circle') this.emit({ kind: 'shock', x: s.x, y: s.y, r: s.r });
+        return;
+      }
+    }
+  }
+
+  /** proto-0.9 lightning_mark: a lightning ring also strikes every marked enemy and pulls it toward its centre; marks are used up */
+  private strikeMarks(pu: Pulse) {
+    const ks = CFG.keySkills.lightning[0];
+    for (const e of this.enemies) {
+      if (e.hp <= 0 || e.mark <= 0) continue;
+      const log = this.markLogs.get(e.id);
+      e.mark = 0;
+      this.emit({ kind: 'zap', x: pu.x, y: pu.y, tx: e.x, ty: e.y });
+      const d = Math.hypot(e.x - pu.x, e.y - pu.y);
+      if (this.damageEnemy(e, pu.x, pu.y, this.ring.damage * ks.damageScale, -7 * ks.pull! * d) && log) log.kills++;
+    }
+    this.markLogs.clear();
+  }
+
   /** proto-0.8: burning enemies take damage over time (fire_dot) and set touching enemies alight (fire_spread) */
   private updateBurning(dt: number) {
     const H = CFG.shapes;
@@ -956,6 +1361,7 @@ export class Sim {
           stun: 0,
           frozen: 0,
           burn: 0,
+          mark: 0,
         });
       }
       this.spawnAcc -= n;
@@ -985,6 +1391,10 @@ export class Sim {
       e.stun = Math.max(0, e.stun - dt);
       e.frozen = Math.max(0, e.frozen - dt);
       e.burn = Math.max(0, e.burn - dt);
+      if (e.mark > 0) {
+        e.mark = Math.max(0, e.mark - dt);
+        if (e.mark <= 0) this.markLogs.delete(e.id);
+      }
       e.x += ((dx / d) * chase + e.kx) * dt;
       e.y += ((dy / d) * chase + e.ky) * dt;
       e.kx *= decay;

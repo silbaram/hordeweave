@@ -2,6 +2,7 @@ import { CFG } from './config';
 import { hash2, Rng } from './rng';
 import { BurstTone, easeOutCubic, Sim } from './sim';
 import { burstRing, markerOpts, ringTint, slashFloor, slashLight, slashMarker, statusTint, tinted, zapLine } from './slashdraw';
+import { keyFloor, keyLight, keyMarkers } from './keydraw';
 import { buildSprites, Sprite, Sprites } from './sprites';
 
 const W = CFG.view.w;
@@ -290,6 +291,8 @@ export class Renderer {
         s.stroke();
       }
     }
+    // proto-0.9: key skills landing
+    for (const c of sim.casts) keyFloor(s, c);
     for (const bu of this.bursts) {
       if (bu.kind !== 'shock') continue;
       // floor flash under the shockwave
@@ -339,6 +342,8 @@ export class Renderer {
       s.fillRect(Math.round(lx - 2), Math.round(ly), 5, 1);
       s.fillRect(Math.round(lx), Math.round(ly - 2), 1, 5);
     }
+    // proto-0.9: where the ready key skills would strike
+    keyMarkers(s, sim);
     s.setLineDash([]);
 
     // ---- gems
@@ -407,6 +412,7 @@ export class Renderer {
       circle(l, pu.x, pu.y, r);
       l.stroke();
     }
+    for (const c of sim.casts) keyLight(l, c);
     for (const bu of this.bursts) {
       const a = 1 - bu.age / bu.max;
       if (bu.kind === 'hit') {

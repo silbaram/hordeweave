@@ -268,6 +268,8 @@ export function statusTint(e: Enemy): string | null {
   if (e.frozen > 0) return 'rgba(180, 236, 255, 0.7)';
   if (e.burn > 0) return Math.floor(e.phase * 12) % 2 ? 'rgba(255, 120, 40, 0.55)' : 'rgba(255, 175, 60, 0.45)';
   if (e.stun > 0) return 'rgba(236, 236, 246, 0.5)';
+  // proto-0.9: the lightning mark (the next ring strikes and pulls it), a slow yellow blink
+  if (e.mark > 0) return Math.floor(e.phase * 4) % 2 ? 'rgba(255, 230, 90, 0.6)' : 'rgba(255, 245, 170, 0.4)';
   return null;
 }
 

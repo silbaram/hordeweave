@@ -3,7 +3,7 @@
  * (the brief in design/concepts.json is the source of the test criteria, not this file).
  * Distances are world pixels; the view is 640x360 world pixels.
  */
-export const BUILD = 'proto-0.8';
+export const BUILD = 'proto-0.9';
 
 export const CFG = {
   runSeconds: 180,
@@ -140,6 +140,42 @@ export const CFG = {
     lightning_chain: { link: 22, damageScale: 0.5 },
     /** pulled enemies stand still for this long */
     lightning_stun: { stun: 0.5 },
+  },
+  /**
+   * proto-0.9: key skills (design/content/skills.md 고른 것 '키 스킬', systems.json key_skill). Each weapon has two:
+   * slot 0 on the right mouse button (sets the crowd up), slot 1 on Q (bursts it). A class run with a weapon opens
+   * them in the tree: slot 0 from the first point, slot 1 once `unlockPoints` points are in the tree. Damage scales
+   * multiply the auto attack's current damage. `reach` caps how far from the caster a point-aimed circle lands.
+   * Distances are world px, times are seconds. Every value is an assumption to be tuned by play.
+   */
+  keySkills: {
+    unlockPoints: 3,
+    /** where a skill lands for a caster without a pointer (bots): this far along the facing */
+    defaultReach: 90,
+    sword: [
+      { id: 'sword_pull', key: '우클릭', name: '휘감기', desc: '앞 부채꼴의 적을 바로 앞으로 끌어온다', cooldown: 6, radius: 96, arcDeg: 140, pullTo: 22, damageScale: 0.3 },
+      { id: 'sword_spin', key: 'Q', name: '회오리', desc: '제자리에서 돌며 둘레를 여러 번 벤다', cooldown: 10, radius: 58, spins: 3, duration: 0.9, damageScale: 1, knockback: 20 },
+    ],
+    axe: [
+      { id: 'axe_throw', key: '우클릭', name: '던지기', desc: '마우스 쪽 줄로 도끼를 던져 맞은 적을 쓰러뜨린다', cooldown: 6, length: 120, width: 18, fly: 0.22, damageScale: 1, stun: 1.4 },
+      { id: 'axe_quake', key: 'Q', name: '땅 쪼개기', desc: '둘레 땅을 쪼갠다. 쓰러진 적은 훨씬 크게 다친다', cooldown: 10, radius: 72, windup: 0.15, damageScale: 1.4, downedScale: 3 },
+    ],
+    spear: [
+      { id: 'spear_hook', key: '우클릭', name: '꿰어 끌기', desc: '마우스 쪽 한 줄을 꿰어 바로 앞으로 끌어온다', cooldown: 6, length: 72, width: 16, thrust: 0.1, pullTo: 18, damageScale: 0.5 },
+      { id: 'spear_barrage', key: 'Q', name: '창 소나기', desc: '앞 부채꼴을 여러 번 빠르게 찌른다', cooldown: 10, radius: 84, arcDeg: 100, stabs: 6, duration: 0.6, damageScale: 0.6, knockback: 30 },
+    ],
+    frost: [
+      { id: 'frost_lance', key: '우클릭', name: '얼음 창', desc: '마우스 쪽 줄로 날아가 꿰뚫은 적을 밀어 한 줄로 얼린다', cooldown: 6, length: 150, width: 16, fly: 0.25, damageScale: 0.6, push: 170, freeze: 1.6 },
+      { id: 'frost_break', key: 'Q', name: '얼음 깨기', desc: '둘레의 얼어 있는 적을 한꺼번에 깨뜨린다', cooldown: 10, radius: 92, damageScale: 0.4, frozenScale: 3.2 },
+    ],
+    fire: [
+      { id: 'fire_seed', key: '우클릭', name: '불씨 뿌리기', desc: '마우스 자리 원 안의 적에 불을 붙인다', cooldown: 6, radius: 42, reach: 150, burn: 4, damageScale: 0.3 },
+      { id: 'fire_blast', key: 'Q', name: '불꽃 터뜨리기', desc: '마우스 자리 원 안의 불붙은 적을 한꺼번에 터뜨린다', cooldown: 10, radius: 62, reach: 150, damageScale: 0.4, burningScale: 3, popRadius: 24, popScale: 0.6, popKnockback: 110 },
+    ],
+    lightning: [
+      { id: 'lightning_mark', key: '우클릭', name: '번개 표식', desc: '마우스 쪽 줄 위 적에 표식. 다음 고리 때 함께 맞고 끌려온다', cooldown: 6, length: 160, width: 18, mark: 6, damageScale: 1, pull: 0.7 },
+      { id: 'lightning_bolt', key: 'Q', name: '벼락', desc: '마우스 자리에 잠깐 뒤 큰 벼락이 떨어진다', cooldown: 10, radius: 46, reach: 160, delay: 0.5, damageScale: 3, knockback: 40 },
+    ],
   },
   enemy: {
     speed: 50,
