@@ -3,7 +3,7 @@
  * (the brief in design/concepts.json is the source of the test criteria, not this file).
  * Distances are world pixels; the view is 640x360 world pixels.
  */
-export const BUILD = 'proto-0.13';
+export const BUILD = 'proto-0.14';
 
 /** proto-0.13: one change or end cell of a key skill (CFG.keySkills.cells); each cell uses some of the numbers */
 export interface KeyCellDef {
@@ -243,15 +243,25 @@ export const CFG = {
       frost_break: {
         change: { id: 'break_path', name: '얼음 길', desc: '원이 마우스 쪽으로 닿는 거리 끝까지 긴 길이 되어 화살이 지나간 줄에 언 적을 한 번에 깬다', start: 16, widthScale: 1.1, tail: 0.4 },
         ends: [
-          { id: 'break_spread', name: '번지는 깨짐', desc: '깨진 적에서 얼음 조각이 튀어 곁의 적을 맞히고, 곁에 언 적은 이어 깨진다(한 겹만)', link: 34, damageScale: 0.8, shardScale: 0.45 },
-          { id: 'break_spike', name: '얼음 송곳', desc: '마우스 자리에 송곳이 솟아 그 둘레 적을 크게 깨고(얼지 않은 적도), 길 위 나머지는 약하게 깬다', radius: 34, spikeScale: 1.5, unfrozenScale: 0.15, restScale: 0.55 },
+          // proto-0.14 (사용자 결정 2026-11-29 "이대로", 정할 것 '끝 칸 다시 잡기'): replaces break_spread and break_spike.
+          // bandScale: the band's width over the path's; freeze: seconds the band's enemies stay frozen; arrowScale: the
+          // next ice arrow to hit one of them hits this much harder, once (it shatters).
+          // break_block: pull toward the point; radius of the block; delay before it breaks; its damage multiplies the
+          // frozen break (frozenScale) by damageScale * min(maxScale, 1 + perEnemy * enemies in the block)
+          { id: 'break_band', name: '서리 번짐', desc: '길 양옆 넓은 띠 안의 적이 한꺼번에 얼고 조금 다친다. 띠에서 언 적은 다음 얼음 화살에 깨진다', bandScale: 2.6, freeze: 2.2, damageScale: 0.7, arrowScale: 3 },
+          { id: 'break_block', name: '얼음 덩이', desc: '길 위의 적이 마우스 자리로 끌려와 한 덩이로 얼고, 잠깐 뒤 덩이가 깨지며 크게 친다. 덩이에 든 적이 많을수록 세다', pull: 0.55, radius: 30, delay: 0.45, damageScale: 0.35, perEnemy: 0.12, maxScale: 2.5 },
         ],
       },
       fire_blast: {
         change: { id: 'blast_ring', name: '불 테', desc: '맞는 곳이 가운데가 빈 넓은 테로 바뀐다', outerScale: 1.4, innerScale: 0.5 },
         ends: [
-          { id: 'blast_chain', name: '이어 터짐', desc: '터진 불이 곁의 적에게 옮겨붙고, 이미 불붙어 있던 적은 이어 터진다(한 겹만)', link: 36, damageScale: 1.3 },
-          { id: 'blast_pillar', name: '불기둥', desc: '테에서 터진 불이 한가운데로 모여 불기둥으로 크게 터진다', delay: 0.25, damageScale: 0.5, perPop: 0.3, maxScale: 4, knockback: 90 },
+          // proto-0.14 (정할 것 '끝 칸 다시 잡기'): stronger and drawn bigger, shapes kept. Before: chain link 36,
+          // damageScale 1.3, pops as before; pillar damageScale 0.5, perPop 0.3, the pillar as wide as the ring's hole.
+          // popDamage: every pop of a cast with the chain hits this much harder
+          // popSize: every pop of a cast with the chain is this much bigger (the chained ones stay smaller than the first);
+          // radiusScale: the pillar's radius over the ring's hole
+          { id: 'blast_chain', name: '이어 터짐', desc: '터진 불이 곁의 적에게 옮겨붙고, 이미 불붙어 있던 적은 이어 터진다(한 겹만)', link: 48, damageScale: 1.8, popSize: 1.3, popDamage: 2 },
+          { id: 'blast_pillar', name: '불기둥', desc: '테에서 터진 불이 한가운데로 모여 불기둥으로 크게 터진다', delay: 0.25, damageScale: 1.1, perPop: 0.45, maxScale: 4, knockback: 90, radiusScale: 1.45 },
         ],
       },
       lightning_bolt: {
@@ -272,7 +282,9 @@ export const CFG = {
         change: { id: 'drain_slow', name: '들이켜 늦추기', desc: '켤 때 센 둘레 적이 잠깐 느려진다', slow: 2, speedScale: 0.5 },
         ends: [
           { id: 'drain_split', name: '갈라지는 탄', desc: '켜 있는 동안 마법 탄이 처음 맞은 적에서 양옆 두 갈래로 한 번 갈라진다', angleDeg: 35, reachScale: 0.55, damageScale: 0.5 },
-          { id: 'drain_store', name: '모아 쏘기', desc: '켜 있는 동안 탄이 빨라지지 않고, 끝날 때 모은 만큼 큰 탄 하나가 마우스 쪽으로 나간다', damageScale: 2.5, sizeScale: 2, burstScale: 1.8 },
+          // proto-0.14 (정할 것 '끝 칸 다시 잡기'): the same rule, shown: an orb by the mage grows while it gathers, the
+          // Q slot shows how many it gathered, and the big bolt and its burst are bigger (before: sizeScale 2, burstScale 1.8)
+          { id: 'drain_store', name: '모아 쏘기', desc: '켜 있는 동안 탄이 빨라지지 않고 마법사 곁에 구슬이 모인다. 끝날 때 모은 만큼 큰 탄 하나가 마우스 쪽으로 나간다', damageScale: 2.5, sizeScale: 2, burstScale: 1.8 },
         ],
       },
     } as Record<string, { change: KeyCellDef; ends: [KeyCellDef, KeyCellDef] }>,

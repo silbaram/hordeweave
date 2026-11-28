@@ -71,16 +71,18 @@ export function boltLight(ctx: CanvasRenderingContext2D, b: Bolt) {
     return;
   }
   if (b.doneAt >= 0) return;
+  // proto-0.14 drain_store: the big bolt is drawn as much bigger as it is
+  const big = b.scale ?? 1;
   const hx = b.x + b.dx * b.dist;
   const hy = b.y + b.dy * b.dist - 4;
-  const tail = Math.min(b.dist, b.weapon === 'fire' ? 16 : 22);
+  const tail = Math.min(b.dist, (b.weapon === 'fire' ? 16 : 22) * big);
   ctx.strokeStyle = `rgba(${T.band}, 0.55)`;
   ctx.lineWidth = b.size * 1.2;
   ctx.beginPath();
   ctx.moveTo(hx - b.dx * tail, hy - b.dy * tail);
   ctx.lineTo(hx, hy);
   ctx.stroke();
-  const r = b.weapon === 'fire' ? 7 : 5;
+  const r = (b.weapon === 'fire' ? 7 : 5) * big;
   const g = ctx.createRadialGradient(hx, hy, 0, hx, hy, r);
   g.addColorStop(0, `rgba(${T.core}, 0.95)`);
   g.addColorStop(1, `rgba(${T.band}, 0)`);
@@ -106,4 +108,24 @@ export function boostMark(ctx: CanvasRenderingContext2D, sim: Sim) {
   ctx.ellipse(p.x, p.y - 1, 11, 5, 0, turn, turn + Math.PI * 2 * Math.max(0.15, k));
   ctx.stroke();
   ctx.setLineDash([]);
+  // proto-0.14 drain_store: a small orb above the mage grows while it gathers (bigger the more it counted)
+  if (sim.boost.store && !sim.boost.fired) {
+    const W = TONE[sim.branch ?? sim.cls] ?? T;
+    const full = Math.min(1, sim.boost.bonus / (sim.keySkills?.[1].maxBonus ?? 1));
+    const r = 2.5 + 6 * (1 - k) * (0.35 + 0.65 * full);
+    const oy = p.y - 22;
+    const g = ctx.createRadialGradient(p.x, oy, 0, p.x, oy, r * 1.8);
+    g.addColorStop(0, `rgba(${W.core}, 0.95)`);
+    g.addColorStop(0.5, `rgba(${W.band}, 0.6)`);
+    g.addColorStop(1, `rgba(${W.band}, 0)`);
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(p.x, oy, r * 1.8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = `rgba(${W.edge}, 0.8)`;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(p.x, oy, r, 0, Math.PI * 2);
+    ctx.stroke();
+  }
 }

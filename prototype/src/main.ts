@@ -394,7 +394,7 @@ function render() {
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     const cxm = ox + w / 2;
     text('HORDEWEAVE', cxm, oy + 70 * u, 34 * u, '#bff4ff', 'center', 800);
-    text('키 스킬 바꾸는 칸 해 보기(트리 4·5로 찍고 끝 칸은 6~9) · 우클릭 무기 공격 · Q 직업 보조 · 넓은 야외 전장(설원)', cxm, oy + 98 * u, 11 * u, '#cbd6ee', 'center', 500);
+    text('끝 칸 다시 잡기 해 보기(냉기 서리 번짐·얼음 덩이, 불 이어 터짐·불기둥, 모아 쏘기) · 트리 4·5와 6~9 · 넓은 야외 전장(설원)', cxm, oy + 98 * u, 11 * u, '#cbd6ee', 'center', 500);
     const done = runsDone();
     CLASSES.forEach((c, i) => {
       const y = oy + (128 + i * 26) * u;
@@ -464,7 +464,10 @@ function drawHud(u: number, ox: number, oy: number, w: number) {
       bar(x, y, 80 * u, 8 * u, k, ready ? '#ffd27a' : '#7a6440');
       const label = `${skill.key} ${skill.name}`;
       // proto-0.10: the support skill shows how many it would count now, or how strong it is while on
-      const support = slot === 1 && open ? (sim.boosted ? ` · 켜짐 +${Math.round(sim.boost.bonus * 100)}%` : ` · 모인 적 ${sim.supportCount}`) : '';
+      // proto-0.14 drain_store: how many it gathered and when the big bolt goes
+      const storing = sim.boosted && sim.boost.store && !sim.boost.fired;
+      const on = storing ? ` · 모음 ${sim.boost.count} · 큰 탄 ${Math.ceil(sim.boost.until - sim.t)}초` : ` · 켜짐 +${Math.round(sim.boost.bonus * 100)}%`;
+      const support = slot === 1 && open ? (sim.boosted ? on : ` · 모인 적 ${sim.supportCount}`) : '';
       const state = open ? support : sim.keyLocked(slot) ? ' · 잠김' : ' · 트리에서 열기';
       text(`${label}${state}`, x, y - 9 * u, 8.5 * u, ready ? '#ffe9a8' : '#8d99b8', 'left', 700);
     });

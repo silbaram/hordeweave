@@ -111,7 +111,10 @@ export function keyFloor(ctx: CanvasRenderingContext2D, c: KeyCast, strength = 1
   // proto-0.13: the back cone of barrage_frontback, and the cracks of quake_crack once the second quake lands
   for (const x of c.extras) {
     const crack = ks.id === 'axe_quake' && x.kind === 'line';
-    if (!(ks.id === 'spear_barrage' && x.kind === 'cone') && !(crack && c.age >= c.t2)) continue;
+    // proto-0.14 break_band: the wide band that freezes, fainter than the path
+    const band = ks.id === 'frost_break' && x.kind === 'line';
+    if (!(ks.id === 'spear_barrage' && x.kind === 'cone') && !(crack && c.age >= c.t2) && !band) continue;
+    if (band) ctx.fillStyle = `rgba(${T.band}, ${0.14 * fade * strength})`;
     path(ctx, x);
     ctx.fill();
   }
@@ -324,27 +327,62 @@ export function keyLight(ctx: CanvasRenderingContext2D, c: KeyCast) {
     case 'frost_break': {
       const q = fade;
       if (s.kind === 'line') {
-        // proto-0.13 break_path: the path's edge, and (break_spike) the spike at its end
-        ctx.strokeStyle = `rgba(${T.band}, ${0.55 * q})`;
+        // proto-0.14 break_block: the path flashes as it pulls, a block of ice grows at the point, then breaks apart
+        const block = has('break_block') ? c.extras.find((x) => x.kind === 'circle') : undefined;
+        const pull = block ? Math.max(0, 1 - c.age / Math.max(0.01, c.t2)) : q;
+        // proto-0.13 break_path: the path's edge
+        ctx.strokeStyle = `rgba(${T.band}, ${0.55 * pull})`;
         ctx.lineWidth = 6;
         path(ctx, s);
         ctx.stroke();
-        ctx.strokeStyle = `rgba(${T.edge}, ${0.95 * q})`;
+        ctx.strokeStyle = `rgba(${T.edge}, ${0.95 * pull})`;
         ctx.lineWidth = 2;
         path(ctx, s);
         ctx.stroke();
-        const spike = has('break_spike') ? c.extras.find((x) => x.kind === 'circle') : undefined;
-        if (spike && spike.kind === 'circle') {
-          ring(ctx, spike.x, spike.y, spike.r * easeOutCubic(Math.min(1, k * 3)), q, T);
-          ctx.strokeStyle = `rgba(${T.core}, ${0.95 * q})`;
-          ctx.lineWidth = 2;
-          for (let i = 0; i < 6; i++) {
-            const a = (i / 6) * Math.PI * 2 + 0.3;
+        if (block && block.kind === 'circle') {
+          if (c.age < c.t2) {
+            const g = easeOutCubic(Math.min(1, c.age / Math.max(0.01, c.t2)));
+            const r = block.r * (0.35 + 0.65 * g);
+            ctx.fillStyle = `rgba(${T.band}, ${0.22 + 0.3 * g})`;
             ctx.beginPath();
-            ctx.moveTo(spike.x + Math.cos(a) * 4, spike.y + Math.sin(a) * 4);
-            ctx.lineTo(spike.x + Math.cos(a) * spike.r * 0.8, spike.y + Math.sin(a) * spike.r * 0.8 - 6);
+            ctx.arc(block.x, block.y, r, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = `rgba(${T.edge}, ${0.55 + 0.4 * g})`;
+            ctx.lineWidth = 2;
             ctx.stroke();
+            // facets of the block
+            ctx.strokeStyle = `rgba(${T.core}, ${0.35 + 0.4 * g})`;
+            ctx.lineWidth = 1;
+            for (let i = 0; i < 5; i++) {
+              const a = (i / 5) * Math.PI * 2 + 0.5;
+              ctx.beginPath();
+              ctx.moveTo(block.x, block.y - 2);
+              ctx.lineTo(block.x + Math.cos(a) * r * 0.85, block.y + Math.sin(a) * r * 0.85 - 2);
+              ctx.stroke();
+            }
+          } else {
+            const q2 = Math.max(0, 1 - (c.age - c.t2) / Math.max(0.01, c.dur - c.t2));
+            ring(ctx, block.x, block.y, block.r * (1 + 0.35 * (1 - q2)), q2, T);
+            // shards flying out of the broken block
+            ctx.strokeStyle = `rgba(${T.core}, ${0.95 * q2})`;
+            ctx.lineWidth = 2;
+            const out = block.r * (0.9 + 0.7 * (1 - q2));
+            for (let i = 0; i < 8; i++) {
+              const a = (i / 8) * Math.PI * 2 + 0.2;
+              ctx.beginPath();
+              ctx.moveTo(block.x + Math.cos(a) * out * 0.6, block.y + Math.sin(a) * out * 0.6 - 3);
+              ctx.lineTo(block.x + Math.cos(a) * out, block.y + Math.sin(a) * out - 3);
+              ctx.stroke();
+            }
           }
+        }
+        // proto-0.14 break_band: the edges of the wide band that froze
+        const band = has('break_band') ? c.extras.find((x) => x.kind === 'line') : undefined;
+        if (band) {
+          ctx.strokeStyle = `rgba(${T.edge}, ${0.75 * q})`;
+          ctx.lineWidth = 1.5;
+          path(ctx, band);
+          ctx.stroke();
         }
         return;
       }
@@ -363,10 +401,11 @@ export function keyLight(ctx: CanvasRenderingContext2D, c: KeyCast) {
         ctx.arc(s.x, s.y, s.inner, 0, Math.PI * 2);
         ctx.stroke();
       } else if (s.kind === 'circle' && q > 0) ring(ctx, s.x, s.y, s.r * easeOutCubic(Math.min(1, (1 - q) * 3)), q, T);
-      // proto-0.13 blast_pillar: a column of fire in the middle
+      // proto-0.13 blast_pillar: a column of fire in the middle (proto-0.14: wider and taller, as wide as it hits)
       if (c.t2 > 0 && c.age >= c.t2 && (s.kind === 'ring' || s.kind === 'circle')) {
-        const r = s.kind === 'ring' ? s.inner : s.r * 0.5;
-        column(ctx, s.x, s.y, r, 1 - (c.age - c.t2) / Math.max(0.01, c.dur - c.t2), T, 1);
+        const at = c.extras.find((x) => x.kind === 'circle');
+        const r = at && at.kind === 'circle' ? at.r : s.kind === 'ring' ? s.inner : s.r * 0.5;
+        column(ctx, s.x, s.y, r, 1 - (c.age - c.t2) / Math.max(0.01, c.dur - c.t2), T, 1, 2);
       }
       return;
     }
@@ -394,14 +433,15 @@ function rim(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, q: 
 }
 
 /** a column of light falling into a circle, then its edge (the lightning bolt, and the fire pillar of proto-0.13) */
-function column(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, q: number, T: Tone, edge: number) {
+function column(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, q: number, T: Tone, edge: number, size = 1) {
   if (q <= 0) return;
-  const g = ctx.createLinearGradient(0, y - 90, 0, y);
+  const h = 90 * (1 + 0.4 * (size - 1));
+  const g = ctx.createLinearGradient(0, y - h, 0, y);
   g.addColorStop(0, `rgba(${T.band}, 0)`);
   g.addColorStop(1, `rgba(${T.core}, ${0.95 * q})`);
   ctx.fillStyle = g;
-  const w = 6 + 10 * q;
-  ctx.fillRect(x - w / 2, y - 90, w, 90);
+  const w = (6 + 10 * q) * size;
+  ctx.fillRect(x - w / 2, y - h, w, h);
   ring(ctx, x, y, r, q * edge, T);
 }
 

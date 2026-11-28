@@ -167,6 +167,8 @@ export interface Enemy {
   mark: number;
   /** proto-0.13 drain_slow: seconds left walking slower (absent on enemies made before proto-0.13) */
   slow?: number;
+  /** proto-0.14 break_band: seconds left of the band's frost; the next ice arrow to hit it shatters it */
+  rime?: number;
 }
 export interface Gem {
   id: number;
@@ -234,6 +236,8 @@ export interface Bolt {
   dist: number;
   /** radius it touches enemies with (lightning: half the line's width) */
   size: number;
+  /** proto-0.14 drain_store: how much bigger than a normal bolt it is (drawn that much bigger too) */
+  scale?: number;
   /** splash (frost) or burst (fire) radius, 0 for lightning */
   burst: number;
   age: number;
@@ -1253,6 +1257,7 @@ export class Sim {
       gx: 0,
       gy: 0,
       ...(o.child ? { child: true } : {}),
+      ...(o.sizeScale !== undefined && o.sizeScale !== 1 ? { scale: o.sizeScale } : {}),
     };
     this.bolts.push(b);
     // the lightning bolt shows its whole line at once (it flies too fast to follow)
@@ -1353,10 +1358,16 @@ export class Sim {
       if (b.weapon === 'frost') {
         // frost_brittle (금 간 얼음): an enemy already frozen takes more
         const brittle = e.frozen > 0 && this.has('frost_brittle') ? H.frost_brittle.damageScale : 1;
+        // proto-0.14 break_band: an enemy frosted by the band shatters at the next ice arrow (a bigger hit, once)
+        const rime = (e.rime ?? 0) > 0 && this.hasCell('break_band') ? this.cell('break_band').arrowScale : 1;
+        if (rime > 1) {
+          e.rime = 0;
+          this.emit({ kind: 'burst', x: e.x, y: e.y, r: 11, tone: 'ice' });
+        }
         // frozen before the hit, as the frost ring did, so one that dies of it shatters (frost_shatter)
         e.stun = Math.max(e.stun, B.frost.freeze);
         e.frozen = Math.max(e.frozen, B.frost.freeze);
-        killed = this.damageEnemy(e, x, y, this.ring.damage * b.dmgScale * B.frost.damageScale * brittle, 0);
+        killed = this.damageEnemy(e, x, y, this.ring.damage * b.dmgScale * B.frost.damageScale * brittle * rime, 0);
       } else {
         // set alight before the hit, so one that dies of it bursts too
         e.burn = B.fire.burn;
@@ -1504,13 +1515,17 @@ export class Sim {
         if (end === 'barrage_frontback' && s.kind === 'cone') out.push({ ...s, dx: -s.dx, dy: -s.dy });
         break;
       case 'frost_break':
-        if (end === 'break_spike' && s.kind === 'line') {
+        if (s.kind !== 'line') break;
+        // proto-0.14 break_band: the wide band either side of the path that freezes
+        if (end === 'break_band') out.push({ ...s, width: s.width * this.cell('break_band').bandScale });
+        // proto-0.14 break_block: the block at the pointer the path's enemies are pulled into
+        if (end === 'break_block') {
           const [x, y] = this.keyPoint(ks.reach!);
-          out.push({ kind: 'circle', x, y, r: this.cell('break_spike').radius });
+          out.push({ kind: 'circle', x, y, r: this.cell('break_block').radius });
         }
         break;
       case 'fire_blast':
-        if (end === 'blast_pillar' && s.kind === 'ring') out.push({ kind: 'circle', x: s.x, y: s.y, r: s.inner });
+        if (end === 'blast_pillar' && s.kind === 'ring') out.push({ kind: 'circle', x: s.x, y: s.y, r: s.inner * this.cell('blast_pillar').radiusScale });
         break;
       case 'lightning_bolt':
         if (s.kind !== 'circle') break;
@@ -1596,6 +1611,9 @@ export class Sim {
       B.fired = true;
       const S = this.cell('drain_store');
       this.shootBolt(S.damageScale * (1 + B.bonus), { sizeScale: S.sizeScale, burstScale: S.burstScale });
+      // proto-0.14: a short flash at the mage as it goes
+      const w = this.branch as BoltWeapon;
+      this.emit({ kind: 'burst', x: this.player.x, y: this.player.y, r: 18, tone: w === 'frost' ? 'ice' : w === 'fire' ? 'fire' : 'zap' });
     }
     if (this.casts.length === 0) return;
     for (const c of this.casts) {
@@ -1626,7 +1644,9 @@ export class Sim {
               ? 0.45
               : ks.id === 'fire_blast' && this.hasCell('blast_pillar')
                 ? this.cell('blast_pillar').delay + 0.35
-                : 0.35;
+                : ks.id === 'frost_break' && this.hasCell('break_block')
+                  ? this.cell('break_block').delay + 0.35
+                  : 0.35;
     const p = this.player;
     const [dx, dy] = this.keyDir();
     const [tx, ty] = this.keyPoint(ks.reach ?? 0);
@@ -1648,7 +1668,9 @@ export class Sim {
           ? ks.delay! + this.cell('bolt_twice').gap
           : ks.id === 'fire_blast' && this.hasCell('blast_pillar')
             ? this.cell('blast_pillar').delay
-            : 0;
+            : ks.id === 'frost_break' && this.hasCell('break_block')
+              ? this.cell('break_block').delay
+              : 0;
     const extras = this.keyExtras(slot);
     const c: KeyCast = { skill: ks, slot, weapon: this.branch!, shape, age: 0, dur, hit: new Set(), n: 0, log, ox: p.x, oy: p.y, dx, dy, r0, tx, ty, pops: 0, pulled: false, cells, extras, times, t2 };
     this.casts.push(c);
@@ -1751,45 +1773,60 @@ export class Sim {
         return;
       }
       case 'frost_break': {
+        const block = this.hasCell('break_block') ? this.cell('break_block') : null;
+        if (block) {
+          // proto-0.14 break_block: a moment later the block breaks and hits everyone in it, harder the more it holds
+          if (c.n === 1 && c.age >= block.delay) {
+            c.n = 2;
+            const area: KeyShape = { kind: 'circle', x: c.tx, y: c.ty, r: block.radius };
+            const inside = this.enemies.filter((e) => e.hp > 0 && this.inShape(e, area));
+            const scale = ks.frozenScale! * block.damageScale * Math.min(block.maxScale, 1 + block.perEnemy * inside.length);
+            for (const e of inside) {
+              if (!this.keyHit(c, e, scale, 0, area)) {
+                e.frozen = 0;
+                e.stun = 0;
+              }
+            }
+            this.emit({ kind: 'burst', x: c.tx, y: c.ty, r: block.radius, tone: 'ice' });
+            return;
+          }
+          if (!once()) return;
+          // the enemies on the path are pulled to the point and held frozen there until the block breaks
+          const hold = block.delay + 0.15;
+          for (const e of this.enemies) {
+            if (e.hp <= 0 || !this.inShape(e, s)) continue;
+            this.pullToward(e, c.tx, c.ty, block.pull);
+            e.frozen = Math.max(e.frozen, hold);
+            e.stun = Math.max(e.stun, hold);
+          }
+          return;
+        }
         if (!once()) return;
-        const spike = this.hasCell('break_spike') ? this.cell('break_spike') : null;
-        const spread = this.hasCell('break_spread') ? this.cell('break_spread') : null;
-        const broke: Enemy[] = [];
+        const broke = new Set<number>();
         const struck = new Set<number>();
         for (const e of this.enemies) {
           if (e.hp <= 0 || !this.inShape(e, s)) continue;
           struck.add(e.id);
           const frozen = e.frozen > 0;
-          let scale = frozen ? ks.frozenScale! : ks.damageScale;
-          // proto-0.13 break_spike: enemies near the spike at the pointer break harder (frozen or not), the other frozen ones weaker
-          if (spike) {
-            const near = Math.hypot(e.x - c.tx, e.y - c.ty) <= spike.radius + er;
-            if (near) scale = ks.frozenScale! * spike.spikeScale * (frozen ? 1 : spike.unfrozenScale);
-            else if (frozen) scale *= spike.restScale;
-          }
           if (frozen) {
-            broke.push(e);
+            broke.add(e.id);
             this.emit({ kind: 'burst', x: e.x, y: e.y, r: 14, tone: 'ice' });
           }
-          if (!this.keyHit(c, e, scale, 0) && frozen) {
+          if (!this.keyHit(c, e, frozen ? ks.frozenScale! : ks.damageScale, 0) && frozen) {
             e.frozen = 0;
             e.stun = 0;
           }
         }
-        // proto-0.13 break_spread: shards fly from each enemy that broke and hit those beside it; frozen ones there
-        // break too (one layer: what they hit passes nothing on)
-        if (spread) {
-          for (const b of broke) {
-            for (const e of this.enemies) {
-              if (e.hp <= 0 || struck.has(e.id) || Math.hypot(e.x - b.x, e.y - b.y) > spread.link + er) continue;
-              struck.add(e.id);
-              const frozen = e.frozen > 0;
-              if (frozen) this.emit({ kind: 'burst', x: e.x, y: e.y, r: 9, tone: 'ice' });
-              if (!this.keyHit(c, e, ks.frozenScale! * (frozen ? spread.damageScale : spread.shardScale), 0, { kind: 'circle', x: b.x, y: b.y, r: 0 }) && frozen) {
-                e.frozen = 0;
-                e.stun = 0;
-              }
-            }
+        // proto-0.14 break_band: everyone else in the wide band freezes and is barely hurt; what broke on the path stays broken
+        const band = this.hasCell('break_band') ? this.cell('break_band') : null;
+        if (band && s.kind === 'line') {
+          const wide: KeyShape = { ...s, width: s.width * band.bandScale };
+          for (const e of this.enemies) {
+            if (e.hp <= 0 || broke.has(e.id) || !this.inShape(e, wide)) continue;
+            if (!struck.has(e.id) && this.keyHit(c, e, band.damageScale, 0)) continue;
+            e.frozen = Math.max(e.frozen, band.freeze);
+            e.stun = Math.max(e.stun, band.freeze);
+            e.rime = band.freeze;
           }
         }
         return;
@@ -1799,7 +1836,7 @@ export class Sim {
         // proto-0.13 blast_pillar: a moment later the fire that popped gathers into one pillar in the middle
         if (pillar && c.n === 1 && c.age >= pillar.delay) {
           c.n = 2;
-          const inner = s.kind === 'ring' ? s.inner : ks.radius! * 0.5;
+          const inner = (s.kind === 'ring' ? s.inner : ks.radius! * 0.5) * pillar.radiusScale;
           const area: KeyShape = { kind: 'circle', x: s.x, y: s.y, r: inner };
           const scale = pillar.damageScale * Math.min(pillar.maxScale, 1 + pillar.perPop * c.pops);
           for (const e of this.enemies) if (e.hp > 0 && this.inShape(e, area)) this.keyHit(c, e, scale, pillar.knockback, area);
@@ -1836,12 +1873,13 @@ export class Sim {
         }
         c.pops = pops.length;
         for (const [x, y, chained] of pops) {
-          const r = ks.popRadius! * (chained ? 0.7 : 1);
+          // proto-0.14 blast_chain: every pop is bigger (popSize), the chained ones still smaller than the first
+          const r = ks.popRadius! * (chain ? chain.popSize : 1) * (chained ? 0.7 : 1);
           const reach = r + er;
           const from: KeyShape = { kind: 'circle', x, y, r };
           for (const e of this.enemies) {
             if (e.hp <= 0 || Math.hypot(e.x - x, e.y - y) > reach) continue;
-            if (!this.keyHit(c, e, ks.popScale! * (chained ? 0.7 : 1), ks.popKnockback!, from) && chain && !popped.has(e.id)) e.burn = CFG.branches.fire.burn;
+            if (!this.keyHit(c, e, ks.popScale! * (chained ? 0.7 : 1) * (chain ? chain.popDamage : 1), ks.popKnockback!, from) && chain && !popped.has(e.id)) e.burn = CFG.branches.fire.burn;
           }
           this.emit({ kind: 'burst', x, y, r, tone: 'fire' });
         }
@@ -2125,6 +2163,7 @@ export class Sim {
       // proto-0.13 drain_slow: a slowed enemy walks slower (enemies without the field are not slowed)
       const chase = e.stun > 0 ? 0 : e.slow && e.slow > 0 ? E.speed * this.cell('drain_slow').speedScale : E.speed;
       if (e.slow && e.slow > 0) e.slow = Math.max(0, e.slow - dt);
+      if (e.rime && e.rime > 0) e.rime = Math.max(0, e.rime - dt);
       e.stun = Math.max(0, e.stun - dt);
       e.frozen = Math.max(0, e.frozen - dt);
       e.burn = Math.max(0, e.burn - dt);
