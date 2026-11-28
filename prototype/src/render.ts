@@ -3,6 +3,7 @@ import { hash2, Rng } from './rng';
 import { BurstTone, easeOutCubic, Sim } from './sim';
 import { burstRing, markerOpts, ringTint, slashFloor, slashLight, slashMarker, statusTint, tinted, zapLine } from './slashdraw';
 import { keyFloor, keyLight, keyMarkers } from './keydraw';
+import { boltLight, boltMarker, boostMark } from './boltdraw';
 import { buildSprites, Sprite, Sprites } from './sprites';
 
 const W = CFG.view.w;
@@ -320,6 +321,9 @@ export class Renderer {
     s.lineWidth = 1;
     if (sim.attack === 'slash') {
       slashMarker(s, Math.round(p.x) + 0.5, Math.round(p.y) + 0.5, p.fx, p.fy, sim.ring.radius, 0.2 + 0.55 * charge, sim.branch, markerOpts(sim));
+    } else if (sim.attack === 'bolt') {
+      // proto-0.10: where the next bolt flies and how big its splash or burst is
+      boltMarker(s, sim, 0.2 + 0.55 * charge);
     } else {
       s.strokeStyle = `rgba(${ringTint(sim.branch).marker}, ${0.16 + 0.5 * charge})`;
       circle(s, Math.round(p.x) + 0.5, Math.round(p.y) + 0.5, sim.ring.radius);
@@ -344,6 +348,7 @@ export class Renderer {
     }
     // proto-0.9: where the ready key skills would strike
     keyMarkers(s, sim);
+    boostMark(s, sim);
     s.setLineDash([]);
 
     // ---- gems
@@ -413,6 +418,7 @@ export class Renderer {
       l.stroke();
     }
     for (const c of sim.casts) keyLight(l, c);
+    for (const b of sim.bolts) boltLight(l, b);
     for (const bu of this.bursts) {
       const a = 1 - bu.age / bu.max;
       if (bu.kind === 'hit') {

@@ -104,7 +104,27 @@ function circleDir(sim: Sim, radiusScale = 1): Input {
   return norm(tx + (vx / L) * radial * 1.5 + rx * 2, ty + (vy / L) * radial * 1.5 + ry * 2);
 }
 
+/**
+ * proto-0.10: a mage with bolts must aim, and bots give no pointer. In a bolt run the bot points at the nearest enemy
+ * within reach (a bot's choice, not a game rule: the bolt itself still flies straight). Other runs are left as they were.
+ */
+function withAim(sim: Sim, inp: Input): Input {
+  if (sim.attack !== 'bolt') return inp;
+  const p = sim.player;
+  let best = null as null | { x: number; y: number; d: number };
+  for (const e of sim.enemies) {
+    const d = Math.hypot(e.x - p.x, e.y - p.y);
+    if (d < 220 && (!best || d < best.d)) best = { x: e.x, y: e.y, d };
+  }
+  return best ? { ...inp, aim: { x: best.x, y: best.y } } : inp;
+}
+
 export function makeBot(name: PolicyName, seed: number): Bot {
+  const bot = makePolicy(name, seed);
+  return { ...bot, act: (sim, dt) => withAim(sim, bot.act(sim, dt)) };
+}
+
+function makePolicy(name: PolicyName, seed: number): Bot {
   let picks = 0;
   /** range -> speed -> damage, repeating */
   const choose = () => UPGRADES[picks++ % UPGRADES.length];

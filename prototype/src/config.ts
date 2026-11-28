@@ -3,7 +3,7 @@
  * (the brief in design/concepts.json is the source of the test criteria, not this file).
  * Distances are world pixels; the view is 640x360 world pixels.
  */
-export const BUILD = 'proto-0.9';
+export const BUILD = 'proto-0.10';
 
 export const CFG = {
   runSeconds: 180,
@@ -55,13 +55,21 @@ export const CFG = {
     axe: { name: '도끼', desc: '내려찍기: 바로 앞 한 줄을 크게, 잠깐 쓰러뜨림', drop: 0.16, lengthScale: 0.8, width: 22, damageScale: 2.2, stun: 0.9, knockback: 60, cooldownScale: 1.4 },
     /** warrior: a narrow line is thrust forward, piercing; damage falls from nearScale (at the warrior) to farScale (at the tip) */
     spear: { name: '창', desc: '찌르기: 앞으로 한 줄을 꿰뚫음, 가까울수록 셈', thrust: 0.1, lengthScale: 1.05, width: 12, nearScale: 1.6, farScale: 0.7, knockback: 120, damageScale: 1, cooldownScale: 1 },
-    /** mage: hit enemies are not pushed but freeze in place for a moment */
-    frost: { name: '냉기', desc: '냉기 고리: 맞은 적이 잠깐 얼어 멈춤', freeze: 1.3, damageScale: 0.7, cooldownScale: 1 },
-    /** mage: hit enemies burn for a moment; one that dies burning bursts and pushes those around it */
-    fire: { name: '불', desc: '불 고리: 불붙은 적이 죽으면 터져 둘레를 밀어냄', burn: 1.6, burstRadius: 28, burstDamageScale: 0.6, burstKnockback: 150, damageScale: 1, cooldownScale: 1 },
-    /** mage: hit enemies are pulled toward the ring's centre by this fraction of their distance, instead of pushed out */
-    lightning: { name: '전기', desc: '전기 고리: 맞은 적을 고리 한가운데로 끌어모음', pull: 0.65, damageScale: 0.85, cooldownScale: 1 },
+    /**
+     * proto-0.10: the mage weapons are bolts fired toward the pointer (design/content/skills.md 벌 하, systems.json
+     * classes bolt_*), no longer rings. `speed` px/s, `reach` how far a bolt flies, `size` its radius when it looks
+     * for the first enemy. The range upgrade (the attack's `radius`) sizes the frost splash (radius x splashScale),
+     * the fireball burst (radius x burstScale) and the lightning line (radius x lengthScale).
+     */
+    /** mage: an ice arrow; where it hits the first enemy it splashes a little and freezes those in the splash (no push) */
+    frost: { name: '냉기', desc: '얼음 화살: 마우스 쪽으로 날아가 맞은 자리에서 작게 퍼지며 얼림', speed: 300, reach: 210, size: 4, splashScale: 0.42, freeze: 1.3, damageScale: 0.8, cooldownScale: 0.45 },
+    /** mage: a fireball; bursts at the first enemy (or the end of its reach), setting those in the burst alight; one that dies burning bursts again */
+    fire: { name: '불', desc: '파이어볼: 마우스 쪽으로 날아가 터지며 불붙임. 불붙은 적이 죽으면 또 터짐', speed: 240, reach: 200, size: 5, burstScale: 0.55, knockback: 60, burn: 1.6, burstRadius: 28, burstDamageScale: 0.6, burstKnockback: 150, damageScale: 1, cooldownScale: 0.55 },
+    /** mage: a lightning bolt; flies fast along a line, piercing every enemy on it and pulling them toward the line by `pull` of their distance from it */
+    lightning: { name: '전기', desc: '전기 볼트: 마우스 쪽 한 줄을 꿰뚫고 맞은 적을 줄 쪽으로 끌어모음', speed: 700, lengthScale: 3.3, width: 14, pull: 0.65, damageScale: 0.85, cooldownScale: 0.5 },
   },
+  /** proto-0.10: shared by the three mage bolts: seconds before a shot during which the marker brightens, and how long a hit's light stays */
+  bolt: { charge: 0.25, afterglow: 0.25 },
   /**
    * proto-0.8: each weapon's skill tree (design/content/skills.md 고른 것, systems.json growth skill_tree).
    * A class run picks its weapon at the start; every level-up gives one point, spent on the next cell of
@@ -87,8 +95,8 @@ export const CFG = {
       { name: '세게', stat: 'damage', shape: { id: 'spear_gather', name: '꿰어 모으기', desc: '꿰뚫은 적이 창 줄로 모인다' } },
     ],
     frost: [
-      { name: '넓게', stat: 'range', shape: { id: 'frost_double', name: '두 겹 고리', desc: '조금 뒤 작은 고리가 한 번 더 퍼진다' } },
-      { name: '오래', stat: 'speed', shape: { id: 'frost_brittle', name: '얼음 깨기', desc: '얼어 있는 적을 맞히면 더 다친다' } },
+      { name: '넓게', stat: 'range', shape: { id: 'frost_double', name: '두 발', desc: '조금 뒤 화살을 한 발 더 쏜다' } },
+      { name: '오래', stat: 'speed', shape: { id: 'frost_brittle', name: '금 간 얼음', desc: '얼어 있는 적을 맞히면 더 다친다' } },
       { name: '세게', stat: 'damage', shape: { id: 'frost_shatter', name: '얼음 파편', desc: '얼린 적이 깨질 때 둘레를 얼린다' } },
     ],
     fire: [
@@ -98,7 +106,7 @@ export const CFG = {
     ],
     lightning: [
       { name: '넓게', stat: 'range', shape: { id: 'lightning_reburst', name: '모아 터뜨리기', desc: '끌어모은 자리에서 한 번 더 터진다' } },
-      { name: '빠르게', stat: 'speed', shape: { id: 'lightning_chain', name: '번개 사슬', desc: '고리 안의 붙어 있는 적끼리 함께 맞는다' } },
+      { name: '빠르게', stat: 'speed', shape: { id: 'lightning_chain', name: '번개 사슬', desc: '볼트에 맞은 적과 붙어 있는 적이 함께 맞는다' } },
       { name: '세게', stat: 'damage', shape: { id: 'lightning_stun', name: '감전', desc: '끌려온 적이 잠깐 멈춘다' } },
     ],
   },
@@ -122,8 +130,8 @@ export const CFG = {
     spear_double: { delay: 0.18, damageScale: 0.8 },
     /** pierced enemies are pulled toward the spear's line by this fraction of their distance from it */
     spear_gather: { pull: 0.8 },
-    /** a second, smaller frost ring at the same spot after this delay */
-    frost_double: { delay: 0.25, radiusScale: 0.75, damageScale: 0.6 },
+    /** proto-0.10: a second ice arrow after this delay, weaker */
+    frost_double: { delay: 0.2, damageScale: 0.6 },
     /** damage against a frozen enemy */
     frost_brittle: { damageScale: 1.6 },
     /** a frozen enemy that dies freezes those within this radius */
@@ -134,48 +142,42 @@ export const CFG = {
     fire_spread: { interval: 0.25, reach: 6 },
     /** burning enemies lose this fraction of the ring's damage per second */
     fire_dot: { perSecond: 0.35 },
-    /** after this delay a burst at the ring's centre (radius = ring radius x radiusScale) */
+    /** after this delay a burst where the bolt gathered the enemies it hit (radius = attack radius x radiusScale) */
     lightning_reburst: { delay: 0.35, radiusScale: 0.45, damageScale: 0.8, knockback: 60 },
-    /** each enemy the ring hits also hits ring-hit-able neighbours within `link` of it, once per ring */
+    /** each enemy the bolt hits also hits neighbours within `link` of it, once per bolt */
     lightning_chain: { link: 22, damageScale: 0.5 },
     /** pulled enemies stand still for this long */
     lightning_stun: { stun: 0.5 },
   },
   /**
-   * proto-0.9: key skills (design/content/skills.md 고른 것 '키 스킬', systems.json key_skill). Each weapon has two:
-   * slot 0 on the right mouse button (sets the crowd up), slot 1 on Q (bursts it). A class run with a weapon opens
-   * them in the tree: slot 0 from the first point, slot 1 once `unlockPoints` points are in the tree. Damage scales
-   * multiply the auto attack's current damage. `reach` caps how far from the caster a point-aimed circle lands.
-   * Distances are world px, times are seconds. Every value is an assumption to be tuned by play.
+   * proto-0.9: key skills (systems.json key_skill). proto-0.10 (design/content/skills.md 고른 것 '키 스킬 역할',
+   * '보조 스킬', '키 스킬 역할 다듬기'): slot 0 on the right mouse button is the weapon's attack skill (the old Q
+   * skills moved here), slot 1 on Q is the class's support skill. A class run with a weapon opens them in the tree:
+   * slot 0 from the first point, slot 1 once `unlockPoints` points are in the tree. Damage scales multiply the auto
+   * attack's current damage. `reach` caps how far from the caster a point-aimed circle lands. Distances are world
+   * px, times are seconds. Every value is an assumption to be tuned by play.
    */
   keySkills: {
     unlockPoints: 3,
     /** where a skill lands for a caster without a pointer (bots): this far along the facing */
     defaultReach: 90,
-    sword: [
-      { id: 'sword_pull', key: '우클릭', name: '휘감기', desc: '앞 부채꼴의 적을 바로 앞으로 끌어온다', cooldown: 6, radius: 96, arcDeg: 140, pullTo: 22, damageScale: 0.3 },
-      { id: 'sword_spin', key: 'Q', name: '회오리', desc: '제자리에서 돌며 둘레를 여러 번 벤다', cooldown: 10, radius: 58, spins: 3, duration: 0.9, damageScale: 1, knockback: 20 },
-    ],
-    axe: [
-      { id: 'axe_throw', key: '우클릭', name: '던지기', desc: '마우스 쪽 줄로 도끼를 던져 맞은 적을 쓰러뜨린다', cooldown: 6, length: 120, width: 18, fly: 0.22, damageScale: 1, stun: 1.4 },
-      { id: 'axe_quake', key: 'Q', name: '땅 쪼개기', desc: '둘레 땅을 쪼갠다. 쓰러진 적은 훨씬 크게 다친다', cooldown: 10, radius: 72, windup: 0.15, damageScale: 1.4, downedScale: 3 },
-    ],
-    spear: [
-      { id: 'spear_hook', key: '우클릭', name: '꿰어 끌기', desc: '마우스 쪽 한 줄을 꿰어 바로 앞으로 끌어온다', cooldown: 6, length: 72, width: 16, thrust: 0.1, pullTo: 18, damageScale: 0.5 },
-      { id: 'spear_barrage', key: 'Q', name: '창 소나기', desc: '앞 부채꼴을 여러 번 빠르게 찌른다', cooldown: 10, radius: 84, arcDeg: 100, stabs: 6, duration: 0.6, damageScale: 0.6, knockback: 30 },
-    ],
-    frost: [
-      { id: 'frost_lance', key: '우클릭', name: '얼음 창', desc: '마우스 쪽 줄로 날아가 꿰뚫은 적을 밀어 한 줄로 얼린다', cooldown: 6, length: 150, width: 16, fly: 0.25, damageScale: 0.6, push: 170, freeze: 1.6 },
-      { id: 'frost_break', key: 'Q', name: '얼음 깨기', desc: '둘레의 얼어 있는 적을 한꺼번에 깨뜨린다', cooldown: 10, radius: 92, damageScale: 0.4, frozenScale: 3.2 },
-    ],
-    fire: [
-      { id: 'fire_seed', key: '우클릭', name: '불씨 뿌리기', desc: '마우스 자리 원 안의 적에 불을 붙인다', cooldown: 6, radius: 42, reach: 150, burn: 4, damageScale: 0.3 },
-      { id: 'fire_blast', key: 'Q', name: '불꽃 터뜨리기', desc: '마우스 자리 원 안의 불붙은 적을 한꺼번에 터뜨린다', cooldown: 10, radius: 62, reach: 150, damageScale: 0.4, burningScale: 3, popRadius: 24, popScale: 0.6, popKnockback: 110 },
-    ],
-    lightning: [
-      { id: 'lightning_mark', key: '우클릭', name: '번개 표식', desc: '마우스 쪽 줄 위 적에 표식. 다음 고리 때 함께 맞고 끌려온다', cooldown: 6, length: 160, width: 18, mark: 6, damageScale: 1, pull: 0.7 },
-      { id: 'lightning_bolt', key: 'Q', name: '벼락', desc: '마우스 자리에 잠깐 뒤 큰 벼락이 떨어진다', cooldown: 10, radius: 46, reach: 160, delay: 0.5, damageScale: 3, knockback: 40 },
-    ],
+    weapon: {
+      sword: { id: 'sword_spin', key: '우클릭', name: '회오리', desc: '제자리에서 돌며 둘레를 여러 번 벤다', cooldown: 10, radius: 58, spins: 3, duration: 0.9, damageScale: 1, knockback: 20 },
+      axe: { id: 'axe_quake', key: '우클릭', name: '땅 쪼개기', desc: '둘레 땅을 쪼갠다. 쓰러진 적은 훨씬 크게 다친다', cooldown: 10, radius: 72, windup: 0.15, damageScale: 1.4, downedScale: 3 },
+      spear: { id: 'spear_barrage', key: '우클릭', name: '창 소나기', desc: '앞 부채꼴을 여러 번 빠르게 찌른다', cooldown: 10, radius: 84, arcDeg: 100, stabs: 6, duration: 0.6, damageScale: 0.6, knockback: 30 },
+      frost: { id: 'frost_break', key: '우클릭', name: '얼음 깨기', desc: '마우스 자리 원 안의 얼어 있는 적을 한꺼번에 깨뜨린다', cooldown: 10, radius: 80, reach: 170, damageScale: 0.4, frozenScale: 3.2 },
+      fire: { id: 'fire_blast', key: '우클릭', name: '불꽃 터뜨리기', desc: '마우스 자리 원 안의 불붙은 적을 한꺼번에 터뜨린다', cooldown: 10, radius: 62, reach: 150, damageScale: 0.4, burningScale: 3, popRadius: 24, popScale: 0.6, popKnockback: 110 },
+      lightning: { id: 'lightning_bolt', key: '우클릭', name: '낙뢰', desc: '마우스 자리에 잠깐 뒤 큰 번개가 떨어진다', cooldown: 10, radius: 46, reach: 160, delay: 0.5, damageScale: 3, knockback: 40 },
+    },
+    /**
+     * proto-0.10: the class's support skill (벌 카). Switched on, it counts the enemies within `radius` of the caster;
+     * for `duration` seconds the damage of the auto attack and the attack skill is multiplied by 1 + min(maxBonus,
+     * perEnemy x count). The mage's also fires bolts faster by rateShare of that bonus. Its counting circle is wider.
+     */
+    support: {
+      warrior: { id: 'shout', key: 'Q', name: '함성', desc: '외칠 때 둘레에 적이 많을수록 잠깐 공격이 세진다', cooldown: 14, radius: 80, duration: 4, perEnemy: 0.04, maxBonus: 1.2, damageScale: 0 },
+      mage: { id: 'drain', key: 'Q', name: '마력 들이켜기', desc: '켤 때 넓은 둘레에 적이 많을수록 잠깐 마법 탄이 자주·세게', cooldown: 14, radius: 140, duration: 4, perEnemy: 0.03, maxBonus: 1, rateShare: 0.5, damageScale: 0 },
+    },
   },
   enemy: {
     speed: 50,
@@ -219,10 +221,11 @@ export const CFG = {
    * proto-0.3: classes differ in body (hp) and special move. proto-0.5: and in auto attack.
    * proto-0.6: `aim` is what the class faces: 'pointer' faces the mouse pointer whatever the movement
    * (the slash and the jump go that way), 'move' faces the moving direction as before.
+   * proto-0.10: the mage faces the pointer too (its bolts go that way); a mage run without a weapon keeps the ring.
    */
   classes: {
     warrior: { name: '전사', hp: 130, move: 'jump' as const, attack: 'slash' as const, aim: 'pointer' as const, branches: ['sword', 'axe', 'spear'] as const },
-    mage: { name: '마법사', hp: 80, move: 'teleport' as const, attack: 'ring' as const, aim: 'move' as const, branches: ['frost', 'fire', 'lightning'] as const },
+    mage: { name: '마법사', hp: 80, move: 'teleport' as const, attack: 'ring' as const, aim: 'pointer' as const, branches: ['frost', 'fire', 'lightning'] as const },
   },
   /** Metric definitions shared by the game log summary and the bot baseline (see brief). */
   analysis: {

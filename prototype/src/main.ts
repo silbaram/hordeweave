@@ -24,7 +24,7 @@ const STEP = 1 / 60;
 const FONT = "'Pretendard', 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif";
 
 const SETTING_NAME: Record<Setting, string> = { none: '특수 이동 없음', jump: '점프', teleport: '순간이동' };
-const CLASS_DESC: Record<ClassId, string> = { warrior: '튼튼함 · 마우스 쪽 베기(검·도끼·창) · 점프', mage: '약함 · 마력 고리(냉기·불·전기) · 순간이동' };
+const CLASS_DESC: Record<ClassId, string> = { warrior: '튼튼함 · 마우스 쪽 베기(검·도끼·창) · 점프', mage: '약함 · 마법 탄(얼음·불·전기) · 순간이동' };
 const UPGRADE_TEXT: Record<UpgradeKind, { name: string; desc: string }> = {
   range: { name: '범위', desc: `공격 범위 +${Math.round((CFG.upgrades.range - 1) * 100)}%` },
   speed: { name: '발동 속도', desc: `대기 시간 -${Math.round((1 - CFG.upgrades.speed) * 100)}%` },
@@ -362,7 +362,7 @@ function render() {
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     const cxm = ox + w / 2;
     text('HORDEWEAVE', cxm, oy + 70 * u, 34 * u, '#bff4ff', 'center', 800);
-    text('무기마다 키 스킬 둘(우클릭, Q) 해 보기 · 넓은 야외 전장(설원)', cxm, oy + 98 * u, 11 * u, '#cbd6ee', 'center', 500);
+    text('우클릭 무기 공격 스킬 · Q 직업 보조 스킬 · 마법사 마법 탄 해 보기 · 넓은 야외 전장(설원)', cxm, oy + 98 * u, 11 * u, '#cbd6ee', 'center', 500);
     const done = runsDone();
     CLASSES.forEach((c, i) => {
       const y = oy + (128 + i * 26) * u;
@@ -376,7 +376,7 @@ function render() {
       text(`${on ? '▶ ' : '   '}[${l === 'flat' ? 'F' : 'H'}] ${LOOK_NAME[l]}`, cxm - 160 * u, y, 11 * u, on ? '#bff4ff' : '#9aa6c4', 'left', on ? 800 : 500);
     });
     text(`Enter: 무기 고르기   (시드 ${nextSeed(selected)} · 이 빌드 기록 ${done.length}판)`, cxm, oy + 250 * u, 12 * u, '#ffffff', 'center', 700);
-    text('이동 WASD/방향키 · 전사는 마우스 쪽을 바라봄(베기·점프) · 특수 이동 Space · 키 스킬 우클릭/Q(마우스로 겨눔) · 일시정지 Esc · 스킬 트리 1~5', cxm, oy + 290 * u, 9.5 * u, '#b8c4df', 'center', 500);
+    text('이동 WASD/방향키 · 마우스 쪽을 바라봄(베기·마법 탄·점프) · 특수 이동 Space · 우클릭 공격 스킬 · Q 보조 스킬 · 일시정지 Esc · 스킬 트리 1~5', cxm, oy + 290 * u, 9.5 * u, '#b8c4df', 'center', 500);
     text('L: 기록 모두 내려받기 · Delete: 기록 지우기', cxm, oy + 308 * u, 9 * u, '#8d99b8', 'center', 500);
     text(BUILD, ox + w - 8 * u, oy + 350 * u, 8 * u, '#6f7a99', 'right', 500);
   } else if (screen === 'weapon') {
@@ -420,14 +420,17 @@ function drawHud(u: number, ox: number, oy: number, w: number) {
   const ks = sim.keySkills;
   if (ks) {
     ks.forEach((skill, slot) => {
-      const x = ox + (96 + slot * 104) * u;
+      // proto-0.10: wider apart, the attack skill names are longer (불꽃 터뜨리기)
+      const x = ox + (96 + slot * 175) * u;
       const y = oy + 330 * u;
       const open = sim.keyOpen[slot];
       const ready = sim.keyReady(slot);
       const k = open ? 1 - sim.keyCd[slot] / skill.cooldown : 0;
       bar(x, y, 80 * u, 8 * u, k, ready ? '#ffd27a' : '#7a6440');
       const label = `${skill.key} ${skill.name}`;
-      const state = open ? '' : sim.keyLocked(slot) ? ' · 잠김' : ' · 트리에서 열기';
+      // proto-0.10: the support skill shows how many it would count now, or how strong it is while on
+      const support = slot === 1 && open ? (sim.boosted ? ` · 켜짐 +${Math.round(sim.boost.bonus * 100)}%` : ` · 모인 적 ${sim.supportCount}`) : '';
+      const state = open ? support : sim.keyLocked(slot) ? ' · 잠김' : ' · 트리에서 열기';
       text(`${label}${state}`, x, y - 9 * u, 8.5 * u, ready ? '#ffe9a8' : '#8d99b8', 'left', 700);
     });
   }
@@ -536,7 +539,7 @@ function drawTree(u: number, ox: number, oy: number, w: number) {
     const state = open ? '● 열림' : locked ? `○ 트리에 ${CFG.keySkills.unlockPoints}포인트 넣으면 열 수 있음 (지금 ${sim.treePoints})` : '▶ 찍으면 열림';
     wrap(state, cw - 16 * u, 8 * u).forEach((line, j) => text(line, kx + 8 * u, ky + half - (16 - j * 10) * u, 8 * u, color, 'left', 700));
   });
-  text('칸은 한 판에 다 찍을 수 없습니다. 무엇을 찍지 않을지도 고르기입니다 · 키 스킬: 우클릭, Q', ox + w / 2, oy + 304 * u, 9 * u, '#9aa6c4', 'center', 500);
+  text('칸은 한 판에 다 찍을 수 없습니다. 무엇을 찍지 않을지도 고르기입니다 · 키 스킬: 우클릭 공격, Q 보조', ox + w / 2, oy + 304 * u, 9 * u, '#9aa6c4', 'center', 500);
 }
 
 /** splits a line into lines no wider than maxW at the given font size (breaks at spaces) */

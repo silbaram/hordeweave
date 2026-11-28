@@ -79,6 +79,8 @@ export function keyFloor(ctx: CanvasRenderingContext2D, c: KeyCast, strength = 1
     return;
   }
   if (ks.id === 'axe_quake' && c.age < ks.windup!) return;
+  // proto-0.10: the support skill only flashes its counting circle's edge (keyLight), no fill over the crowd
+  if (ks.id === 'shout' || ks.id === 'drain') return;
   const line = c.shape.kind === 'line';
   const reach = line ? Math.min(1, c.age / (ks.fly ?? ks.thrust ?? 0.08)) : 1;
   ctx.fillStyle = `rgba(${T.band}, ${0.22 * fade * strength})`;
@@ -94,6 +96,25 @@ export function keyLight(ctx: CanvasRenderingContext2D, c: KeyCast) {
   const k = Math.min(1, c.age / c.dur);
   const fade = 1 - k;
   switch (ks.id) {
+    case 'shout':
+    case 'drain': {
+      // proto-0.10 support skills: one bright rim sweeping out to the counting circle (the shout outward from the
+      // warrior, the drain inward to the mage), no bright centre over the character and the enemies near it (law 12)
+      if (s.kind !== 'circle') return;
+      const e = easeOutCubic(Math.min(1, k * 1.6));
+      const r = ks.id === 'shout' ? s.r * (0.25 + 0.75 * e) : s.r * (1 - 0.75 * e);
+      ctx.strokeStyle = `rgba(${T.band}, ${0.5 * fade})`;
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, Math.max(0, r - 3), 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeStyle = `rgba(${T.edge}, ${0.95 * fade})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, Math.max(0, r), 0, Math.PI * 2);
+      ctx.stroke();
+      return;
+    }
     case 'sword_spin': {
       if (s.kind !== 'circle') return;
       // two blades going round, a bright rim that is the real reach

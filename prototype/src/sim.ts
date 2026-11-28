@@ -9,7 +9,9 @@ export const LOOKS: Look[] = ['flat', 'hd2d'];
 export type ClassId = 'warrior' | 'mage';
 export const CLASSES: ClassId[] = ['warrior', 'mage'];
 /** proto-0.5: the class's auto attack. The ring bursts all around; the slash sweeps an arc in front */
-export type AttackId = 'ring' | 'slash';
+export type AttackId = 'ring' | 'slash' | 'bolt';
+/** proto-0.10: the mage weapons, fired as bolts */
+export type BoltWeapon = 'frost' | 'fire' | 'lightning';
 export type UpgradeKind = 'range' | 'speed' | 'damage';
 export const UPGRADES: UpgradeKind[] = ['range', 'speed', 'damage'];
 /** proto-0.7: a branch of the class's auto attack, picked at the first level-up of a class run */
@@ -59,7 +61,13 @@ export interface KeySkill {
   popKnockback?: number;
   mark?: number;
   pull?: number;
+  /** proto-0.10 support skills: bonus per counted enemy, its cap, and the share of it that speeds up the bolts */
+  perEnemy?: number;
+  maxBonus?: number;
+  rateShare?: number;
 }
+/** proto-0.10: a support skill's effect while it is on (bonus: extra damage factor, rate: extra firing speed factor) */
+export interface Boost { skill: string; until: number; bonus: number; rate: number; count: number }
 /** proto-0.9: the area a key skill strikes (also drawn as its marker before it is used) */
 export type KeyShape =
   | { kind: 'cone'; x: number; y: number; dx: number; dy: number; r: number; half: number }
@@ -162,6 +170,45 @@ export interface Pulse {
   dmgScale: number;
 }
 
+/**
+ * proto-0.10: one mage bolt (systems.json classes bolt_*). It flies from (x, y) along (dx, dy) at `speed` up to `reach`
+ * and never turns toward an enemy. Ice arrow and fireball stop at the first enemy they touch (the fireball also at the
+ * end of its reach) and splash or burst there; the lightning bolt pierces everything on its line.
+ */
+export interface Bolt {
+  id: number;
+  t: number;
+  x: number;
+  y: number;
+  dx: number;
+  dy: number;
+  weapon: BoltWeapon;
+  speed: number;
+  reach: number;
+  /** distance flown so far */
+  dist: number;
+  /** radius it touches enemies with (lightning: half the line's width) */
+  size: number;
+  /** splash (frost) or burst (fire) radius, 0 for lightning */
+  burst: number;
+  age: number;
+  /** age when it hit or reached its end (-1 while flying) */
+  doneAt: number;
+  /** where it splashed or burst (the end of the line for lightning) */
+  hx: number;
+  hy: number;
+  hits: number;
+  kills: number;
+  hit: Set<number>;
+  /** lightning_chain: enemies hit through a neighbour */
+  hit2: Set<number>;
+  dmgScale: number;
+  logged: boolean;
+  /** lightning: sum of where the hit enemies were pulled to, for lightning_reburst */
+  gx: number;
+  gy: number;
+}
+
 /** proto-0.8: the unit directions an axe chop strikes along (the facing, and with axe_split two more) */
 export function chopDirs(pu: Pulse): [number, number][] {
   if (!pu.spread) return [[pu.dx, pu.dy]];
@@ -217,8 +264,8 @@ export interface PulseLog {
   radius: number;
   hits: number;
   kills: number;
-  /** proto-0.5: present for the warrior's slash (absent for the ring) */
-  kind?: 'slash';
+  /** proto-0.5: present for the warrior's slash (absent for the ring). proto-0.10: 'bolt' for a mage bolt (x, y: where it hit) */
+  kind?: 'slash' | 'bolt';
   dir?: [number, number];
   /** proto-0.7: present when the attack is a branch */
   branch?: BranchId;
@@ -309,6 +356,9 @@ export class Sim {
     fx: 0,
     fy: 1,
     moving: false,
+    /** proto-0.10: the moving direction this step (the teleport goes this way while moving) */
+    mx: 0,
+    my: 1,
     moveCd: 0,
     jump: null as Jump | null,
     lastHitT: -99,
@@ -341,17 +391,51 @@ export class Sim {
   casts: KeyCast[] = [];
   /** proto-0.9: the mouse pointer this step for any class (key skills aim with it), null without one */
   pointer: { x: number; y: number } | null = null;
-  /** proto-0.9: which lightning mark cast marked each enemy (its log counts what the ring then kills) */
-  private markLogs = new Map<number, KeyLog>();
+  /** proto-0.10: mage bolts in flight or still glowing where they hit */
+  bolts: Bolt[] = [];
+  /** proto-0.10: the support skill's effect (off once `until` has passed) */
+  boost: Boost = { skill: '', until: -1, bonus: 0, rate: 0, count: 0 };
 
   /** proto-0.8: the shape cell is taken */
   has(id: string): boolean {
     return this.shapes.has(id);
   }
 
-  /** proto-0.9: the weapon's two key skills (a class run with a weapon), else null */
+  /**
+   * proto-0.9: the two key skills of a class run with a weapon, else null.
+   * proto-0.10: slot 0 (right mouse) is the weapon's attack skill, slot 1 (Q) the class's support skill.
+   */
   get keySkills(): readonly [KeySkill, KeySkill] | null {
-    return this.cls && this.branch ? (CFG.keySkills[this.branch] as unknown as [KeySkill, KeySkill]) : null;
+    if (!this.cls || !this.branch) return null;
+    return [CFG.keySkills.weapon[this.branch] as KeySkill, CFG.keySkills.support[this.cls] as KeySkill];
+  }
+
+  /** proto-0.10: the support skill is on now */
+  get boosted(): boolean {
+    return this.t < this.boost.until;
+  }
+
+  /** proto-0.10: how far the next bolt flies, its splash or burst radius, and its touch size (null without bolts) */
+  get boltGeom(): { weapon: BoltWeapon; reach: number; burst: number; size: number } | null {
+    if (this.attack !== 'bolt' || !this.branch) return null;
+    const w = this.branch as BoltWeapon;
+    const B = CFG.branches;
+    const r = this.ring.radius;
+    return {
+      weapon: w,
+      reach: w === 'lightning' ? r * B.lightning.lengthScale : B[w].reach,
+      burst: w === 'frost' ? r * B.frost.splashScale : w === 'fire' ? r * B.fire.burstScale : 0,
+      size: w === 'lightning' ? B.lightning.width / 2 : B[w].size,
+    };
+  }
+
+  /** proto-0.10: how many enemies the support skill would count if switched on now */
+  get supportCount(): number {
+    const s = this.keyShape(1);
+    if (!s) return 0;
+    let n = 0;
+    for (const e of this.enemies) if (e.hp > 0 && this.inShape(e, s)) n++;
+    return n;
   }
 
   /** proto-0.9: points spent in the tree so far (stat and shape cells and opened key skills) */
@@ -402,6 +486,8 @@ export class Sim {
     if (cls && weapon && (CFG.classes[cls].branches as readonly BranchId[]).includes(weapon)) {
       this.branch = weapon;
       this.ring.cooldown *= CFG.branches[weapon].cooldownScale;
+      // proto-0.10: a mage with a weapon fires bolts instead of the ring (a mage run without one keeps the ring)
+      if (this.attack === 'ring') this.attack = 'bolt';
     }
     this.log = {
       format: 'hordeweave-run',
@@ -436,7 +522,7 @@ export class Sim {
 
   /** 0..1 while light gathers before the next ring (or the slash marker brightens), else 0 */
   get charge(): number {
-    const c = this.attack === 'slash' ? CFG.slash.charge : CFG.ring.charge;
+    const c = this.attack === 'slash' ? CFG.slash.charge : this.attack === 'bolt' ? CFG.bolt.charge : CFG.ring.charge;
     return this.ring.timer < c ? 1 - this.ring.timer / c : 0;
   }
 
@@ -562,6 +648,8 @@ export class Sim {
     if (p.moving) {
       ix /= len;
       iy /= len;
+      p.mx = ix;
+      p.my = iy;
     }
     this.aim = this.aimByPointer && input.aim ? input.aim : null;
     this.pointer = input.aim ?? null;
@@ -603,6 +691,8 @@ export class Sim {
    * Where the special move would arrive if used now, and its direction (unit vector).
    * Teleport, and a jump with no pointer: the facing (the moving direction while moving) at full distance.
    * proto-0.6 jump with a pointer: the pointer, or the longest reach toward it when it is farther.
+   * proto-0.10: the mage now faces the pointer, so the teleport keeps its rule explicitly: the moving direction
+   * while moving, the facing when standing still (systems.json special_move use).
    */
   landing(): { x: number; y: number; dx: number; dy: number } {
     const p = this.player;
@@ -610,7 +700,8 @@ export class Sim {
     const reach = jump ? CFG.move.jump.distance : CFG.move.teleport.distance;
     let dist = reach;
     if (jump && this.aim) dist = Math.min(reach, Math.hypot(this.aim.x - p.x, this.aim.y - p.y));
-    return { x: p.x + p.fx * dist, y: p.y + p.fy * dist, dx: p.fx, dy: p.fy };
+    const [dx, dy] = !jump && p.moving ? [p.mx, p.my] : [p.fx, p.fy];
+    return { x: p.x + dx * dist, y: p.y + dy * dist, dx, dy };
   }
 
   private special() {
@@ -686,7 +777,8 @@ export class Sim {
       if (e.hp <= 0) continue;
       if (Math.hypot(e.x - x, e.y - y) > S.radius + CFG.enemy.radius) continue;
       hits++;
-      if (this.damageEnemy(e, x, y, this.ring.damage * S.damageScale, S.knockback)) kills++;
+      // proto-0.10: the support skill does not strengthen the landing shockwave (systems.json key_skill sp_warrior)
+      if (this.damageEnemy(e, x, y, this.ring.damage * S.damageScale, S.knockback, false, true)) kills++;
     }
     this.emit({ kind: 'shock', x, y, r: S.radius });
     const m = this.log.moves[move];
@@ -700,7 +792,8 @@ export class Sim {
   private updateRing(dt: number) {
     const r = this.ring;
     const p = this.player;
-    r.timer -= dt;
+    // proto-0.10: the mage's support skill also fires the bolts faster while it is on
+    r.timer -= this.boosted && this.attack === 'bolt' ? dt * (1 + this.boost.rate) : dt;
     // proto-0.8: follow-ups that are due (second chops and thrusts, the sword's third pass, delayed bursts)
     if (this.later.length > 0) {
       const due = this.later.filter((a) => a.t <= this.t);
@@ -711,14 +804,23 @@ export class Sim {
     }
     if (r.timer <= 0) {
       r.timer += r.cooldown;
-      const slash = this.attack === 'slash';
-      const pu = this.makePulse(p.x, p.y, p.fx, p.fy);
-      this.pulses.push(pu);
-      // the ring flashes at its centre; the slash's light is drawn at the blade instead
-      if (!slash) this.emit({ kind: 'fire', x: p.x, y: p.y });
-      if (this.shapes.size > 0) this.followUps(pu);
-      if (this.markLogs.size > 0 && this.branch === 'lightning') this.strikeMarks(pu);
+      if (this.attack === 'bolt') {
+        this.shootBolt();
+        // proto-0.10 frost_double: a second, weaker arrow a moment later (from where the mage is then)
+        if (this.branch === 'frost' && this.has('frost_double')) {
+          const D = CFG.shapes.frost_double;
+          this.later.push({ t: this.t + D.delay, fn: () => this.shootBolt(D.damageScale) });
+        }
+      } else {
+        const slash = this.attack === 'slash';
+        const pu = this.makePulse(p.x, p.y, p.fx, p.fy);
+        this.pulses.push(pu);
+        // the ring flashes at its centre; the slash's light is drawn at the blade instead
+        if (!slash) this.emit({ kind: 'fire', x: p.x, y: p.y });
+        if (this.shapes.size > 0) this.followUps(pu);
+      }
     }
+    if (this.bolts.length > 0) this.updateBolts(dt);
     const er = CFG.enemy.radius;
     for (const pu of this.pulses) {
       pu.age += dt;
@@ -927,20 +1029,7 @@ export class Sim {
         }
         break;
       }
-      case 'frost':
-        if (this.has('frost_double')) {
-          const D = H.frost_double;
-          const [cx, cy] = [pu.x, pu.y];
-          at(D.delay, () => this.pulses.push(this.makePulse(cx, cy, pu.dx, pu.dy, { radius: this.ring.radius * D.radiusScale, dmgScale: D.damageScale })));
-        }
-        break;
-      case 'lightning':
-        if (this.has('lightning_reburst')) {
-          const L = H.lightning_reburst;
-          const [cx, cy] = [pu.x, pu.y];
-          at(L.delay, () => this.pop(cx, cy, this.ring.radius * L.radiusScale, this.ring.damage * L.damageScale, L.knockback, 'zap'));
-        }
-        break;
+      // proto-0.10: the mage weapons are bolts; their follow-ups (frost_double, lightning_reburst) are in updateRing and updateBolts
     }
   }
 
@@ -954,6 +1043,166 @@ export class Sim {
     this.emit({ kind: 'burst', x, y, r, tone });
     this.resolveBursts();
     if (this.enemies.some((e) => e.hp <= 0)) this.enemies = this.enemies.filter((e) => e.hp > 0);
+  }
+
+  // ---------- proto-0.10: mage bolts (systems.json classes bolt_*)
+
+  /** fires one bolt of the mage's weapon from the mage along its facing (the pointer), with the current stats */
+  private shootBolt(dmgScale = 1) {
+    const p = this.player;
+    const w = this.branch as BoltWeapon;
+    const g = this.boltGeom!;
+    const b: Bolt = {
+      id: this.nextId++,
+      t: this.t,
+      x: p.x,
+      y: p.y,
+      dx: p.fx,
+      dy: p.fy,
+      weapon: w,
+      speed: CFG.branches[w].speed,
+      reach: g.reach,
+      dist: 0,
+      size: g.size,
+      burst: g.burst,
+      age: 0,
+      doneAt: -1,
+      hx: p.x,
+      hy: p.y,
+      hits: 0,
+      kills: 0,
+      hit: new Set(),
+      hit2: new Set(),
+      dmgScale,
+      logged: false,
+      gx: 0,
+      gy: 0,
+    };
+    this.bolts.push(b);
+    // the lightning bolt shows its whole line at once (it flies too fast to follow)
+    if (w === 'lightning') this.emit({ kind: 'zap', x: p.x, y: p.y, tx: p.x + b.dx * b.reach, ty: p.y + b.dy * b.reach });
+  }
+
+  /** moves the bolts on, hits what they pass, and logs each one once it is done */
+  private updateBolts(dt: number) {
+    const er = CFG.enemy.radius;
+    for (const b of this.bolts) {
+      b.age += dt;
+      if (b.doneAt >= 0) continue;
+      const from = b.dist;
+      const to = Math.min(b.reach, b.dist + b.speed * dt);
+      b.dist = to;
+      let first: Enemy | null = null;
+      let firstAlong = Infinity;
+      for (const e of this.enemies) {
+        if (e.hp <= 0) continue;
+        const ex = e.x - b.x;
+        const ey = e.y - b.y;
+        const along = b.dx * ex + b.dy * ey;
+        if (along < from - er || along > to + er || Math.abs(b.dx * ey - b.dy * ex) > b.size + er) continue;
+        if (b.weapon === 'lightning') {
+          if (b.hit.has(e.id)) continue;
+          b.hit.add(e.id);
+          b.hits++;
+          if (this.boltPierce(b, e)) b.kills++;
+        } else if (along < firstAlong) {
+          first = e;
+          firstAlong = along;
+        }
+      }
+      if (first) this.boltLand(b, first.x, first.y);
+      else if (to >= b.reach) {
+        const ex = b.x + b.dx * b.reach;
+        const ey = b.y + b.dy * b.reach;
+        // the fireball bursts at the end of its reach; the ice arrow just fades; the lightning line is over
+        if (b.weapon === 'fire') this.boltLand(b, ex, ey);
+        else {
+          b.doneAt = b.age;
+          b.hx = ex;
+          b.hy = ey;
+        }
+        if (b.weapon === 'lightning' && b.hits > 0 && this.has('lightning_reburst')) {
+          const L = CFG.shapes.lightning_reburst;
+          const [cx, cy] = [b.gx / b.hits, b.gy / b.hits];
+          this.later.push({ t: this.t + L.delay, fn: () => this.pop(cx, cy, this.ring.radius * L.radiusScale, this.ring.damage * L.damageScale, L.knockback, 'zap') });
+        }
+      }
+    }
+    for (const b of this.bolts) {
+      if (b.doneAt < 0 || b.logged) continue;
+      b.logged = true;
+      this.log.pulses.push({
+        t: r3(b.t),
+        x: r1(b.hx),
+        y: r1(b.hy),
+        radius: r1(b.weapon === 'lightning' ? b.reach : b.burst),
+        hits: b.hits,
+        kills: b.kills,
+        kind: 'bolt',
+        dir: [r3(b.dx), r3(b.dy)],
+        branch: b.weapon,
+      });
+    }
+    this.resolveBursts();
+    this.bolts = this.bolts.filter((b) => b.doneAt < 0 || b.age - b.doneAt < CFG.bolt.afterglow);
+  }
+
+  /** the ice arrow's splash or the fireball's burst at (x, y) */
+  private boltLand(b: Bolt, x: number, y: number) {
+    const B = CFG.branches;
+    const H = CFG.shapes;
+    b.doneAt = b.age;
+    b.hx = x;
+    b.hy = y;
+    const reach = b.burst + CFG.enemy.radius;
+    for (const e of this.enemies) {
+      if (e.hp <= 0 || Math.hypot(e.x - x, e.y - y) > reach) continue;
+      b.hits++;
+      let killed: boolean;
+      if (b.weapon === 'frost') {
+        // frost_brittle (금 간 얼음): an enemy already frozen takes more
+        const brittle = e.frozen > 0 && this.has('frost_brittle') ? H.frost_brittle.damageScale : 1;
+        // frozen before the hit, as the frost ring did, so one that dies of it shatters (frost_shatter)
+        e.stun = Math.max(e.stun, B.frost.freeze);
+        e.frozen = Math.max(e.frozen, B.frost.freeze);
+        killed = this.damageEnemy(e, x, y, this.ring.damage * b.dmgScale * B.frost.damageScale * brittle, 0);
+      } else {
+        // set alight before the hit, so one that dies of it bursts too
+        e.burn = B.fire.burn;
+        killed = this.damageEnemy(e, x, y, this.ring.damage * b.dmgScale * B.fire.damageScale, B.fire.knockback);
+      }
+      if (killed) b.kills++;
+    }
+    this.emit({ kind: 'burst', x, y, r: b.burst, tone: b.weapon === 'frost' ? 'ice' : 'fire' });
+  }
+
+  /** the lightning bolt passing through an enemy: a hit, a pull toward the bolt's line, and (lightning_chain) its neighbours */
+  private boltPierce(b: Bolt, e: Enemy): boolean {
+    const B = CFG.branches.lightning;
+    const H = CFG.shapes;
+    const along = b.dx * (e.x - b.x) + b.dy * (e.y - b.y);
+    b.gx += b.x + b.dx * along;
+    b.gy += b.y + b.dy * along;
+    const killed = this.damageEnemy(e, e.x, e.y, this.ring.damage * b.dmgScale * B.damageScale, 0);
+    if (!killed) {
+      // pulled toward the line: a knockback across it that travels about pull x the distance (knockback decays at 7/s)
+      const side = b.dx * (e.y - b.y) - b.dy * (e.x - b.x);
+      const k = 7 * B.pull * side;
+      e.kx += b.dy * k;
+      e.ky -= b.dx * k;
+      if (this.has('lightning_stun')) e.stun = Math.max(e.stun, H.lightning_stun.stun);
+    }
+    if (this.has('lightning_chain')) {
+      const C = H.lightning_chain;
+      for (const n of this.enemies) {
+        if (n === e || n.hp <= 0 || b.hit.has(n.id) || b.hit2.has(n.id)) continue;
+        if (Math.hypot(n.x - e.x, n.y - e.y) > C.link) continue;
+        b.hit2.add(n.id);
+        this.emit({ kind: 'zap', x: e.x, y: e.y, tx: n.x, ty: n.y });
+        if (this.damageEnemy(n, e.x, e.y, this.ring.damage * b.dmgScale * C.damageScale, 0)) b.kills++;
+      }
+    }
+    return killed;
   }
 
   // ---------- proto-0.9: key skills (systems.json key_skill)
@@ -991,22 +1240,17 @@ export class Sim {
     const p = this.player;
     const [dx, dy] = this.keyDir();
     switch (ks.id) {
-      case 'sword_pull':
       case 'spear_barrage':
         return { kind: 'cone', x: p.x, y: p.y, dx, dy, r: ks.radius!, half: (ks.arcDeg! * Math.PI) / 360 };
-      case 'axe_throw':
-      case 'spear_hook':
-      case 'frost_lance':
-      case 'lightning_mark':
-        return { kind: 'line', x: p.x, y: p.y, dx, dy, len: ks.length!, width: ks.width! };
-      case 'fire_seed':
+      case 'frost_break':
       case 'fire_blast':
       case 'lightning_bolt': {
+        // proto-0.10: frost_break moved from around the mage to the pointer (the arrows freeze enemies far away)
         const [x, y] = this.keyPoint(ks.reach!);
         return { kind: 'circle', x, y, r: ks.radius! };
       }
       default:
-        // sword_spin, axe_quake, frost_break: around the caster
+        // sword_spin, axe_quake, and (proto-0.10) the support skills' counting circle: around the caster
         return { kind: 'circle', x: p.x, y: p.y, r: ks.radius! };
     }
   }
@@ -1058,17 +1302,13 @@ export class Sim {
     const dur =
       ks.id === 'sword_spin' || ks.id === 'spear_barrage'
         ? ks.duration!
-        : ks.id === 'axe_throw'
-          ? 2 * ks.fly!
-          : ks.id === 'frost_lance'
-            ? ks.fly! + 0.15
-            : ks.id === 'axe_quake'
-              ? ks.windup! + 0.35
-              : ks.id === 'spear_hook'
-                ? ks.thrust! + 0.2
-                : ks.id === 'lightning_bolt'
-                  ? ks.delay! + 0.35
-                  : 0.35;
+        : ks.id === 'axe_quake'
+          ? ks.windup! + 0.35
+          : ks.id === 'lightning_bolt'
+            ? ks.delay! + 0.35
+            : ks.id === 'shout' || ks.id === 'drain'
+              ? 0.45
+              : 0.35;
     const c: KeyCast = { skill: ks, slot, weapon: this.branch!, shape, age: 0, dur, hit: new Set(), n: 0, log };
     this.casts.push(c);
     this.playCast(c);
@@ -1082,12 +1322,6 @@ export class Sim {
     return killed;
   }
 
-  /** sets an enemy moving toward (tx, ty) so its knockback carries it about there (knockback decays at 7/s) */
-  private pullTo(e: Enemy, tx: number, ty: number) {
-    e.kx = 7 * (tx - e.x);
-    e.ky = 7 * (ty - e.y);
-  }
-
   /** what a cast does at its current age */
   private playCast(c: KeyCast) {
     const ks = c.skill;
@@ -1095,15 +1329,15 @@ export class Sim {
     const p = this.player;
     const once = () => (c.n === 0 ? ((c.n = 1), true) : false);
     switch (ks.id) {
-      case 'sword_pull': {
+      case 'shout':
+      case 'drain': {
+        // proto-0.10 support skills: count the enemies in the circle now; stronger the more there are, for a while
         if (!once()) return;
-        if (s.kind !== 'cone') return;
-        const tx = s.x + s.dx * ks.pullTo!;
-        const ty = s.y + s.dy * ks.pullTo!;
-        for (const e of this.enemies) {
-          if (e.hp <= 0 || !this.inShape(e, s)) continue;
-          if (!this.keyHit(c, e, ks.damageScale, 0)) this.pullTo(e, tx, ty);
-        }
+        let n = 0;
+        for (const e of this.enemies) if (e.hp > 0 && this.inShape(e, s)) n++;
+        const bonus = Math.min(ks.maxBonus!, ks.perEnemy! * n);
+        this.boost = { skill: ks.id, until: this.t + ks.duration!, bonus, rate: bonus * (ks.rateShare ?? 0), count: n };
+        c.log.hits = n;
         return;
       }
       case 'sword_spin':
@@ -1121,41 +1355,11 @@ export class Sim {
         }
         return;
       }
-      case 'axe_throw':
-      case 'frost_lance': {
-        // the head flies out along the line and hits what it passes (the axe then flies back, hitting nothing)
-        if (s.kind !== 'line') return;
-        const k = Math.min(1, c.age / ks.fly!);
-        for (const e of this.enemies) {
-          if (e.hp <= 0 || c.hit.has(e.id) || !this.inShape(e, s, k)) continue;
-          c.hit.add(e.id);
-          if (ks.id === 'axe_throw') {
-            if (!this.keyHit(c, e, ks.damageScale, 0)) e.stun = Math.max(e.stun, ks.stun!);
-          } else if (!this.keyHit(c, e, ks.damageScale, 0)) {
-            e.kx += s.dx * ks.push!;
-            e.ky += s.dy * ks.push!;
-            e.stun = Math.max(e.stun, ks.freeze!);
-            e.frozen = Math.max(e.frozen, ks.freeze!);
-          }
-        }
-        return;
-      }
       case 'axe_quake': {
         if (c.age < ks.windup! || !once()) return;
         for (const e of this.enemies) {
           if (e.hp <= 0 || !this.inShape(e, s)) continue;
           this.keyHit(c, e, ks.damageScale * (e.stun > 0 ? ks.downedScale! : 1), 0);
-        }
-        return;
-      }
-      case 'spear_hook': {
-        if (c.age < ks.thrust! || !once()) return;
-        if (s.kind !== 'line') return;
-        const tx = s.x + s.dx * ks.pullTo!;
-        const ty = s.y + s.dy * ks.pullTo!;
-        for (const e of this.enemies) {
-          if (e.hp <= 0 || !this.inShape(e, s)) continue;
-          if (!this.keyHit(c, e, ks.damageScale, 0)) this.pullTo(e, tx, ty);
         }
         return;
       }
@@ -1169,15 +1373,6 @@ export class Sim {
             e.frozen = 0;
             e.stun = 0;
           }
-        }
-        return;
-      }
-      case 'fire_seed': {
-        if (!once()) return;
-        for (const e of this.enemies) {
-          if (e.hp <= 0 || !this.inShape(e, s)) continue;
-          e.burn = Math.max(e.burn, ks.burn!);
-          this.keyHit(c, e, ks.damageScale, 0);
         }
         return;
       }
@@ -1204,16 +1399,6 @@ export class Sim {
         }
         return;
       }
-      case 'lightning_mark': {
-        if (!once()) return;
-        for (const e of this.enemies) {
-          if (e.hp <= 0 || !this.inShape(e, s)) continue;
-          e.mark = ks.mark!;
-          this.markLogs.set(e.id, c.log);
-          c.log.hits++;
-        }
-        return;
-      }
       case 'lightning_bolt': {
         if (c.age < ks.delay! || !once()) return;
         for (const e of this.enemies) if (e.hp > 0 && this.inShape(e, s)) this.keyHit(c, e, ks.damageScale, ks.knockback!);
@@ -1221,20 +1406,6 @@ export class Sim {
         return;
       }
     }
-  }
-
-  /** proto-0.9 lightning_mark: a lightning ring also strikes every marked enemy and pulls it toward its centre; marks are used up */
-  private strikeMarks(pu: Pulse) {
-    const ks = CFG.keySkills.lightning[0];
-    for (const e of this.enemies) {
-      if (e.hp <= 0 || e.mark <= 0) continue;
-      const log = this.markLogs.get(e.id);
-      e.mark = 0;
-      this.emit({ kind: 'zap', x: pu.x, y: pu.y, tx: e.x, ty: e.y });
-      const d = Math.hypot(e.x - pu.x, e.y - pu.y);
-      if (this.damageEnemy(e, pu.x, pu.y, this.ring.damage * ks.damageScale, -7 * ks.pull! * d) && log) log.kills++;
-    }
-    this.markLogs.clear();
   }
 
   /** proto-0.8: burning enemies take damage over time (fire_dot) and set touching enemies alight (fire_spread) */
@@ -1306,9 +1477,10 @@ export class Sim {
   /**
    * Damages and knocks back an enemy from (cx, cy). Returns true if this hit killed it.
    * proto-0.8: `quiet` (damage over time) leaves out the hit flash and spark.
+   * proto-0.10: while the support skill is on, the damage is multiplied by its bonus (not for `unboosted` hits).
    */
-  private damageEnemy(e: Enemy, cx: number, cy: number, dmg: number, knock: number, quiet = false): boolean {
-    e.hp -= dmg;
+  private damageEnemy(e: Enemy, cx: number, cy: number, dmg: number, knock: number, quiet = false, unboosted = false): boolean {
+    e.hp -= !unboosted && this.boosted ? dmg * (1 + this.boost.bonus) : dmg;
     if (!quiet) e.flash = 0.1;
     const d = Math.hypot(e.x - cx, e.y - cy) || 1;
     e.kx += ((e.x - cx) / d) * knock;
@@ -1391,10 +1563,8 @@ export class Sim {
       e.stun = Math.max(0, e.stun - dt);
       e.frozen = Math.max(0, e.frozen - dt);
       e.burn = Math.max(0, e.burn - dt);
-      if (e.mark > 0) {
-        e.mark = Math.max(0, e.mark - dt);
-        if (e.mark <= 0) this.markLogs.delete(e.id);
-      }
+      // proto-0.9 lightning mark (its key skill left the slots in proto-0.10; marks stay at 0)
+      if (e.mark > 0) e.mark = Math.max(0, e.mark - dt);
       e.x += ((dx / d) * chase + e.kx) * dt;
       e.y += ((dy / d) * chase + e.ky) * dt;
       e.kx *= decay;

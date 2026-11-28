@@ -1,0 +1,109 @@
+import { Bolt, Sim } from './sim';
+
+/**
+ * proto-0.10: drawing of the mage bolts (design/content/skills.md 고른 것 '마법사 기본 공격', systems.json classes
+ * bolt_*) and of the support skill while it is on, shared by the flat and the HD-2D look. World pixels on a 2D canvas
+ * already translated to the camera. The marker shows where the next bolt would fly and how big its splash or burst is
+ * (bolt_marker); a bolt in flight is small (bolt_light); the splash, burst and the lightning line flash through the
+ * views' own burst and zap effects, at the moment they hit.
+ */
+
+const TONE: Record<string, { band: string; edge: string; core: string }> = {
+  frost: { band: '90, 190, 245', edge: '235, 252, 255', core: '245, 255, 255' },
+  fire: { band: '255, 110, 40', edge: '255, 232, 200', core: '255, 250, 230' },
+  lightning: { band: '230, 190, 40', edge: '255, 252, 220', core: '255, 255, 245' },
+  warrior: { band: '255, 170, 90', edge: '255, 246, 225', core: '255, 255, 240' },
+  mage: { band: '170, 140, 255', edge: '240, 232, 255', core: '250, 248, 255' },
+};
+
+/** where the next bolt would fly (dashes up to its reach) and its splash or burst size at the end (dots) */
+export function boltMarker(ctx: CanvasRenderingContext2D, sim: Sim, alpha: number) {
+  const g = sim.boltGeom;
+  if (!g) return;
+  const p = sim.player;
+  const T = TONE[g.weapon];
+  const ex = p.x + p.fx * g.reach;
+  const ey = p.y + p.fy * g.reach;
+  // the element's own colour: a near-white line would vanish on the snow
+  ctx.lineWidth = 1.2;
+  ctx.strokeStyle = `rgba(${T.band}, ${Math.min(1, alpha * 1.4)})`;
+  if (g.weapon === 'lightning') {
+    // the struck line, as wide as it really is
+    const nx = -p.fy * g.size;
+    const ny = p.fx * g.size;
+    ctx.setLineDash([4, 3]);
+    ctx.beginPath();
+    ctx.moveTo(p.x + nx, p.y + ny);
+    ctx.lineTo(ex + nx, ey + ny);
+    ctx.moveTo(p.x - nx, p.y - ny);
+    ctx.lineTo(ex - nx, ey - ny);
+    ctx.stroke();
+  } else {
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath();
+    ctx.moveTo(p.x + p.fx * 8, p.y + p.fy * 8);
+    ctx.lineTo(ex, ey);
+    ctx.stroke();
+    ctx.setLineDash([1, 3]);
+    ctx.beginPath();
+    ctx.arc(ex, ey, g.burst, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.setLineDash([]);
+}
+
+/** a bolt in flight: a small bright head with a short streak (the lightning line while it runs out) */
+export function boltLight(ctx: CanvasRenderingContext2D, b: Bolt) {
+  const T = TONE[b.weapon];
+  if (b.weapon === 'lightning') {
+    // the line runs out fast, then fades within the afterglow
+    const q = b.doneAt < 0 ? 1 : Math.max(0, 1 - (b.age - b.doneAt) / 0.25);
+    if (q <= 0) return;
+    ctx.strokeStyle = `rgba(${T.band}, ${0.45 * q})`;
+    ctx.lineWidth = b.size * 1.4;
+    ctx.beginPath();
+    ctx.moveTo(b.x + b.dx * 6, b.y + b.dy * 6 - 3);
+    ctx.lineTo(b.x + b.dx * b.dist, b.y + b.dy * b.dist - 3);
+    ctx.stroke();
+    ctx.strokeStyle = `rgba(${T.core}, ${0.9 * q})`;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    return;
+  }
+  if (b.doneAt >= 0) return;
+  const hx = b.x + b.dx * b.dist;
+  const hy = b.y + b.dy * b.dist - 4;
+  const tail = Math.min(b.dist, b.weapon === 'fire' ? 16 : 22);
+  ctx.strokeStyle = `rgba(${T.band}, 0.55)`;
+  ctx.lineWidth = b.size * 1.2;
+  ctx.beginPath();
+  ctx.moveTo(hx - b.dx * tail, hy - b.dy * tail);
+  ctx.lineTo(hx, hy);
+  ctx.stroke();
+  const r = b.weapon === 'fire' ? 7 : 5;
+  const g = ctx.createRadialGradient(hx, hy, 0, hx, hy, r);
+  g.addColorStop(0, `rgba(${T.core}, 0.95)`);
+  g.addColorStop(1, `rgba(${T.band}, 0)`);
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(hx, hy, r, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+/** proto-0.10: while the support skill is on, only a small mark around the character (law 12): a thin circle that shrinks as it runs out */
+export function boostMark(ctx: CanvasRenderingContext2D, sim: Sim) {
+  if (!sim.boosted || !sim.cls) return;
+  const p = sim.player;
+  const T = TONE[sim.cls];
+  const left = Math.max(0, sim.boost.until - sim.t);
+  const total = sim.keySkills?.[1].duration ?? 1;
+  const k = left / total;
+  const turn = (sim.t * 3) % (Math.PI * 2);
+  ctx.strokeStyle = `rgba(${T.edge}, ${0.35 + 0.35 * k})`;
+  ctx.lineWidth = 1.5;
+  ctx.setLineDash([3, 3]);
+  ctx.beginPath();
+  ctx.ellipse(p.x, p.y - 1, 11, 5, 0, turn, turn + Math.PI * 2 * Math.max(0.15, k));
+  ctx.stroke();
+  ctx.setLineDash([]);
+}
