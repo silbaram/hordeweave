@@ -3,7 +3,7 @@
  * (the brief in design/concepts.json is the source of the test criteria, not this file).
  * Distances are world pixels; the view is 640x360 world pixels.
  */
-export const BUILD = 'proto-0.21';
+export const BUILD = 'proto-0.22';
 
 /** proto-0.13: one change or end cell of a key skill (CFG.keySkills.cells); each cell uses some of the numbers */
 export interface KeyCellDef {
@@ -18,6 +18,8 @@ export type RuneRarity = 'common' | 'rare' | 'legend';
 export const RARITIES: readonly RuneRarity[] = ['common', 'rare', 'legend'];
 /** proto-0.19: one technique rune of a warrior weapon: its id (a shape cell id for the rare ones), name, what it does, rarity */
 export interface RuneDef { id: string; name: string; desc: string; rarity: RuneRarity }
+/** proto-0.22: what a rune gains at its last level: one more of what it does, or a longer basic attack */
+export interface RuneMax { kind: 'action' | 'range'; desc: string }
 
 export const CFG = {
   runSeconds: 180,
@@ -159,7 +161,40 @@ export const CFG = {
   runes: {
     odds: { common: 0.7, rare: 0.25, legend: 0.05 } as Record<RuneRarity, number>,
     slots: 3,
-    levelDamage: 0.12,
+    /**
+     * proto-0.22 (사용자 결정 2026-11-29 "이대로", skills.md 정할 것 '룬 단계' 다듬기 2): a rune goes from level 1 to `maxLevel`.
+     * Each level past the first adds levelDamage to the basic attack's damage (proto-0.19: 0.12). At maxLevel the rune
+     * gains its `max` reward: one more of its action, or (kind 'range') the basic attack reaches `maxRange` farther
+     * (sweep radius, chop and thrust length; range rewards add up). A rune at maxLevel no longer comes up in draws. All assumptions
+     */
+    levelDamage: 0.08,
+    maxLevel: 3,
+    maxRange: 0.15,
+    max: {
+      sword_tip: { kind: 'action', desc: '찌르기 둘이 부채꼴로' },
+      sword_nick: { kind: 'range', desc: '쓸기 범위 넓게' },
+      sword_bleed: { kind: 'range', desc: '쓸기 범위 넓게' },
+      sword_return: { kind: 'action', desc: '세 번 쓸기' },
+      sword_wave: { kind: 'action', desc: '칼바람 두 겹' },
+      sword_launch: { kind: 'range', desc: '쓸기 범위 넓게' },
+      sword_both: { kind: 'action', desc: '앞뒤 다음 양옆도 쓸기' },
+      axe_shard: { kind: 'action', desc: '파편 넷' },
+      axe_bump: { kind: 'range', desc: '찍는 줄 길게' },
+      axe_armor: { kind: 'range', desc: '찍는 줄 길게' },
+      axe_split: { kind: 'action', desc: '다섯 갈래' },
+      axe_throw: { kind: 'action', desc: '도끼 둘이 부채꼴로' },
+      axe_double: { kind: 'action', desc: '세 번 찍기' },
+      axe_drag: { kind: 'range', desc: '찍는 줄 길게' },
+      spear_side: { kind: 'action', desc: '창대가 두 곳을 친다' },
+      spear_nick: { kind: 'range', desc: '찌르는 줄 길게' },
+      spear_far: { kind: 'action', desc: '가장 먼 적 둘' },
+      spear_tip: { kind: 'range', desc: '찌르는 줄 길게' },
+      spear_double: { kind: 'action', desc: '세 번 찌르기' },
+      spear_gather: { kind: 'range', desc: '찌르는 줄 길게' },
+      spear_fling: { kind: 'action', desc: '떨어진 자리에서 두 번 터짐' },
+    } as Record<string, RuneMax>,
+    /** proto-0.22: the action rewards' own values (degrees between fanned thrusts and axes, how far the second side hit is, the extra pass's delay) */
+    maxValues: { tipFanDeg: 14, throwFanDeg: 12, sideAhead2: 36, sideDelay: 0.12, flingAgain: 0.25 },
     spin: { common: 0.5, rare: 1.0, legend: 2.0 } as Record<RuneRarity, number>,
     pillar: { common: { height: 16, time: 0.4 }, rare: { height: 42, time: 0.9 }, legend: { height: 90, time: 1.6 } } as Record<RuneRarity, { height: number; time: number }>,
     color: { common: '#eef3ff', rare: '#6fb6ff', legend: '#ffcf4a' } as Record<RuneRarity, string>,
