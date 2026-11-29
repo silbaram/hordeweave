@@ -169,7 +169,8 @@
   - 규칙(넘길 때 system-design으로): design/systems.json growth의 skill_tree(기본 공격 갈림 없앰), key_skill_cells(새 갈림), 새 규칙 기술 룬, 적 시스템에 정예
   - 사용자 고침(2026-11-29, 이대로 대신): "룬을 주으면 슬롯머신처럼 긴장감있게 빙글 빙글 돌다가 짜잔 하면서 선택하는 화면이 나오게 해보자 긴장감이 있음면 좋을꺼 같아". 에이전트가 읽은 것(사용자가 고칠 수 있다): 룬을 주우면 그 자리에서 룬 화면이 열리고, 그동안 판이 멈춘다(룬은 판에 둘쯤이라 자주 끊기지 않는다. 레벨업 포인트는 그대로 멈추지 않고 Tab 창). 화면에는 칸 둘이 슬롯머신처럼 무기의 모양 칸 셋을 빙글빙글 돌리다가 하나씩 차례로 멈추고, 둘째가 멈추면 짧게 번쩍이며("짜잔") 둘 가운데 하나를 고른다. 이미 붙은 모양이 멈추면 "세게"로 보인다. 도는 시간은 짧게 [가정](1~2초쯤, 누르면 바로 멈추게 할지는 해 보고 본다). 무엇이 멈출지는 주울 때 이미 정해져 있고 돌기는 보이는 연출이다(같은 시드 봇이 같다). 봇은 화면 없이 바로 고른다. 법칙 대조: 4·12 해당 없음(싸우는 화면이 아니라 멈춘 화면의 연출이다) · 안티필러 "화면을 상시 밝게 채우는 이펙트"와 부딪지 않는다(멈춘 동안 짧게, 판에 둘쯤) · 사용자 결정 "렙업은 계속하다가 … 창을 열어서 찍을때 멈추는"과는 룬만 따로 멈추는 것이라 고쳤다고 적는다
   - 사용자 말(2026-11-29, 이대로 대신, 씨앗 줄에도): "룬은 그냥 있는게 아니라 획득하는 과정이 룬이니깐 가챠 + 파밍에 재미를 주면 좋을꺼 같아". 에이전트가 읽은 것(사용자가 고칠 수 있다): 룬은 얻는 과정 자체가 재미여야 한다. 뽑는 긴장(가챠)과 모으는 맛(파밍)을 준다. 위 안(무기 모양 셋, 판에 룬 둘)은 모으는 맛에 너무 얇아 기술 룬 부분을 다시 연다. 키 스킬 줄 넷과 전사 새 갈림 여덟은 이 말과 따로라 그대로 둔다
-  - 물은 것(2026-11-29, 한 번에 하나): 파밍은 어디까지일까 — 가 한 판 안(룬이 더 자주 떨어지고 판 안에서 모은다. 판이 끝나면 사라진다) / 나 판을 넘어(모은 룬이 다음 판에도 남는다). 나는 브리프 범위 밖 "영구 성장"과 판 구조 결정(판 사이 성장 없음)을 고쳐야 한다. 에이전트는 가를 권했다: 브리프 범위와 맞는다. 정하면 가챠와 파밍의 법칙을 조사해 내고(content-ideas 2단계), 룬 벌을 낸다
+  - 물은 것(2026-11-29, 한 번에 하나): 파밍은 어디까지일까 — 가 한 판 안(룬이 더 자주 떨어지고 판 안에서 모은다. 판이 끝나면 사라진다) / 나 판을 넘어(모은 룬이 다음 판에도 남는다). 나는 브리프 범위 밖 "영구 성장"과 판 구조 결정(판 사이 성장 없음)을 고쳐야 한다. 에이전트는 가를 권했다: 브리프 범위와 맞는다. 정하면 가챠와 파밍의 법칙을 조사해 내고(content-ideas 2단계), 룬 벌을 낸다. 사용자가 "한판이 어느 범위야?"라고 물어 답했다(판 구조 1: 무기를 고르고 시작해 구역 셋을 다 깨거나 쓰러질 때까지, MVP는 구역 하나, 지금 시험판은 3분 스테이지 하나). 사용자 결정 2026-11-29 "가 한 판 안"(룬은 판 안에서 모으고 판이 끝나면 사라진다)
+  - 물은 것(2026-11-29): 룬 법칙 여섯(법칙의 14~19, 필수 14·15·16, 선택 17·18·19) — 받아들이기 / 고치기·빼기·더하기. 받아들이면 룬 벌을 낸다(content-ideas 3단계: 룬 가짓수와 등급, 떨어지는 곳과 자주, 뽑기 화면)
 
 ## 씨앗
 - 사용자(2026-11-27): "뱀셔류 게임은 다양한 스킬을 이용하자나 이부분도 고도화 할꺼지?"
@@ -284,6 +285,50 @@
 - 걸러지는 예: 기본 공격·이동과 아무 상관 없이 따로 피해만 주는 키 스킬 둘
 - 필러와 부딪음: 없음
 
+(룬 법칙, 2026-11-29 에이전트 제안, 사용자 결정 전. 대상은 판 안에서 정예와 보스가 떨어뜨리고 주워서 뽑는 기술 룬이다(정할 것 '기술 룬', '기술 룬 다듬기'). 위 법칙 1(룬이 붙이는 것은 모양이다)과 12는 룬에도 그대로 닿는다. 필수는 셋(14, 15, 16), 선택은 셋(17, 18, 19)이다. 조사는 조사 메모의 '기술 룬' 줄)
+
+법칙 14. 룬에는 등급이 있고, 등급은 떨어질 때부터 색과 연출의 크기로 보인다. 드문 룬일수록 떨어지는 순간과 뽑는 연출이 크고 길다
+- 까닭: 등급을 색으로 가르는 것은 로그라이크 Angband에서 디아블로로 건너와 퍼졌고, 한눈에 무엇을 얻었는지 알게 한다 (출처: Game Informer, https://www.gameinformer.com/2019/05/18/the-surprising-origins-of-loot-rarity-colors). 흔한 것은 조용히, 드문 것은 빛 기둥·큰 소리·긴 연출로 보여 숫자를 보기 전에 결과를 느끼게 한다 (출처: GameTyrant, https://gametyrant.com/news/loot-drops-and-slot-reels-how-animation-and-sound-shape-the-reward-experience)
+- 이 게임에 대면: '읽히는 화려함'. 사용자 씨앗 "슬롯머신처럼 … 짜잔", "가챠". 등급이 없으면 돌기가 무엇을 기다리는지 없다
+- 필수
+- 걸러지는 예: 모든 룬이 같은 색, 같은 연출로 떨어지고 돈다
+- 필러와 부딪음: 안티필러 "화면을 상시 밝게 채우는 이펙트"와 법칙 4(바닥에 오래 남는 효과)에 걸릴 수 있다. 떨어진 룬은 효과가 아니라 줍는 물건(보석처럼 작게)이고, 빛 기둥은 떨어지는 순간에만 짧게 선다
+
+법칙 15. 뽑는 연출은 짧고, 누르면 바로 결과로 건너뛴다. 흔한 룬은 연출을 더 줄인다
+- 까닭: 뱀파이어 서바이버의 상자는 슬롯머신 같은 연출로 아낌을 받지만, 길어서 김이 샌다는 말이 있고 개발자가 건너뛰기를 넣고 동전만 든 상자는 연출 없이 줍게 바꿨다 (출처: Josh Comeau, https://www.joshwcomeau.com/email/009 ; TheGamer, https://www.thegamer.com/vampire-survivors-flower-venus-flytrap-circle-annoying/ ; TV Tropes, https://www.tvtropes.org/pmwiki/pmwiki.php/VideoGame/VampireSurvivors)
+- 이 게임에 대면: 판이 멈춘 동안의 연출이라 싸움 흐름을 끊는다(벌 라의 위험, 사용자 결정 "렙업은 계속하다가"). 판에 룬이 많아질수록(파밍) 더 중요하다
+- 필수
+- 걸러지는 예: 룬마다 몇 초씩 돌고 건너뛸 수 없는 연출
+- 필러와 부딪음: 없음
+
+법칙 16. 같은 룬을 다시 얻어도 헛되지 않다. 겹쳐 세지거나, 한 무기의 룬을 다 보기 전에는 같은 것만 거듭 나오지 않는다
+- 까닭: Risk of Rain 2는 같은 아이템을 여러 번 얻어 쌓게 하고, 무엇을 쌓을지가 고르기가 된다 (출처: Vice, https://vice.com/en/article/7xgvbz/risk-of-rain-2-makes-you-a-force-of-nature ; bloxodes 공략, https://bloxodes.com/wiki/risk-of-rain-2/items). 이미 가진 것이 떨어지면 김빠지고, 무작위에도 뜻을 실어야 한다 (출처: Bunker Punks 개발 글, https://gamedeveloper.com/design/making-loot-drops-more-engaging-in-bunker-punks). 모자란 것 쪽으로 기울여 뽑는 중복 막기가 흔하다 (출처: Old School RuneScape Wiki, https://oldschool.runescape.wiki/w/Bad_luck_mitigation)
+- 이 게임에 대면: 사용자 결정 '기술 룬 다듬기'(모양은 쌓이고 같은 모양은 세진다). 파밍은 같은 것을 또 얻는 일이 잦다
+- 필수
+- 걸러지는 예: 이미 붙은 모양이 또 나와 아무 일도 일어나지 않는 룬
+- 필러와 부딪음: 없음. 같은 모양을 거듭 세게 하는 것은 수치라 법칙 1의 위험으로 적는다
+
+법칙 17. 등급이 높다고 늘 낫지 않다. 등급은 세기의 크기이고, 둘 중 무엇을 고를지는 그 룬이 고른 무기와 찍은 키 스킬 칸에 맞는지가 가른다
+- 까닭: 드문 것도 내 빌드에 맞지 않으면 쓸모없다 (출처: GameTyrant, 위 URL). 하데스의 은혜는 등급과 레벨이 따로 가고, 어떤 은혜는 한 무기에 좋고 다른 무기에 나쁘다 (출처: Hades 2 boons guide, https://maxroll.gg/hades-2/guides/hades-2-boons-and-gods-guide ; Hades boon rarity, https://www.dbltap.com/posts/hades-boon-rarity-guide-to-standard-and-special-boons-01ek30qqebzt)
+- 이 게임에 대면: 법칙 2(늘 나은 것은 가짜 선택), 법칙 13(키 스킬과 잇기). 사용자 결정 "나 둘 중 고르기"에 뜻을 남긴다
+- 선택
+- 걸러지는 예: 둘 가운데 등급이 높은 쪽을 고르면 늘 맞는 룬 화면
+- 필러와 부딪음: 없음
+
+법칙 18. 판 안에서 운이 나빠도 끝내 기다리던 것에 닿는다. 드문 룬이 오래 나오지 않으면 나올 몫이 오른다
+- 까닭: 가챠는 정해진 수만큼 못 뽑으면 높은 등급을 주는 천장(pity)을 둔다 (출처: Heroic Labs gacha 안내, https://heroiclabs.com/docs/hiro/guides/gameplay-mechanics/gacha/). 운 덜기는 확률을 점점 올리되 보장하지 않는 꼴도 있다 (출처: Bunker Punks, 위 URL; Old School RuneScape Wiki, 위 URL)
+- 이 게임에 대면: 사용자 결정 "가 한 판 안". 판 사이에 남는 것이 없어 운이 나쁜 판은 그대로 끝난다. 한 판 안의 천장이 그것을 덜어 준다
+- 선택
+- 걸러지는 예: 판 내내 흔한 룬만 나올 수 있는 뽑기
+- 필러와 부딪음: 없음
+
+법칙 19. 룬은 노려서 얻는다. 정예를 잡으러 무리 속으로 들어가는 위험과 맞바꾸고, 시간이 되면 저절로 주어지지 않는다
+- 까닭: 디아블로는 처음부터 전리품을 얻는 것이 게임의 중심이 되게 짰다 (출처: Kotaku, https://kotaku.com/why-video-game-loot-is-so-addictive-according-to-the-c-1846695147). 얻으려고 위험을 지는 맞바꿈은 조사 없음: 에이전트가 아는 것(뱀파이어 서바이버의 상자도 정예와 보스가 떨어뜨린다)
+- 이 게임에 대면: '어디서 터뜨릴지가 결정이다', 적 몰기(hordeweave.herd_and_burst). 정예를 무리째 몰아 키 스킬로 터뜨리면 룬. 사용자 결정 "가 보스와 정예"
+- 선택
+- 걸러지는 예: 1분마다 저절로 화면에 뜨는 룬 뽑기, 스테이지를 마치면 주는 룬
+- 필러와 부딪음: 없음
+
 고친 법칙(사용자 결정 2026-11-28 "받아들이기"): 법칙 3과 4에 키 스킬을 넣고, 법칙 8의 "그 무기의 칸"을 "트리의 칸(키 스킬과 그것을 바꾸는 칸을 포함)"으로 고쳤다(위 법칙에 고쳐 적었고 옛 문장은 뺀 법칙에). 트리 모양이 섞기(직업마다 공용 줄기와 무기 칸)로 바뀌어 "그 무기의 칸"이 맞지 않았다.
 - 고른 것과 대 보기(법칙을 바꿀 때 2단계): 법칙 3·4를 넓혀도 고른 것(무기 칸, 공용 모양 칸)에 새로 어긋나는 것은 없다(키 스킬은 아직 없다). 법칙 8 새 문장에는 지금 시험판 proto-0.8의 칸 열둘이 긴 판에서 어긋난다. 이미 '다 찍은 뒤'(정할 것)에 적은 문제이고, 벌에서 키 스킬과 함께 트리를 다시 짤 때 푼다(법칙을 바꿀 때 4단계: 고치는 쪽, 키 스킬 벌에서)
 
@@ -392,6 +437,13 @@
 - 기본 공격 모양(2026-11-29), Hades II 망치, https://maxroll.gg/hades-2/guides/hades-2-daedalus-hammer-upgrades : 무기마다 공격 모양을 바꾸는 망치 강화 묶음이 있고 판 안에서 몇 번 고른다(공략, 검색 요약)
 - 기본 공격 모양(2026-11-29), Game Developer "How to power up players with upgrades", https://gamedeveloper.com/design/how-to-power-up-players-with-upgrades : 고를 것을 너무 많이 주면 영리한 플레이어는 가장 중요한 몇 개에 몰아 쓴다. 비슷한 수치 여럿보다 뚜렷이 다른 몇 개가 낫다는 쪽(기사, 검색 요약)
 - 기본 공격 모양 조사 한계: 모두 검색 요약으로만 읽었다. 이미 있는 줄(조사 메모의 트리 모양, 가지 기준, 다 찍은 뒤, 바꾸는 칸)도 다시 봤다
+- 기술 룬(2026-11-29), Game Informer, https://www.gameinformer.com/2019/05/18/the-surprising-origins-of-loot-rarity-colors : 전리품 등급 색은 Angband에서 디아블로로 건너와 퍼졌다(기사, 검색 요약)
+- 기술 룬(2026-11-29), GameTyrant, https://gametyrant.com/news/loot-drops-and-slot-reels-how-animation-and-sound-shape-the-reward-experience : 드문 것일수록 빛 기둥·큰 소리·긴 연출, 흔한 것은 조용히. 일부러 아깝게 놓친 것처럼 꾸미는 연출(느려지는 바퀴)은 윤리 문제가 있다고 한다. 드문 것도 빌드에 맞지 않으면 쓸모없다(기사, 검색 요약). 아깝게 놓친 것처럼 꾸미기는 법칙으로 내지 않았다: 돈이 걸리지 않는 판 안 뽑기이고 사용자가 긴장을 바랐다. 다만 돌기는 결과를 이미 정해 두고 보이는 연출로 둔다
+- 기술 룬(2026-11-29), Vampire Survivors 상자, https://www.joshwcomeau.com/email/009 , https://jboger.substack.com/p/the-secret-sauce-of-vampire-survivors , https://www.thegamer.com/vampire-survivors-flower-venus-flytrap-circle-annoying/ , https://www.tvtropes.org/pmwiki/pmwiki.php/VideoGame/VampireSurvivors : 슬롯머신 같은 상자 연출이 가장 공들인 곳이다. 길어서 김샌다는 말이 있고 건너뛰기가 들어갔고, 동전만 든 상자는 연출 없이 줍게 바뀌었다(글과 위키, 검색 요약)
+- 기술 룬(2026-11-29), Risk of Rain 2 아이템, https://vice.com/en/article/7xgvbz/risk-of-rain-2-makes-you-a-force-of-nature , https://bloxodes.com/wiki/risk-of-rain-2/items , https://riskofrain2.wiki.gg/wiki/Module:Items/Data/doc : 등급(흔함, 드묾, 전설, 보스)이 있고 같은 아이템을 여러 번 얻어 쌓는다. 무엇을 쌓을지가 고르기다(기사, 공략, 위키, 검색 요약)
+- 기술 룬(2026-11-29), Hades 은혜 등급, https://www.dbltap.com/posts/hades-boon-rarity-guide-to-standard-and-special-boons-01ek30qqebzt , https://maxroll.gg/hades-2/guides/hades-2-boons-and-gods-guide : 셋 중 하나를 고르고, 등급(세기)과 레벨이 따로 간다. 한 무기에 좋고 다른 무기에 나쁜 은혜가 있다(공략, 검색 요약)
+- 기술 룬(2026-11-29), 운 덜기와 천장, https://heroiclabs.com/docs/hiro/guides/gameplay-mechanics/gacha/ , https://oldschool.runescape.wiki/w/Bad_luck_mitigation , https://gamedeveloper.com/design/making-loot-drops-more-engaging-in-bunker-punks : 정해진 수만큼 못 뽑으면 높은 등급을 준다. 모자란 것 쪽으로 기울여 뽑는다. 순수 무작위는 이미 가진 것을 주어 김빠지니 점점 확률을 올린다(안내, 위키, 개발 글, 검색 요약)
+- 기술 룬(2026-11-29), 디아블로 전리품, https://kotaku.com/why-video-game-loot-is-so-addictive-according-to-the-c-1846695147 : 처음부터 전리품을 얻는 것이 중심이 되게 짰다(기사, 검색 요약)
 
 ## 벌
 (2026-11-27 에이전트 제안. 세 벌 모두 직업마다 기본 스킬 하나를 판 안에서 발전시키고, 레벨업 강화 셋(범위, 발동 속도, 피해)은 그대로 둔다. 세 벌 공통: 마법사 공격은 둘레로 터져 겨누기가 필요 없다. 마우스 겨누기는 순간이동 방향에만 닿고 순간이동의 발전은 이번 범위 밖이다. 마법사 고리 세기는 어느 벌이든 수치로 해 보며 맞춘다. 마력 고리 규칙이 바뀌어 적 몰기(hordeweave.herd_and_burst, 버팀)와 닿는 것은 5단계에서 정한다.)
