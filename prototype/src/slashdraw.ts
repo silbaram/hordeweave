@@ -270,6 +270,13 @@ export function statusTint(e: Enemy): string | null {
   if (e.stun > 0) return 'rgba(236, 236, 246, 0.5)';
   // proto-0.9: the lightning mark (the next ring strikes and pulls it), a slow yellow blink
   if (e.mark > 0) return Math.floor(e.phase * 4) % 2 ? 'rgba(255, 230, 90, 0.6)' : 'rgba(255, 245, 170, 0.4)';
+  // proto-0.19: the spin's mark (칼집) blinks red; a cracked enemy (깨진 갑옷) is orange; bleeding dark red; rune-slowed pale blue
+  if (e.nick && e.nick > 0) return Math.floor(e.phase * 6) % 2 ? 'rgba(255, 70, 70, 0.6)' : 'rgba(255, 150, 140, 0.4)';
+  if (e.armor && e.armor > 0) return 'rgba(255, 150, 60, 0.45)';
+  if (e.bleed && e.bleed > 0) return 'rgba(170, 20, 40, 0.45)';
+  if (e.slowScale && e.slow && e.slow > 0) return 'rgba(150, 190, 255, 0.4)';
+  // proto-0.19: an elite has a red cast of its own
+  if (e.elite) return 'rgba(255, 70, 60, 0.38)';
   return null;
 }
 

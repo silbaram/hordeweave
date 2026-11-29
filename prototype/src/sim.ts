@@ -1,4 +1,4 @@
-import { BUILD, CFG, KeyCellDef } from './config';
+import { BUILD, CFG, KeyCellDef, RuneDef, RuneRarity } from './config';
 import { Rng } from './rng';
 
 export type Setting = 'none' | 'jump' | 'teleport';
@@ -28,16 +28,35 @@ export const KEY_PICKS: KeyPick[] = ['key0', 'key1'];
  */
 export type EndPick = 'end0a' | 'end0b' | 'end1a' | 'end1b';
 export const END_PICKS: EndPick[] = ['end0a', 'end0b', 'end1a', 'end1b'];
+/** proto-0.19: in a warrior run with a weapon, the new fork of slot 0 or 1 after its change cell (a: 잇기, b: 몰아치기) */
+export type ForkPick = 'fork0a' | 'fork0b' | 'fork1a' | 'fork1b';
+export const FORK_PICKS: ForkPick[] = ['fork0a', 'fork0b', 'fork1a', 'fork1b'];
 /** what a level-up card offers: an upgrade, (proto-0.7) a branch, (proto-0.8) a tree branch, (proto-0.9) a key skill, or (proto-0.13) a key skill's end cell */
-export type Pick = UpgradeKind | BranchId | TreePick | KeyPick | EndPick;
+export type Pick = UpgradeKind | BranchId | TreePick | KeyPick | EndPick | ForkPick;
 export const isTree = (k: Pick): k is TreePick => (TREE_PICKS as string[]).includes(k);
 export const isKey = (k: Pick): k is KeyPick => (KEY_PICKS as string[]).includes(k);
 export const isEnd = (k: Pick): k is EndPick => (END_PICKS as string[]).includes(k);
-export const isBranch = (k: Pick): k is BranchId => !(UPGRADES as string[]).includes(k) && !isTree(k) && !isKey(k) && !isEnd(k);
+export const isFork = (k: Pick): k is ForkPick => (FORK_PICKS as string[]).includes(k);
+export const isBranch = (k: Pick): k is BranchId => !(UPGRADES as string[]).includes(k) && !isTree(k) && !isKey(k) && !isEnd(k) && !isFork(k);
 /** proto-0.13: the change cell and the two end cells of a key skill (CFG.keySkills.cells) */
 export interface KeyCells { change: KeyCellDef; ends: [KeyCellDef, KeyCellDef] }
 /** proto-0.13: the next cell a key pick would take in a slot's line: open it, its change cell, an end cell, or none left */
-export type KeyNext = 'open' | 'change' | 'end' | null;
+export type KeyNext = 'open' | 'change' | 'fork' | 'end' | null;
+/** proto-0.13: a try-out switch (T) of a key skill line; proto-0.19: f0 and f1 are the new fork's two cells */
+export type TryCell = 'open' | 'change' | 'f0' | 'f1' | 0 | 1;
+/** proto-0.19: a technique rune lying where an elite fell (picked up like a gem) */
+export interface GroundRune { id: number; x: number; y: number; dropT: number; rarity: RuneRarity; pulled: boolean }
+/** proto-0.19: a rune held in one of the basic attack's slots, and its level (taking it again raises it) */
+export interface RuneSlot { id: string; level: number }
+/** proto-0.19: the rune draw waiting for the player: the two runes the reels stop on, then (slots full) which to drop */
+export interface RuneDraw { rarity: RuneRarity; offer: [string, string]; stage: 'pick' | 'replace'; pick?: string; t: number }
+/** proto-0.19: one rune draw in the run log: what the reels showed, what was taken, and what was dropped (slots full) */
+export interface RuneLog { t: number; rarity: RuneRarity; offer: [string, string]; pick: string; level?: number; dropped?: string }
+/** proto-0.19: one elite in the run log: when it came, when it was killed and the rarity of the rune it dropped */
+export interface EliteLog { t: number; id: number; killT: number | null; rarity?: RuneRarity }
+/** proto-0.19: a technique rune by id */
+export const runeDef = (id: string): RuneDef | undefined => Object.values(CFG.runes.pool).flat().find((d) => d.id === id);
+const RANK: Record<RuneRarity, number> = { common: 0, rare: 1, legend: 2 };
 /** proto-0.9: one weapon's key skill as set in the config (CFG.keySkills); each skill uses some of the numbers */
 export interface KeySkill {
   id: string;
@@ -131,6 +150,8 @@ export interface KeyCast {
   t2: number;
   /** proto-0.15 blast_rain: where and when each small fireball falls */
   drops?: { x: number; y: number; t: number; r: number; done: boolean }[];
+  /** proto-0.19 *_rush: seconds of cooldown this cast has given back so far */
+  cut?: number;
 }
 /** proto-0.9: a key skill use in the run log: how long after it was ready, and what it hit */
 export interface KeyLog { t: number; slot: 0 | 1; skill: string; waited: number; x: number; y: number; hits: number; kills: number }
@@ -171,6 +192,16 @@ export interface Enemy {
   slow?: number;
   /** proto-0.14 break_band: seconds left of the band's frost; the next ice arrow to hit it shatters it */
   rime?: number;
+  /** proto-0.19: an elite (big, slow, drops a technique rune) and its body radius */
+  elite?: boolean;
+  r?: number;
+  /** proto-0.19 rune slows (sword_nick, spear_nick): the walking speed factor while `slow` lasts (drain_slow's without it) */
+  slowScale?: number;
+  /** proto-0.19 seconds left: sword_bleed bleeding, axe_armor taking more, spin_mark marked, barrage_pin pinned */
+  bleed?: number;
+  armor?: number;
+  nick?: number;
+  pin?: number;
 }
 export interface Gem {
   id: number;
@@ -308,7 +339,7 @@ export function slashAngle(pu: Pulse, k: number): number {
 export type BurstTone = 'fire' | 'warm' | 'ice' | 'zap';
 
 export type Fx =
-  | { kind: 'hit' | 'kill' | 'hurt' | 'pickup' | 'fire' | 'land' | 'levelup'; x: number; y: number }
+  | { kind: 'hit' | 'kill' | 'hurt' | 'pickup' | 'fire' | 'land' | 'levelup' | 'elite'; x: number; y: number }
   | { kind: 'shock' | 'burst'; x: number; y: number; r: number; tone?: BurstTone }
   | { kind: 'jump' | 'teleport' | 'zap'; x: number; y: number; tx: number; ty: number };
 
@@ -398,6 +429,10 @@ export interface RunLog {
   /** proto-0.17: stat points put in, and every point spent (stat or skill cell) with when */
   stats?: Record<StatKey, number>;
   spends?: { t: number; what: string }[];
+  /** proto-0.19: every rune draw, every elite, and the runes held at the end */
+  runes?: RuneLog[];
+  elites?: EliteLog[];
+  runeSlots?: RuneSlot[];
 }
 
 const r1 = (v: number) => Math.round(v * 10) / 10;
@@ -473,6 +508,42 @@ export class Sim {
   bolts: Bolt[] = [];
   /** proto-0.10: the support skill's effect (off once `until` has passed) */
   boost: Boost = { skill: '', until: -1, bonus: 0, rate: 0, count: 0 };
+  /** proto-0.19: rune and elite rolls have their own random stream, so they do not move the horde's */
+  private runeRng: Rng;
+  /** proto-0.19: the runes in the basic attack's slots, runes lying on the ground, and the draw waiting for the player */
+  runeSlots: RuneSlot[] = [];
+  groundRunes: GroundRune[] = [];
+  runeDraw: RuneDraw | null = null;
+  /** proto-0.19: each slot's new fork taken (-1 none, 0 잇기, 1 몰아치기) */
+  keyFork = [-1, -1];
+  private eliteNext = 0;
+  /** proto-0.19 shout_momentum: seconds this shout has been lengthened by */
+  private shoutExtra = 0;
+
+  /**
+   * proto-0.19: a warrior run with a weapon grows its basic attack by technique runes, meets elites, and its key skill
+   * lines have the new fork (design/content/skills.md 정할 것 '기술 룬 다듬기', '룬 다듬기'). The mage keeps proto-0.18's growth
+   */
+  get runesOn(): boolean {
+    return this.cls === 'warrior' && this.branch !== null;
+  }
+
+  /** proto-0.19: how much harder the basic attack hits for the rune levels past the first */
+  get runeScale(): number {
+    return 1 + CFG.runes.levelDamage * this.runeSlots.reduce((a, r) => a + r.level - 1, 0);
+  }
+
+  /** proto-0.19: the two new fork cells of the key skill in this slot (warrior runs with a weapon), else null */
+  keyForksOf(slot: number): [KeyCellDef, KeyCellDef] | null {
+    if (!this.runesOn) return null;
+    const ks = this.keySkills?.[slot];
+    return ks ? (CFG.keySkills.forks[ks.id] ?? null) : null;
+  }
+
+  /** proto-0.18: levels from which a slot's cells can be taken: [open, change, end], proto-0.19 warrior [open, change, fork, end] */
+  keyGates(slot: number): readonly number[] {
+    return this.runesOn ? CFG.growGates.keyRune[slot] : CFG.growGates.key[slot];
+  }
 
   /** proto-0.8: the shape cell is taken */
   has(id: string): boolean {
@@ -487,6 +558,7 @@ export class Sim {
   /** proto-0.13: the numbers of a key skill cell by its id */
   cell(id: string): Record<string, number> {
     for (const k of Object.values(CFG.keySkills.cells)) for (const d of [k.change, ...k.ends]) if (d.id === id) return d as unknown as Record<string, number>;
+    for (const f of Object.values(CFG.keySkills.forks)) for (const d of f) if (d.id === id) return d as unknown as Record<string, number>;
     throw new Error(`no key cell ${id}`);
   }
 
@@ -501,6 +573,7 @@ export class Sim {
     if (!this.keyOpen[slot]) return 'open';
     if (!this.keyCellsOf(slot)) return null;
     if (!this.keyChange[slot]) return 'change';
+    if (this.keyForksOf(slot) && this.keyFork[slot] < 0) return 'fork';
     return this.keyEnd[slot] < 0 ? 'end' : null;
   }
 
@@ -544,27 +617,31 @@ export class Sim {
   /** proto-0.9: points spent in the tree so far (stat and shape cells and opened key skills) */
   get treePoints(): number {
     // proto-0.13: and the key skills' change and end cells
-    const key = [0, 1].reduce((a, s) => a + (this.keyOpen[s] ? 1 : 0) + (this.keyChange[s] ? 1 : 0) + (this.keyEnd[s] >= 0 ? 1 : 0), 0);
+    const key = [0, 1].reduce((a, s) => a + (this.keyOpen[s] ? 1 : 0) + (this.keyChange[s] ? 1 : 0) + (this.keyFork[s] >= 0 ? 1 : 0) + (this.keyEnd[s] >= 0 ? 1 : 0), 0);
     return this.tree.reduce((a, b) => a + b, 0) + key;
   }
 
   /** proto-0.9: slot 1 (Q) opens only once enough points are in the tree. proto-0.18: in a run with a weapon, a slot opens from its level */
   keyLocked(slot: number): boolean {
-    if (this.grows) return !this.keyOpen[slot] && this.level < CFG.growGates.key[slot][0];
+    if (this.grows) return !this.keyOpen[slot] && this.level < this.keyGates(slot)[0];
     return slot === 1 && !this.keyOpen[1] && this.treePoints < CFG.keySkills.unlockPoints;
   }
 
   /** proto-0.18: the level from which this growth cell can be taken (the next cell of a key skill line for a key pick); 0 if none */
   levelGate(kind: Pick): number {
     if (!this.grows) return 0;
-    const G = CFG.growGates;
-    if (isTree(kind)) return G.basic;
+    if (isTree(kind)) return CFG.growGates.basic;
+    // proto-0.19: a warrior line has four gates (open, change, fork, end), the mage's three (open, change, end)
+    const at = (s: number, stage: KeyNext) => {
+      const g = this.keyGates(s);
+      return stage === 'open' ? g[0] : stage === 'change' ? g[1] : stage === 'fork' ? g[2] : g[g.length - 1];
+    };
     if (isKey(kind)) {
       const s = KEY_PICKS.indexOf(kind);
-      const next = this.keyNext(s);
-      return next === 'open' ? G.key[s][0] : next === 'change' ? G.key[s][1] : G.key[s][2];
+      return at(s, this.keyNext(s) ?? 'end');
     }
-    if (isEnd(kind)) return G.key[END_PICKS.indexOf(kind) >> 1][2];
+    if (isFork(kind)) return at(FORK_PICKS.indexOf(kind) >> 1, 'fork');
+    if (isEnd(kind)) return at(END_PICKS.indexOf(kind) >> 1, 'end');
     return 0;
   }
 
@@ -592,6 +669,7 @@ export class Sim {
    */
   constructor(public seed: number, public setting: Setting, policy = 'human', public cls: ClassId | null = null, weapon: BranchId | null = null) {
     this.rng = new Rng(seed);
+    this.runeRng = new Rng(seed * 7919 + 101);
     if (cls) {
       const c = CFG.classes[cls];
       this.setting = c.move;
@@ -653,7 +731,8 @@ export class Sim {
   }
 
   step(dt: number, input: Input) {
-    if (this.over || this.pendingLevelUps > 0) return;
+    // proto-0.19: the run also waits while a rune draw is open
+    if (this.over || this.pendingLevelUps > 0 || this.runeDraw) return;
     this.t += dt;
     this.updatePlayer(dt, input);
     if (this.keySkills) this.updateKeys(dt, input);
@@ -662,6 +741,7 @@ export class Sim {
     this.updateEnemies(dt);
     if (this.branch === 'fire') this.updateBurning(dt);
     this.updateGems();
+    if (this.runesOn) this.updateRunes(dt);
     if (this.player.hp <= 0) this.finish('dead');
     else if (this.t >= CFG.runSeconds) this.finish('clear');
   }
@@ -746,7 +826,7 @@ export class Sim {
         picked = TREE_PICKS[i];
       }
     } else {
-      if (isTree(kind) || isKey(kind) || isEnd(kind)) return;
+      if (isTree(kind) || isKey(kind) || isEnd(kind) || isFork(kind)) return;
       this.upgrade(kind);
     }
     const open = this.log.levelups.find((l) => l.choice === null);
@@ -816,7 +896,16 @@ export class Sim {
         this.takeKeyCell(s, this.keyCellsOf(s)!.ends[i & 1].id);
         ok = true;
       }
-    } else if (isTree(kind) && this.basicPick < 0) {
+    } else if (isFork(kind)) {
+      // proto-0.19: one of the new fork's two cells (the other closes)
+      const i = FORK_PICKS.indexOf(kind);
+      const s = i >> 1;
+      if (this.keyNext(s) === 'fork') {
+        this.keyFork[s] = i & 1;
+        this.takeKeyCell(s, this.keyForksOf(s)![i & 1].id);
+        ok = true;
+      }
+    } else if (isTree(kind) && this.basicPick < 0 && !this.runesOn) {
       const i = TREE_PICKS.indexOf(kind);
       this.tree[i] = 1;
       this.shapes.add(CFG.trees[this.branch!][i].shape.id);
@@ -837,7 +926,7 @@ export class Sim {
   private botSpend() {
     while (this.statPoints > 0) this.spendStat(STAT_KEYS[(this.stats.main + this.stats.vit + this.stats.agi) % 3]);
     while (this.skillPoints > 0) {
-      const can = (k: Pick) => this.level >= this.levelGate(k) && (isTree(k) ? this.basicPick < 0 : this.keyNext(KEY_PICKS.indexOf(k as KeyPick)) === 'open' && !this.keyLocked(KEY_PICKS.indexOf(k as KeyPick)));
+      const can = (k: Pick) => this.level >= this.levelGate(k) && (isTree(k) ? this.basicPick < 0 && !this.runesOn : this.keyNext(KEY_PICKS.indexOf(k as KeyPick)) === 'open' && !this.keyLocked(KEY_PICKS.indexOf(k as KeyPick)));
       const k = [TREE_PICKS[(this.seed - 1) % 3], KEY_PICKS[0], KEY_PICKS[1]].find(can);
       if (!k || !this.spendSkill(k)) break;
     }
@@ -873,30 +962,51 @@ export class Sim {
    * On also turns on the cells before it in the line (open, change) and turns the other end off; off also turns off
    * the cells after it. A cell turned on is ready at once.
    */
-  tryToggle(slot: number, cell: 'open' | 'change' | 0 | 1) {
+  tryToggle(slot: number, cell: TryCell) {
     if (!this.keySkills) return;
     const cells = this.keyCellsOf(slot);
+    const forks = this.keyForksOf(slot);
     if (cell !== 'open' && !cells) return;
-    const ids = cells ? [cells.change.id, ...cells.ends.map((d) => d.id)] : [];
-    const on = cell === 'open' ? this.keyOpen[slot] : cell === 'change' ? this.keyChange[slot] : this.keyEnd[slot] === cell;
+    const fi = cell === 'f0' ? 0 : cell === 'f1' ? 1 : -1;
+    if (fi >= 0 && !forks) return;
+    const on = cell === 'open' ? this.keyOpen[slot] : cell === 'change' ? this.keyChange[slot] : fi >= 0 ? this.keyFork[slot] === fi : this.keyEnd[slot] === cell;
+    const clearEnd = () => {
+      if (this.keyEnd[slot] >= 0) this.keyCells.delete(cells!.ends[this.keyEnd[slot]].id);
+      this.keyEnd[slot] = -1;
+    };
+    const clearFork = () => {
+      if (this.keyFork[slot] >= 0) this.keyCells.delete(forks![this.keyFork[slot]].id);
+      this.keyFork[slot] = -1;
+    };
     if (on) {
       if (cell === 'open') this.keyOpen[slot] = false;
       if (cell === 'open' || cell === 'change') {
         this.keyChange[slot] = false;
-        this.keyEnd[slot] = -1;
-        for (const id of ids) this.keyCells.delete(id);
-      } else {
-        this.keyEnd[slot] = -1;
-        this.keyCells.delete(cells!.ends[cell].id);
-      }
+        if (cells) this.keyCells.delete(cells.change.id);
+        if (forks) clearFork();
+        clearEnd();
+      } else if (fi >= 0) {
+        clearFork();
+        clearEnd();
+      } else clearEnd();
     } else {
       if (!this.keyOpen[slot]) this.openKey(slot);
       if (cell !== 'open' && !this.keyChange[slot]) {
         this.keyChange[slot] = true;
         this.keyCells.add(cells!.change.id);
       }
+      if (fi >= 0) {
+        clearFork();
+        this.keyFork[slot] = fi;
+        this.keyCells.add(forks![fi as 0 | 1].id);
+      }
       if (cell === 0 || cell === 1) {
-        if (this.keyEnd[slot] >= 0) this.keyCells.delete(cells!.ends[this.keyEnd[slot]].id);
+        // proto-0.19: an end needs the fork before it; turn on its first cell if none is on
+        if (forks && this.keyFork[slot] < 0) {
+          this.keyFork[slot] = 0;
+          this.keyCells.add(forks[0].id);
+        }
+        clearEnd();
         this.keyEnd[slot] = cell;
         this.keyCells.add(cells!.ends[cell].id);
       }
@@ -906,6 +1016,268 @@ export class Sim {
     this.log.keyOpen = [...this.keyOpen];
     this.log.keyCells = [...this.keyCells];
     this.markTryout('skill switches (T)');
+  }
+
+  // ---------- proto-0.19: technique runes (design/content/skills.md 정할 것 '룬 다듬기', systems.json growth tech_rune_*)
+
+  /** proto-0.19 try-out (T): a rune draw of this rarity at once, as if a rune of it was picked up */
+  tryRune(rarity: RuneRarity) {
+    if (!this.runesOn || this.runeDraw) return;
+    this.markTryout('rune draw (T)');
+    this.startDraw(rarity);
+  }
+
+  /** a rarity rolled by CFG.runes.odds (no pity, law 18) */
+  private rollRarity(): RuneRarity {
+    const u = this.runeRng.next();
+    const O = CFG.runes.odds;
+    return u < O.legend ? 'legend' : u < O.legend + O.rare ? 'rare' : 'common';
+  }
+
+  /** an elite died: its rune falls where it stood */
+  private spillRune(e: Enemy) {
+    const rarity = this.rollRarity();
+    this.groundRunes.push({ id: this.nextId++, x: e.x, y: e.y, dropT: this.t, rarity, pulled: false });
+    const L = this.log.elites?.find((l) => l.id === e.id);
+    if (L) {
+      L.killT = r3(this.t);
+      L.rarity = rarity;
+    }
+  }
+
+  /** runes on the ground come to the warrior like gems; picking one up opens its draw (one at a time) */
+  private updateRunes(dt: number) {
+    if (this.groundRunes.length === 0) return;
+    const p = this.player;
+    const R = CFG.runes;
+    for (const g of this.groundRunes) {
+      const dx = p.x - g.x;
+      const dy = p.y - g.y;
+      const d = Math.hypot(dx, dy) || 1;
+      if (d < R.magnetRadius) g.pulled = true;
+      if (g.pulled) {
+        const k = Math.min(d, R.magnetSpeed * dt);
+        g.x += (dx / d) * k;
+        g.y += (dy / d) * k;
+      }
+    }
+    const got = this.groundRunes.find((g) => Math.hypot(p.x - g.x, p.y - g.y) <= R.pickupRadius);
+    if (!got) return;
+    this.groundRunes = this.groundRunes.filter((g) => g !== got);
+    this.emit({ kind: 'pickup', x: got.x, y: got.y });
+    this.startDraw(got.rarity);
+  }
+
+  /** the reels' two runes are decided now (the spin only shows them); a legend draw is one legend and one rare */
+  private startDraw(rarity: RuneRarity) {
+    const pool = CFG.runes.pool[this.branch!];
+    const from = (r: RuneRarity, not = '') => {
+      const list = pool.filter((d) => d.rarity === r && d.id !== not);
+      return list[Math.floor(this.runeRng.next() * list.length)].id;
+    };
+    const a = from(rarity);
+    const b = rarity === 'legend' ? from('rare') : from(rarity, a);
+    const offer: [string, string] = rarity === 'legend' && this.runeRng.next() < 0.5 ? [b, a] : [a, b];
+    this.runeDraw = { rarity, offer, stage: 'pick', t: r3(this.t) };
+    // bots take the first and, with the slots full, drop the lowest-rarity rune held
+    if (this.log.policy !== 'human') {
+      this.pickRune(0);
+      if (this.runeDraw) {
+        let low = 0;
+        this.runeSlots.forEach((r, i) => {
+          if (RANK[runeDef(r.id)!.rarity] < RANK[runeDef(this.runeSlots[low].id)!.rarity]) low = i;
+        });
+        this.discardRune(low);
+      }
+    }
+  }
+
+  /** takes rune 0 or 1 of the draw: into an empty slot, or a level up if held; with the slots full, asks what to drop */
+  pickRune(i: number): boolean {
+    const D = this.runeDraw;
+    if (!D || D.stage !== 'pick' || (i !== 0 && i !== 1)) return false;
+    const id = D.offer[i];
+    const log: RuneLog = { t: D.t, rarity: D.rarity, offer: [D.offer[0], D.offer[1]], pick: id };
+    (this.log.runes ??= []).push(log);
+    const held = this.runeSlots.find((r) => r.id === id);
+    if (held) {
+      held.level++;
+      log.level = held.level;
+      this.endDraw();
+    } else if (this.runeSlots.length < CFG.runes.slots) {
+      this.runeSlots.push({ id, level: 1 });
+      this.endDraw();
+    } else {
+      D.stage = 'replace';
+      D.pick = id;
+    }
+    return true;
+  }
+
+  /** slots full: drops the held rune in `slot` for the new one, or (-1) drops the new one */
+  discardRune(slot: number): boolean {
+    const D = this.runeDraw;
+    if (!D || D.stage !== 'replace' || !D.pick) return false;
+    const log = this.log.runes![this.log.runes!.length - 1];
+    if (slot >= 0 && slot < this.runeSlots.length) {
+      log.dropped = this.runeSlots[slot].id;
+      this.runeSlots[slot] = { id: D.pick, level: 1 };
+    } else log.dropped = D.pick;
+    this.endDraw();
+    return true;
+  }
+
+  private endDraw() {
+    this.runeDraw = null;
+    // the rare runes are the old shape cells: `shapes` holds the ids of the runes held, so has() reads them
+    this.shapes = new Set(this.runeSlots.map((r) => r.id));
+    this.log.shapes = [...this.shapes];
+    this.log.runeSlots = this.runeSlots.map((r) => ({ ...r }));
+  }
+
+  /** elites come at their times from the screen edge (warrior runs with a weapon) */
+  private spawnElites() {
+    const E = CFG.elite;
+    while (this.eliteNext < E.times.length && this.t >= E.times[this.eliteNext]) {
+      this.eliteNext++;
+      const [x, y] = this.perimeterPoint(this.runeRng);
+      const hp = E.hp + (E.hpPerMinute * this.t) / 60;
+      const e: Enemy = { id: this.nextId++, x, y, kx: 0, ky: 0, hp, maxHp: hp, flash: 0, phase: this.runeRng.next() * 10, stun: 0, frozen: 0, burn: 0, mark: 0, elite: true, r: E.radius };
+      this.enemies.push(e);
+      (this.log.elites ??= []).push({ t: r3(this.t), id: e.id, killT: null });
+      this.emit({ kind: 'elite', x, y });
+    }
+  }
+
+  /** the rune marks wear off; bleeding enemies lose health */
+  private runeTick(dt: number) {
+    const B = CFG.runes.values.sword_bleed;
+    for (const e of this.enemies) {
+      if (e.armor) e.armor = Math.max(0, e.armor - dt);
+      if (e.nick) e.nick = Math.max(0, e.nick - dt);
+      if (e.pin) e.pin = Math.max(0, e.pin - dt);
+      if (e.bleed && e.bleed > 0 && e.hp > 0) {
+        e.bleed = Math.max(0, e.bleed - dt);
+        this.damageEnemy(e, e.x, e.y, this.ring.damage * this.runeScale * B.perSecond * dt, 0, true);
+      }
+    }
+  }
+
+  /** what the common and legend runes add after an attack (the rare ones are the old follow-ups) */
+  private runeFollowUps(pu: Pulse) {
+    const V = CFG.runes.values;
+    const B = CFG.branches;
+    const p = this.player;
+    const at = (delay: number, fn: () => void) => this.later.push({ t: this.t + delay, fn });
+    const dmg = () => this.ring.damage * this.runeScale;
+    const fx = pu.dx;
+    const fy = pu.dy;
+    switch (pu.branch) {
+      case 'sword':
+        if (this.has('sword_tip')) {
+          const T = V.sword_tip;
+          at(pu.expand, () => this.lineStrike(p.x, p.y, fx, fy, pu.radius * T.start, pu.radius + T.reach, T.width, dmg() * B.sword.damageScale * T.damageScale));
+        }
+        break;
+      case 'axe':
+        if (this.has('axe_shard')) {
+          const S = V.axe_shard;
+          at(pu.expand, () => {
+            const ex = pu.x + fx * pu.len;
+            const ey = pu.y + fy * pu.len;
+            for (const k of [1, -1]) this.pop(ex - fy * S.side * k, ey + fx * S.side * k, S.radius, dmg() * B.axe.damageScale * S.damageScale, S.knockback, 'warm');
+          });
+        }
+        if (this.has('axe_drag')) at(pu.expand, () => this.drag(pu));
+        break;
+      case 'spear':
+        if (this.has('spear_side')) {
+          const S = V.spear_side;
+          at(pu.expand, () => {
+            const bx = p.x + fx * S.ahead;
+            const by = p.y + fy * S.ahead;
+            for (const k of [1, -1]) this.pop(bx - fy * S.side * k, by + fx * S.side * k, S.radius, dmg() * B.spear.damageScale * S.damageScale, S.knockback, 'warm');
+          });
+        }
+        if (this.has('spear_far')) at(pu.expand + 0.02, () => this.farHit(pu));
+        if (this.has('spear_fling')) at(pu.expand + 0.02, () => this.fling(pu));
+        break;
+    }
+  }
+
+  /** sword_tip: a short thrust along a line, from `from` to `to` px ahead */
+  private lineStrike(x: number, y: number, dx: number, dy: number, from: number, to: number, width: number, dmg: number) {
+    for (const e of this.enemies) {
+      if (e.hp <= 0) continue;
+      const er = e.r ?? CFG.enemy.radius;
+      const a = dx * (e.x - x) + dy * (e.y - y);
+      if (a < from - er || a > to + er || Math.abs(dx * (e.y - y) - dy * (e.x - x)) > width / 2 + er) continue;
+      this.damageEnemy(e, x, y, dmg, 60);
+    }
+    this.emit({ kind: 'burst', x: x + dx * to, y: y + dy * to, r: 8, tone: 'warm' });
+    this.resolveBursts();
+    if (this.enemies.some((e) => e.hp <= 0)) this.enemies = this.enemies.filter((e) => e.hp > 0);
+  }
+
+  /** axe_drag: as the chop lands, enemies beside its line are pulled toward it and knocked down */
+  private drag(pu: Pulse) {
+    const D = CFG.runes.values.axe_drag;
+    for (const e of this.enemies) {
+      if (e.hp <= 0 || pu.hit.has(e.id)) continue;
+      const er = e.r ?? CFG.enemy.radius;
+      const a = pu.dx * (e.x - pu.x) + pu.dy * (e.y - pu.y);
+      const across = Math.abs(pu.dx * (e.y - pu.y) - pu.dy * (e.x - pu.x));
+      if (a < -er || a > pu.len + er || across > pu.width / 2 + D.reach + er) continue;
+      this.pullToward(e, pu.x + pu.dx * a, pu.y + pu.dy * a, D.pull);
+      e.stun = Math.max(e.stun, D.stun);
+    }
+  }
+
+  /** spear_far: the farthest enemy the thrust hit takes another hit */
+  private farHit(pu: Pulse) {
+    let best: Enemy | null = null;
+    let far = -Infinity;
+    for (const e of this.enemies) {
+      if (e.hp <= 0 || !pu.hit.has(e.id)) continue;
+      const a = pu.dx * (e.x - pu.x) + pu.dy * (e.y - pu.y);
+      if (a > far) {
+        far = a;
+        best = e;
+      }
+    }
+    if (!best) return;
+    this.damageEnemy(best, pu.x, pu.y, this.ring.damage * this.runeScale * CFG.branches.spear.damageScale * CFG.runes.values.spear_far.extraScale, 0);
+    this.emit({ kind: 'burst', x: best.x, y: best.y, r: 9, tone: 'warm' });
+    if (best.hp <= 0) this.enemies = this.enemies.filter((e) => e.hp > 0);
+  }
+
+  /** spear_fling: pierced enemies are flung toward the line's end, and each bursts a moment later where it is */
+  private fling(pu: Pulse) {
+    const F = CFG.runes.values.spear_fling;
+    const ex = pu.x + pu.dx * pu.len;
+    const ey = pu.y + pu.dy * pu.len;
+    const flung = this.enemies.filter((e) => e.hp > 0 && pu.hit.has(e.id)).slice(0, F.max);
+    for (const e of flung) this.pullToward(e, ex, ey, F.fling);
+    this.later.push({
+      t: this.t + F.delay,
+      fn: () => {
+        for (const e of flung) if (e.hp > 0) this.pop(e.x, e.y, F.splash, this.ring.damage * this.runeScale * CFG.branches.spear.damageScale * F.damageScale, 40, 'warm');
+      },
+    });
+  }
+
+  /** axe_bump: an enemy the chop knocked down knocks down those it bumps into */
+  private bump(e: Enemy, pu: Pulse) {
+    const U = CFG.runes.values.axe_bump;
+    for (const n of this.enemies) {
+      if (n === e || n.hp <= 0 || pu.hit.has(n.id)) continue;
+      const d = Math.hypot(n.x - e.x, n.y - e.y);
+      if (d > (e.r ?? CFG.enemy.radius) + (n.r ?? CFG.enemy.radius) + U.reach) continue;
+      n.stun = Math.max(n.stun, CFG.branches.axe.stun * U.stunScale);
+      const k = d || 1;
+      n.kx += ((n.x - e.x) / k) * U.push;
+      n.ky += ((n.y - e.y) / k) * U.push;
+    }
   }
 
   nearestEnemyDist(x: number, y: number): number {
@@ -1086,6 +1458,7 @@ export class Sim {
     const p = this.player;
     // proto-0.10: the mage's support skill also fires the bolts faster while it is on
     r.timer -= this.boosted && this.attack === 'bolt' ? dt * (1 + this.boost.rate) : dt;
+    if (this.runesOn) this.runeTick(dt);
     // proto-0.8: follow-ups that are due (second chops and thrusts, the sword's third pass, delayed bursts)
     if (this.later.length > 0) {
       const due = this.later.filter((a) => a.t <= this.t);
@@ -1095,7 +1468,8 @@ export class Sim {
       }
     }
     if (r.timer <= 0) {
-      r.timer += r.cooldown;
+      // proto-0.19 axe_drag: the chops come a little slower
+      r.timer += r.cooldown * (this.runesOn && this.has('axe_drag') ? CFG.runes.values.axe_drag.cooldownScale : 1);
       if (this.attack === 'bolt') {
         this.shootBolt();
         // proto-0.10 frost_double: a second, weaker arrow a moment later (from where the mage is then)
@@ -1105,15 +1479,20 @@ export class Sim {
         }
       } else {
         const slash = this.attack === 'slash';
-        const pu = this.makePulse(p.x, p.y, p.fx, p.fy);
+        // proto-0.19 sword_both: a mirrored sweep behind as well, both a little weaker
+        const both = this.runesOn && this.branch === 'sword' && this.has('sword_both');
+        const o = both ? { dmgScale: CFG.runes.values.sword_both.damageScale } : {};
+        const pu = this.makePulse(p.x, p.y, p.fx, p.fy, o);
         this.pulses.push(pu);
+        if (both) this.pulses.push(this.makePulse(p.x, p.y, -p.fx, -p.fy, o));
         // the ring flashes at its centre; the slash's light is drawn at the blade instead
         if (!slash) this.emit({ kind: 'fire', x: p.x, y: p.y });
         if (this.shapes.size > 0) this.followUps(pu);
+        if (this.runesOn && this.shapes.size > 0) this.runeFollowUps(pu);
       }
     }
     if (this.bolts.length > 0) this.updateBolts(dt);
-    const er = CFG.enemy.radius;
+    const er0 = CFG.enemy.radius;
     for (const pu of this.pulses) {
       pu.age += dt;
       const k = Math.min(1, pu.age / pu.expand);
@@ -1123,6 +1502,8 @@ export class Sim {
       const sw = slash && (pu.branch === null || pu.branch === 'sword') ? sweepPass(pu) : null;
       for (const e of this.enemies) {
         if (e.hp <= 0) continue;
+        // proto-0.19: an elite is bigger
+        const er = e.r ?? er0;
         const ex = e.x - pu.x;
         const ey = e.y - pu.y;
         const d = Math.hypot(ex, ey);
@@ -1231,7 +1612,41 @@ export class Sim {
     }
     // proto-0.13 shout_ring: while the shout is on, the warrior's auto attack makes the enemies it hits flinch
     if (this.cls === 'warrior' && this.boosted && this.hasCell('shout_ring')) e.stun = Math.max(e.stun, this.cell('shout_ring').stun);
+    // proto-0.19: rune levels, the key skills' 잇기 marks (spin_mark, barrage_pin) and the rune marks on hit
+    if (this.runesOn) {
+      const V = CFG.runes.values;
+      dmg *= this.runeScale;
+      if (pu.branch === 'sword' && e.nick && e.nick > 0 && this.hasCell('spin_mark')) {
+        dmg *= 1 + this.cell('spin_mark').popScale;
+        e.nick = 0;
+        this.emit({ kind: 'burst', x: e.x, y: e.y, r: 10, tone: 'warm' });
+      }
+      if (pu.branch === 'spear' && e.pin && e.pin > 0 && this.hasCell('barrage_pin')) {
+        dmg *= this.cell('barrage_pin').pinScale;
+        e.pin = 0;
+        this.emit({ kind: 'burst', x: e.x, y: e.y, r: 10, tone: 'warm' });
+      }
+      const nick = this.has('sword_nick') ? V.sword_nick : this.has('spear_nick') ? V.spear_nick : null;
+      if (nick) {
+        e.slow = Math.max(e.slow ?? 0, nick.slow);
+        e.slowScale = nick.speedScale;
+      }
+      if (this.has('sword_bleed')) e.bleed = V.sword_bleed.time;
+    }
     const killed = this.damageEnemy(e, pu.x, pu.y, dmg, knock);
+    if (this.runesOn) {
+      if (!killed && this.has('axe_armor')) e.armor = CFG.runes.values.axe_armor.time;
+      if (!killed && pu.branch === 'axe' && this.has('axe_bump')) this.bump(e, pu);
+      // proto-0.19 shout_momentum: a basic attack kill while the shout is on lengthens it
+      if (killed && this.boosted && this.hasCell('shout_momentum')) {
+        const M = this.cell('shout_momentum');
+        const add = Math.min(M.perKill, M.maxExtra - this.shoutExtra);
+        if (add > 0) {
+          this.boost.until += add;
+          this.shoutExtra += add;
+        }
+      }
+    }
     // proto-0.8 spear_gather: pierced enemies are pulled toward the spear's line
     if (gather) {
       const side = pu.dx * (e.y - pu.y) - pu.dy * (e.x - pu.x);
@@ -1268,7 +1683,9 @@ export class Sim {
     // sword_return; axe: the drop; spear: the thrust)
     const back = b === 'sword' && this.has('sword_return');
     const expand = !slash ? R.expand : back ? 2 * S.sweep + B.sword.gap : b === 'axe' ? B.axe.drop : b === 'spear' ? B.spear.thrust : S.sweep;
-    const len = b === 'axe' ? r.radius * B.axe.lengthScale : b === 'spear' ? r.radius * B.spear.lengthScale : r.radius;
+    // proto-0.19 spear_fling: the line is a little shorter
+    const fling = this.runesOn && b === 'spear' && this.has('spear_fling') ? CFG.runes.values.spear_fling.lengthScale : 1;
+    const len = b === 'axe' ? r.radius * B.axe.lengthScale : b === 'spear' ? r.radius * B.spear.lengthScale * fling : r.radius;
     return {
       id: this.nextId++,
       t: this.t,
@@ -1687,7 +2104,7 @@ export class Sim {
 
   /** an enemy is inside the shape (a line only up to `upto` of its length), widened by the enemy's size */
   private inShape(e: Enemy, s: KeyShape, upto = 1): boolean {
-    const er = CFG.enemy.radius;
+    const er = e.r ?? CFG.enemy.radius;
     const ex = e.x - s.x;
     const ey = e.y - s.y;
     if (s.kind === 'circle') return Math.hypot(ex, ey) <= s.r + er;
@@ -1805,7 +2222,32 @@ export class Sim {
     c.log.hits++;
     const killed = this.damageEnemy(e, from.x, from.y, this.ring.damage * dmgScale, knock);
     if (killed) c.log.kills++;
+    if (this.runesOn) {
+      // proto-0.19 *_rush (몰아치기): each kill by the cast gives back some cooldown, up to a cap per cast
+      const rush = ({ sword_spin: 'spin_rush', axe_quake: 'quake_rush', spear_barrage: 'barrage_rush' } as Record<string, string>)[c.skill.id];
+      if (killed && rush && this.hasCell(rush)) {
+        const R = this.cell(rush);
+        const cut = Math.min(R.perKill, R.maxCut - (c.cut ?? 0));
+        if (cut > 0) {
+          c.cut = (c.cut ?? 0) + cut;
+          this.keyCd[c.slot] = Math.max(0, this.keyCd[c.slot] - cut);
+          if (this.keyCd[c.slot] <= 0) this.keyReadyAt[c.slot] = this.t;
+        }
+      }
+      // proto-0.19 잇기: the spin marks, the barrage pins
+      if (!killed && c.skill.id === 'sword_spin' && this.hasCell('spin_mark')) e.nick = this.cell('spin_mark').mark;
+      if (!killed && c.skill.id === 'spear_barrage' && this.hasCell('barrage_pin')) {
+        const P = this.cell('barrage_pin');
+        e.pin = P.pin;
+        e.stun = Math.max(e.stun, P.pin);
+      }
+    }
     return killed;
+  }
+
+  /** proto-0.19 quake_long: how much longer the quake's knockdowns last */
+  private get downScale(): number {
+    return this.hasCell('quake_long') ? this.cell('quake_long').downScale : 1;
   }
 
   /** proto-0.13: pulls an enemy toward (x, y) by about `frac` of its distance (knockback decays at 7/s) */
@@ -1847,6 +2289,14 @@ export class Sim {
         }
         const n = counted.length;
         const bonus = Math.min(ks.maxBonus!, ks.perEnemy! * n);
+        // proto-0.19 shout_again (몰아치기): the more it counted, the shorter its cooldown; shout_momentum starts over
+        if (ks.id === 'shout') {
+          this.shoutExtra = 0;
+          if (this.hasCell('shout_again')) {
+            const A = this.cell('shout_again');
+            this.keyCd[1] = Math.max(0.5, this.keyCd[1] - Math.min(A.maxCut, A.perEnemy * n));
+          }
+        }
         // proto-0.13 drain_store: the bolts do not speed up; a big bolt goes when it ends (updateKeys)
         const store = ks.id === 'drain' && this.hasCell('drain_store');
         this.boost = { skill: ks.id, until: this.t + ks.duration!, bonus, rate: store ? 0 : bonus * (ks.rateShare ?? 0), count: n, ...(store ? { store: true, fired: false } : {}) };
@@ -1868,7 +2318,7 @@ export class Sim {
             if (e.hp <= 0 || !this.inShape(e, s)) continue;
             // proto-0.13 quake_twice: the first quake is weaker and knocks down; quake_sink: it pulls them to the middle
             const killed = this.keyHit(c, e, ks.damageScale * (twice ? twice.firstScale : 1) * (e.stun > 0 ? ks.downedScale! : 1), 0);
-            if (twice && !killed) e.stun = Math.max(e.stun, twice.down);
+            if (twice && !killed) e.stun = Math.max(e.stun, twice.down * this.downScale);
             if (sink && !killed) this.pullToward(e, s.x, s.y, sink.pull);
           }
           return;
@@ -1889,7 +2339,7 @@ export class Sim {
             for (const e of this.enemies) {
               if (e.hp <= 0 || struck.has(e.id) || !this.inShape(e, line)) continue;
               struck.add(e.id);
-              if (!this.keyHit(c, e, ks.damageScale * crack.damageScale * (e.stun > 0 ? ks.downedScale! : 1), 0)) e.stun = Math.max(e.stun, twice.down);
+              if (!this.keyHit(c, e, ks.damageScale * crack.damageScale * (e.stun > 0 ? ks.downedScale! : 1), 0)) e.stun = Math.max(e.stun, twice.down * this.downScale);
             }
           }
         }
@@ -2210,6 +2660,9 @@ export class Sim {
   private damageEnemy(e: Enemy, cx: number, cy: number, dmg: number, knock: number, quiet = false, unboosted = false): boolean {
     // proto-0.17: the class's main stat (전사 힘, 마법사 지능) makes every attack of the class hit harder
     dmg *= this.attackScale;
+    // proto-0.19 axe_armor: a cracked enemy takes more; an elite is hard to push
+    if (e.armor && e.armor > 0) dmg *= CFG.runes.values.axe_armor.takenScale;
+    if (e.elite) knock *= CFG.elite.knockScale;
     e.hp -= !unboosted && this.boosted ? dmg * (1 + this.boost.bonus) : dmg;
     if (!quiet) e.flash = 0.1;
     const d = Math.hypot(e.x - cx, e.y - cy) || 1;
@@ -2226,23 +2679,26 @@ export class Sim {
     }
     // proto-0.8 frost_shatter: dying while frozen freezes those around
     if (e.frozen > 0 && this.has('frost_shatter')) this.shatterQueue.push({ x: e.x, y: e.y });
-    this.gems.push({ id: this.nextId++, x: e.x, y: e.y, dropT: this.t, value: CFG.enemy.xp, pulled: false });
+    this.gems.push({ id: this.nextId++, x: e.x, y: e.y, dropT: this.t, value: e.elite ? CFG.elite.xp : CFG.enemy.xp, pulled: false });
+    // proto-0.19: an elite drops a technique rune
+    if (e.elite) this.spillRune(e);
     this.emit({ kind: 'kill', x: e.x, y: e.y });
     return true;
   }
 
-  private perimeterPoint(): [number, number] {
+  private perimeterPoint(rng = this.rng): [number, number] {
     const p = this.player;
     const hw = CFG.view.w / 2 + CFG.spawn.margin;
     const hh = CFG.view.h / 2 + CFG.spawn.margin;
-    let u = this.rng.next() * 2 * (hw + hh);
-    if (u < 2 * hw) return [p.x - hw + u, this.rng.next() < 0.5 ? p.y - hh : p.y + hh];
+    let u = rng.next() * 2 * (hw + hh);
+    if (u < 2 * hw) return [p.x - hw + u, rng.next() < 0.5 ? p.y - hh : p.y + hh];
     u -= 2 * hw;
-    return [this.rng.next() < 0.5 ? p.x - hw : p.x + hw, p.y - hh + u];
+    return [rng.next() < 0.5 ? p.x - hw : p.x + hw, p.y - hh + u];
   }
 
   private spawn(dt: number) {
     const S = CFG.spawn;
+    if (this.runesOn) this.spawnElites();
     if (this.t < S.startDelay) return;
     const rate = S.baseRate + S.growthRate * Math.pow(this.t / CFG.runSeconds, S.curve);
     this.spawnAcc += rate * dt;
@@ -2286,12 +2742,14 @@ export class Sim {
       const dy = p.y - e.y;
       const d = Math.hypot(dx, dy) || 1;
       if (d > E.leashDistance) {
-        [e.x, e.y] = this.perimeterPoint();
+        [e.x, e.y] = this.perimeterPoint(e.elite ? this.runeRng : this.rng);
         continue;
       }
       // proto-0.7: a frozen or knocked-down enemy does not chase (knockback still moves it)
       // proto-0.13 drain_slow: a slowed enemy walks slower (enemies without the field are not slowed)
-      const chase = e.stun > 0 ? 0 : e.slow && e.slow > 0 ? E.speed * this.cell('drain_slow').speedScale : E.speed;
+      // proto-0.19: an elite walks slower; a rune slow has its own factor
+      const speed = e.elite ? CFG.elite.speed : E.speed;
+      const chase = e.stun > 0 ? 0 : e.slow && e.slow > 0 ? speed * (e.slowScale ?? this.cell('drain_slow').speedScale) : speed;
       if (e.slow && e.slow > 0) e.slow = Math.max(0, e.slow - dt);
       if (e.rime && e.rime > 0) e.rime = Math.max(0, e.rime - dt);
       e.stun = Math.max(0, e.stun - dt);
@@ -2313,7 +2771,7 @@ export class Sim {
       if (list) list.push(e);
       else g.set(k, [e]);
     }
-    const minD = E.radius * 2;
+    // proto-0.19: an elite is bigger, so it keeps others farther off
     for (const e of this.enemies) {
       const cx = Math.floor(e.x / 16);
       const cy = Math.floor(e.y / 16);
@@ -2326,6 +2784,7 @@ export class Sim {
             const sx = o.x - e.x;
             const sy = o.y - e.y;
             const dist = Math.hypot(sx, sy);
+            const minD = (e.r ?? E.radius) + (o.r ?? E.radius);
             if (dist >= minD || dist < 1e-6) continue;
             const push = ((minD - dist) / 2) * E.separation;
             e.x -= (sx / dist) * push;
@@ -2341,13 +2800,15 @@ export class Sim {
       const dx = e.x - p.x;
       const dy = e.y - p.y;
       const d = Math.hypot(dx, dy) || 1;
-      if (d < CFG.player.radius + E.radius) {
-        p.hp -= E.contactDamage;
+      if (d < CFG.player.radius + (e.r ?? E.radius)) {
+        // proto-0.19: an elite hits harder
+        const dmg = e.elite ? CFG.elite.contactDamage : E.contactDamage;
+        p.hp -= dmg;
         p.iframe = CFG.player.iframes;
         p.lastHitT = this.t;
         e.kx += (dx / d) * 60;
         e.ky += (dy / d) * 60;
-        this.log.hits.push({ t: r3(this.t), dmg: E.contactDamage, enemy: e.id, hpAfter: Math.max(0, p.hp) });
+        this.log.hits.push({ t: r3(this.t), dmg, enemy: e.id, hpAfter: Math.max(0, p.hp) });
         this.emit({ kind: 'hurt', x: p.x, y: p.y });
         break;
       }

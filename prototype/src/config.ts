@@ -3,7 +3,7 @@
  * (the brief in design/concepts.json is the source of the test criteria, not this file).
  * Distances are world pixels; the view is 640x360 world pixels.
  */
-export const BUILD = 'proto-0.18';
+export const BUILD = 'proto-0.19';
 
 /** proto-0.13: one change or end cell of a key skill (CFG.keySkills.cells); each cell uses some of the numbers */
 export interface KeyCellDef {
@@ -12,6 +12,12 @@ export interface KeyCellDef {
   desc: string;
   [value: string]: number | string;
 }
+
+/** proto-0.19: the three rune rarities (design/content/skills.md 정할 것 '룬 다듬기') */
+export type RuneRarity = 'common' | 'rare' | 'legend';
+export const RARITIES: readonly RuneRarity[] = ['common', 'rare', 'legend'];
+/** proto-0.19: one technique rune of a warrior weapon: its id (a shape cell id for the rare ones), name, what it does, rarity */
+export interface RuneDef { id: string; name: string; desc: string; rarity: RuneRarity }
 
 export const CFG = {
   runSeconds: 180,
@@ -120,7 +126,102 @@ export const CFG = {
    * change, end] for 우클릭 (0) and Q (1). In these runs the Q lock by points in the tree (keySkills.unlockPoints) gives
    * way to its level. All assumptions
    */
-  growGates: { basic: 5, key: [[2, 4, 6], [3, 5, 7]] as [number, number, number][] },
+  growGates: {
+    basic: 5,
+    key: [[2, 4, 6], [3, 5, 7]] as [number, number, number][],
+    /**
+     * proto-0.19 (사용자 결정 2026-11-29 "가1 단계 더하기", "이대로", 정할 것 '기술 룬 다듬기'): in a warrior run with a weapon
+     * each key skill line has a fork between the change cell and the end cells: [open, change, fork, end]. The mage keeps
+     * `key` (its lines stay three cells in this build, 사용자 결정 "가 전사부터"). All assumptions
+     */
+    keyRune: [[2, 3, 5, 7], [3, 4, 6, 8]] as [number, number, number, number][],
+  },
+  /**
+   * proto-0.19 (정할 것 '기술 룬 다듬기'·'룬 다듬기', 사용자 결정 2026-11-29 "가 보스와 정예", "이대로"): elites in a warrior run with a
+   * weapon. Big, slow, hard to kill, they hit hard on touch and have no attack pattern (MVP "보스 하나" keeps the
+   * warned attacks). One comes at each of `times` (seconds) from the screen edge; killing one drops a technique rune
+   * and an `xp` gem. Knockback on them is `knockScale` of normal. `scale` is how much bigger they are drawn. All
+   * assumptions (the MVP has two or three per normal stage; this prototype is one 3-minute stage)
+   */
+  elite: { times: [25, 55, 85, 115, 150], hp: 110, hpPerMinute: 40, radius: 10, speed: 36, contactDamage: 14, knockScale: 0.3, xp: 8, scale: 1.7 },
+  /**
+   * proto-0.19 technique runes (벌 다 룬 칸 셋, 사용자 결정 2026-11-29 "다로 진행 해보자 룬이 떨어지면 빛나게해", "이대로"). An elite drops one
+   * where it falls; its rarity is rolled then by `odds` (no pity: law 18 "무조건 랜덤"). It glows in its rarity colour
+   * until picked up like a gem (`magnetRadius`, `pickupRadius`, `magnetSpeed` px/s); when it drops a light pillar of
+   * `pillar[rarity]` (height px, seconds) stands. Picking it up stops the run: two reels spin and stop on two different
+   * runes of that rarity (a legend rune: one legend and one rare), `spin[rarity]` seconds until the second stops (a
+   * click stops them at once), and the player takes one. The basic attack holds `slots` runes; taking a rune already
+   * held raises its level instead (each level past the first: basic attack hits `levelDamage` harder — agent's pick
+   * while building, 사용자 확인 전); with the slots full, the player drops one held rune or the new one. The rare runes are
+   * the old shape cells (CFG.shapes). Every value is an assumption
+   */
+  runes: {
+    odds: { common: 0.7, rare: 0.25, legend: 0.05 } as Record<RuneRarity, number>,
+    slots: 3,
+    levelDamage: 0.12,
+    spin: { common: 0.5, rare: 1.0, legend: 2.0 } as Record<RuneRarity, number>,
+    pillar: { common: { height: 16, time: 0.4 }, rare: { height: 42, time: 0.9 }, legend: { height: 90, time: 1.6 } } as Record<RuneRarity, { height: number; time: number }>,
+    color: { common: '#eef3ff', rare: '#6fb6ff', legend: '#ffcf4a' } as Record<RuneRarity, string>,
+    name: { common: '흔함', rare: '드묾', legend: '전설' } as Record<RuneRarity, string>,
+    magnetRadius: 26,
+    pickupRadius: 10,
+    magnetSpeed: 120,
+    pool: {
+      sword: [
+        { id: 'sword_tip', name: '끝 찌르기', desc: '쓸기 끝에 앞으로 짧게 한 번 찌른다', rarity: 'common' },
+        { id: 'sword_nick', name: '베인 자국', desc: '맞은 적이 잠깐 느려진다', rarity: 'common' },
+        { id: 'sword_bleed', name: '깊은 상처', desc: '맞은 적이 잠깐 조금씩 다친다', rarity: 'common' },
+        { id: 'sword_return', name: '되돌아 쓸기', desc: '쓸고 나서 되돌아 한 번 더 쓴다', rarity: 'rare' },
+        { id: 'sword_wave', name: '칼바람', desc: '쓸고 난 바깥으로 짧은 칼바람이 닿는다', rarity: 'rare' },
+        { id: 'sword_launch', name: '날려 보내기', desc: '마지막으로 쓸 때 맞은 적을 크게 날려 보낸다', rarity: 'rare' },
+        { id: 'sword_both', name: '앞뒤 쓸기', desc: '쓸기가 앞과 뒤로 함께 나간다. 한 번 세기는 조금 약하다', rarity: 'legend' },
+      ],
+      axe: [
+        { id: 'axe_shard', name: '튀는 파편', desc: '찍은 줄 끝에서 작은 파편 둘이 양옆으로 튄다', rarity: 'common' },
+        { id: 'axe_bump', name: '부딪쳐 쓰러뜨림', desc: '쓰러진 적이 조금 밀려나 닿은 적도 쓰러진다', rarity: 'common' },
+        { id: 'axe_armor', name: '깨진 갑옷', desc: '맞은 적이 잠깐 더 다친다', rarity: 'common' },
+        { id: 'axe_split', name: '갈라 찍기', desc: '찍은 줄이 양옆으로 갈라진다', rarity: 'rare' },
+        { id: 'axe_crush', name: '내리찍어 부수기', desc: '쓰러진 적을 찍으면 크게 다친다', rarity: 'rare' },
+        { id: 'axe_double', name: '두 번 찍기', desc: '짧게 한 번 더 찍는다', rarity: 'rare' },
+        { id: 'axe_drag', name: '끌어 쓰러뜨리기', desc: '찍은 줄 둘레의 적이 줄 쪽으로 끌려와 함께 쓰러진다. 찍기가 조금 느려진다', rarity: 'legend' },
+      ],
+      spear: [
+        { id: 'spear_side', name: '옆 치기', desc: '찌른 뒤 창대가 옆을 짧게 친다', rarity: 'common' },
+        { id: 'spear_nick', name: '꿰인 자국', desc: '맞은 적이 잠깐 느려진다', rarity: 'common' },
+        { id: 'spear_far', name: '끝 꿰뚫기', desc: '줄 끝의 가장 먼 적이 크게 다친다', rarity: 'common' },
+        { id: 'spear_tip', name: '창끝 터짐', desc: '찌른 끝에서 짧게 퍼진다', rarity: 'rare' },
+        { id: 'spear_double', name: '두 번 찌르기', desc: '짧게 한 번 더 찌른다', rarity: 'rare' },
+        { id: 'spear_gather', name: '꿰어 모으기', desc: '꿰뚫은 적이 창 줄로 모인다', rarity: 'rare' },
+        { id: 'spear_fling', name: '꿰어 던지기', desc: '꿰뚫은 적을 줄 끝으로 날려 보내고, 날아간 적에 닿은 적도 다친다. 줄이 조금 짧아진다', rarity: 'legend' },
+      ],
+    } as Record<string, RuneDef[]>,
+    /** what the common and legend runes do (the rare ones are in `shapes`). Damage scales multiply the attack's damage */
+    values: {
+      /** a short thrust along the facing as the sweep ends, from `start` x the reach to the reach + `reach` */
+      sword_tip: { start: 0.5, reach: 22, width: 10, damageScale: 0.5 },
+      /** hit enemies walk at speedScale for `slow` seconds */
+      sword_nick: { slow: 1.5, speedScale: 0.55 },
+      /** hit enemies lose perSecond x the attack's damage each second for `time` seconds */
+      sword_bleed: { time: 2, perSecond: 0.3 },
+      /** a mirrored sweep behind as well; both passes this much weaker */
+      sword_both: { damageScale: 0.8 },
+      /** two small bursts `side` px either side of the line's end */
+      axe_shard: { side: 16, radius: 14, damageScale: 0.5, knockback: 80 },
+      /** an enemy the chop knocks down knocks down those within `reach` of it for stunScale of the chop's knockdown */
+      axe_bump: { reach: 14, stunScale: 0.6, push: 60 },
+      /** hit enemies take takenScale damage for `time` seconds */
+      axe_armor: { time: 3, takenScale: 1.25 },
+      /** as the chop lands, enemies within `reach` of its line are pulled toward it and knocked down; chops come cooldownScale slower */
+      axe_drag: { reach: 34, pull: 0.9, stun: 0.8, cooldownScale: 1.15 },
+      /** two small bursts beside the spear `ahead` px in front of the warrior, `side` px to each side, as the thrust ends */
+      spear_side: { ahead: 14, side: 16, radius: 14, damageScale: 0.5, knockback: 90 },
+      spear_nick: { slow: 1.5, speedScale: 0.55 },
+      /** the farthest enemy the thrust hit takes another extraScale x its hit */
+      spear_far: { extraScale: 0.8 },
+      /** the line is lengthScale long; pierced enemies are flung toward its end and `delay` later each bursts within `splash` (at most `max`) */
+      spear_fling: { lengthScale: 0.85, fling: 0.9, delay: 0.25, splash: 14, damageScale: 0.4, max: 8 },
+    } as Record<string, Record<string, number>>,
+  },
   /** proto-0.8 to 0.16: stat cells per branch before its shape cell (kept for runs that still use the old tree) */
   tree: { statCells: 3 },
   trees: {
@@ -238,6 +339,34 @@ export const CFG = {
      * multiply the key skill's own. `pull` is the fraction of its distance an enemy is pulled (knockback decays at
      * 7/s, so a pull of k travels about k/7). Every value is an assumption to be tuned by play.
      */
+    /**
+     * proto-0.19 (사용자 결정 2026-11-29 "가1 단계 더하기", "가 전사부터", "이대로", 정할 것 '기술 룬 다듬기'): the new fork of each warrior
+     * key skill, taken after its change cell and before its end cells; one of two, the other closes. 잇기 (index 0) ties
+     * it to the basic attack (law 13), 몰아치기 (index 1) gives back cooldown when it hits a big crowd (law 10).
+     * spin_mark: cut enemies keep a mark `mark` s; a basic sword hit on a marked enemy pops it for popScale more.
+     * *_rush: each kill by that cast cuts the cooldown by perKill s, at most maxCut s a cast. quake_long: the quake's
+     * knockdowns last downScale longer. barrage_pin: stabbed enemies are held `pin` s and the next basic thrust through
+     * one hits pinScale harder. shout_momentum: while on, each basic attack kill adds perKill s, at most maxExtra s.
+     * shout_again: the cooldown is cut by perEnemy s per counted enemy, at most maxCut s. Every value is an assumption
+     */
+    forks: {
+      sword_spin: [
+        { id: 'spin_mark', name: '칼집', desc: '회오리에 베인 적에 칼집이 잠깐 남고, 기본 공격 쓸기에 맞으면 칼집이 터지며 크게 다친다', mark: 2.5, popScale: 1.6 },
+        { id: 'spin_rush', name: '끊이지 않는 회오리', desc: '회오리로 적을 쓰러뜨릴 때마다 대기 시간이 조금 준다', perKill: 0.4, maxCut: 5 },
+      ],
+      axe_quake: [
+        { id: 'quake_long', name: '길게 쓰러뜨림', desc: '쪼개기에 쓰러진 적이 오래 쓰러져 있다', downScale: 2.2 },
+        { id: 'quake_rush', name: '거듭 쪼개기', desc: '쪼개기로 적을 쓰러뜨릴 때마다 대기 시간이 조금 준다', perKill: 0.4, maxCut: 5 },
+      ],
+      spear_barrage: [
+        { id: 'barrage_pin', name: '박아 두기', desc: '소나기에 맞은 적이 잠깐 그 자리에 묶이고, 묶인 적을 기본 공격 찌르기가 꿰뚫으면 크게 다친다', pin: 1.5, pinScale: 1.8 },
+        { id: 'barrage_rush', name: '쉼 없는 소나기', desc: '소나기로 적을 쓰러뜨릴 때마다 대기 시간이 조금 준다', perKill: 0.3, maxCut: 5 },
+      ],
+      shout: [
+        { id: 'shout_momentum', name: '기세', desc: '켜 있는 동안 기본 공격으로 적을 쓰러뜨릴 때마다 켜 있는 시간이 조금 는다', perKill: 0.25, maxExtra: 3 },
+        { id: 'shout_again', name: '거듭 외침', desc: '외칠 때 센 적이 많을수록 대기 시간이 짧아진다', perEnemy: 0.25, maxCut: 6 },
+      ],
+    } as Record<string, [KeyCellDef, KeyCellDef]>,
     cells: {
       sword_spin: {
         change: { id: 'spin_double', name: '두 겹 회오리', desc: '안쪽과 바깥쪽 두 둘레를 번갈아 벤다', outerScale: 1.45 },

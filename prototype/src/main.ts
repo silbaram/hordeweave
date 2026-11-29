@@ -1,8 +1,8 @@
 import { makeBot, PolicyName, Bot } from './bots';
-import { BUILD, CFG } from './config';
+import { BUILD, CFG, RuneRarity } from './config';
 import { Hd2dRenderer } from './hd2d';
 import { Renderer } from './render';
-import { branchCells, BranchId, ClassId, CLASSES, END_PICKS, Input, KEY_PICKS, Look, LOOKS, NO_INPUT, Pick, RunLog, Setting, Sim, STAT_KEYS, StatKey, TREE_PICKS, UPGRADES, UpgradeKind } from './sim';
+import { branchCells, BranchId, ClassId, CLASSES, END_PICKS, FORK_PICKS, Input, KEY_PICKS, Look, LOOKS, NO_INPUT, Pick, runeDef, RunLog, Setting, Sim, STAT_KEYS, StatKey, TREE_PICKS, TryCell, UPGRADES, UpgradeKind } from './sim';
 
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 const ctx = canvas.getContext('2d')!;
@@ -69,7 +69,7 @@ const stamp = () => new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
 
 // ---------- state
 /** proto-0.8: 'weapon' picks the class's weapon between the title and the run */
-type Screen = 'title' | 'weapon' | 'play' | 'pause' | 'questions' | 'end' | 'tryout' | 'grow';
+type Screen = 'title' | 'weapon' | 'play' | 'pause' | 'questions' | 'end' | 'tryout' | 'grow' | 'rune';
 const params = new URLSearchParams(location.search);
 const botParam = params.get('bot') as PolicyName | null;
 const settingParam = params.get('setting') as Setting | null;
@@ -145,12 +145,24 @@ window.addEventListener('keydown', (ev) => {
     if (!bot && sim.grows && (screen === 'play' || screen === 'grow')) screen = screen === 'play' ? 'grow' : 'play';
     return;
   }
+  // proto-0.19: the rune draw: any key stops the reels; then 1/2 take a rune (slots full: 1-3 drop that one, 4 the new one)
+  if (screen === 'rune') {
+    ev.preventDefault();
+    runeKey(ev.key);
+    return;
+  }
+  // proto-0.19: in the try-out window Z X C draw a rune of that rarity
+  if (screen === 'tryout' && ['KeyZ', 'KeyX', 'KeyC'].includes(ev.code) && sim.runesOn) {
+    sim.tryRune((['common', 'rare', 'legend'] as RuneRarity[])[['KeyZ', 'KeyX', 'KeyC'].indexOf(ev.code)]);
+    if (sim.runeDraw) openRune();
+    return;
+  }
   if (screen === 'grow' && ['KeyZ', 'KeyX', 'KeyC'].includes(ev.code)) {
     sim.spendStat(STAT_KEYS[['KeyZ', 'KeyX', 'KeyC'].indexOf(ev.code)]);
     return;
   }
   // proto-0.13: T (ㅅ) opens and closes the try-out switches for the key skills; the run waits meanwhile
-  if (ev.code === 'KeyT' && !bot && (screen === 'play' || screen === 'tryout') && sim.keySkills && sim.pendingLevelUps <= 0) {
+  if (ev.code === 'KeyT' && !bot && (screen === 'play' || screen === 'tryout') && sim.keySkills && sim.pendingLevelUps <= 0 && !sim.runeDraw) {
     screen = screen === 'play' ? 'tryout' : 'play';
     return;
   }
@@ -235,13 +247,20 @@ function onKey(k: string) {
   }
   if (screen === 'grow') {
     const i = ['1', '2', '3', '4', '5', '6', '7', '8', '9'].indexOf(k);
-    if (i >= 0) sim.spendSkill([...TREE_PICKS, ...KEY_PICKS, ...END_PICKS][i]);
+    // proto-0.19: 6/7 (우클릭) and 8/9 (Q) take the pair that is next in the line: the new fork, then the end cells
+    if (i >= 5) {
+      const slot = (i - 5) >> 1;
+      const e = (i - 5) & 1;
+      sim.spendSkill(sim.keyNext(slot) === 'fork' ? FORK_PICKS[slot * 2 + e] : END_PICKS[slot * 2 + e]);
+    } else if (i >= 0) sim.spendSkill([...TREE_PICKS, ...KEY_PICKS][i]);
     else if (k === 'Escape') screen = 'play';
     return;
   }
   if (screen === 'tryout') {
-    const i = ['1', '2', '3', '4', '5', '6', '7', '8'].indexOf(k);
-    if (i >= 0) sim.tryToggle(i >> 2, TRY_CELLS[i & 3]);
+    const cells = tryCells();
+    const keys = cells.length === 6 ? ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '-', '='] : ['1', '2', '3', '4', '5', '6', '7', '8'];
+    const i = keys.indexOf(k);
+    if (i >= 0) sim.tryToggle(Math.floor(i / cells.length), cells[i % cells.length]);
     else if (k === 'Escape') screen = 'play';
     return;
   }
@@ -281,6 +300,12 @@ function onKey(k: string) {
 }
 
 canvas.addEventListener('click', (ev) => {
+  if (screen === 'rune') {
+    const m = toCanvas(ev);
+    const hit = runeRects.find((c) => m.x >= c.x && m.x <= c.x + c.w && m.y >= c.y && m.y <= c.y + c.h);
+    runeKey(hit ? hit.key : '');
+    return;
+  }
   if (screen === 'grow') {
     const m = toCanvas(ev);
     const inR = (c: { x: number; y: number; w: number; h: number }) => m.x >= c.x && m.x <= c.x + c.w && m.y >= c.y && m.y <= c.y + c.h;
@@ -294,6 +319,11 @@ canvas.addEventListener('click', (ev) => {
     const m = toCanvas(ev);
     const hit = tryRects.find((c) => m.x >= c.x && m.x <= c.x + c.w && m.y >= c.y && m.y <= c.y + c.h);
     if (hit) sim.tryToggle(hit.slot, hit.cell);
+    const rr = tryRuneRects.find((c) => m.x >= c.x && m.x <= c.x + c.w && m.y >= c.y && m.y <= c.y + c.h);
+    if (rr) {
+      sim.tryRune(rr.rarity);
+      if (sim.runeDraw) openRune();
+    }
     return;
   }
   if (screen === 'weapon') {
@@ -319,8 +349,55 @@ let last = performance.now();
 let cardRects: { x: number; y: number; w: number; h: number; kind: Pick }[] = [];
 let weaponRects: { x: number; y: number; w: number; h: number; weapon: BranchId }[] = [];
 /** proto-0.13: the try-out switches (T) in key order: open, change, end 퍼뜨리기, end 모으기, for slot 0 then slot 1 */
-const TRY_CELLS = ['open', 'change', 0, 1] as const;
-let tryRects: { x: number; y: number; w: number; h: number; slot: number; cell: (typeof TRY_CELLS)[number] }[] = [];
+const TRY_CELLS: readonly TryCell[] = ['open', 'change', 0, 1];
+/** proto-0.19: a warrior line also has the new fork (f0 잇기, f1 몰아치기) between the change cell and the ends */
+const TRY_CELLS_FORK: readonly TryCell[] = ['open', 'change', 'f0', 'f1', 0, 1];
+const tryCells = () => (sim.runesOn ? TRY_CELLS_FORK : TRY_CELLS);
+let tryRects: { x: number; y: number; w: number; h: number; slot: number; cell: TryCell }[] = [];
+let tryRuneRects: { x: number; y: number; w: number; h: number; rarity: RuneRarity }[] = [];
+
+// ---------- proto-0.19: the rune draw (slot-machine reels, then pick one of two)
+let runeRects: { x: number; y: number; w: number; h: number; key: string }[] = [];
+/** when the draw screen opened (performance.now) and whether the reels were stopped by a key */
+let runeOpenedAt = 0;
+let runeSkipped = false;
+function openRune() {
+  screen = 'rune';
+  runeOpenedAt = performance.now();
+  runeSkipped = false;
+}
+/** seconds since the draw opened, and when the first and second reels stop */
+function runeClock(): { t: number; stop1: number; stop2: number; done: boolean } {
+  const d = sim.runeDraw;
+  const spin = d ? CFG.runes.spin[d.rarity] : 0;
+  const t = (performance.now() - runeOpenedAt) / 1000;
+  const stop2 = spin;
+  const stop1 = spin * 0.55;
+  return { t, stop1, stop2, done: runeSkipped || t >= stop2 };
+}
+function runeKey(k: string) {
+  const d = sim.runeDraw;
+  if (!d) {
+    screen = 'play';
+    return;
+  }
+  if (!runeClock().done) {
+    runeSkipped = true;
+    return;
+  }
+  if (d.stage === 'pick') {
+    const i = ['1', '2'].indexOf(k);
+    if (i >= 0) sim.pickRune(i);
+  } else {
+    const i = ['1', '2', '3', '4'].indexOf(k);
+    if (i >= 0) sim.discardRune(i === 3 ? -1 : i);
+  }
+  if (!sim.runeDraw) screen = 'play';
+}
+const RARITY_COLOR = CFG.runes.color;
+const RARITY_NAME = CFG.runes.name;
+/** proto-0.19: elites already announced (a toast when one comes) */
+const eliteSeen = new Set<number>();
 
 function tick(now: number) {
   const dt = Math.min(0.1, (now - last) / 1000);
@@ -365,6 +442,15 @@ function advance() {
   const view = viewFor(look);
   view.consume(sim);
   view.update(STEP, sim);
+  // proto-0.19: a rune was picked up: the draw screen (the run waits); an elite came: say so once
+  if (!bot && sim.runeDraw && screen === 'play') openRune();
+  if (!bot && sim.runesOn) {
+    for (const e of sim.enemies) {
+      if (!e.elite || eliteSeen.has(e.id)) continue;
+      eliteSeen.add(e.id);
+      toast('정예가 나타났습니다 — 쓰러뜨리면 기술 룬');
+    }
+  }
 }
 
 // ---------- drawing
@@ -413,6 +499,8 @@ function render() {
   cardRects = [];
   weaponRects = [];
   tryRects = [];
+  tryRuneRects = [];
+  runeRects = [];
   statRects = [];
 
   if (screen === 'title') {
@@ -441,7 +529,7 @@ function render() {
   } else if (screen === 'weapon') {
     drawWeapons(u, ox, oy, w);
   } else {
-    drawHud(u, ox, oy, w);
+    drawHud(u, ox, oy, w, view.h, view.scale);
   }
 
   if (screen === 'play' && sim.pendingLevelUps > 0 && !bot) drawLevelUp(u, ox, oy, w);
@@ -452,14 +540,19 @@ function render() {
     text('Esc: 계속 · Q: 이 판 그만두기(기록에 중단으로 남음)', ox + w / 2, oy + 185 * u, 11 * u, '#cbd6ee', 'center', 500);
   }
   if (screen === 'tryout') drawTryout(u, ox, oy, w);
+  if (screen === 'rune') drawRune(u, ox, oy, w);
   if (screen === 'grow') drawGrow(u, ox, oy, w);
   if (screen === 'questions') drawQuestions(u, ox, oy, w);
   if (screen === 'end') drawEnd(u, ox, oy, w);
   if (messageT > 0) text(message, ox + w / 2, oy + 340 * u, 11 * u, '#ffe9a8', 'center', 700);
 }
 
-function drawHud(u: number, ox: number, oy: number, w: number) {
+function drawHud(u: number, ox: number, oy: number, w: number, h: number, scale: number) {
   const p = sim.player;
+  if (sim.runesOn) {
+    drawRuneSlots(u, ox + 10 * u, oy + 40 * u);
+    drawEliteArrows(u, ox, oy, w, h, scale);
+  }
   bar(ox, oy, w, 6 * u, sim.xp / sim.xpNeeded, '#6fe36a');
   text(`Lv ${sim.level}`, ox + 10 * u, oy + 16 * u, 10 * u, '#c8ffc0', 'left', 800);
   bar(ox + 10 * u, oy + 26 * u, 110 * u, 9 * u, p.hp / p.maxHp, '#ff5a64');
@@ -500,10 +593,137 @@ function drawHud(u: number, ox: number, oy: number, w: number) {
       const storing = sim.boosted && sim.boost.store && !sim.boost.fired;
       const on = storing ? ` · 모음 ${sim.boost.count} · 큰 탄 ${Math.ceil(sim.boost.until - sim.t)}초` : ` · 켜짐 +${Math.round(sim.boost.bonus * 100)}%`;
       const support = slot === 1 && open ? (sim.boosted ? on : ` · 모인 적 ${sim.supportCount}`) : '';
-      const state = open ? support : sim.grows ? (sim.keyLocked(slot) ? ` · Lv ${CFG.growGates.key[slot][0]}부터` : ' · Tab에서 열기') : sim.keyLocked(slot) ? ' · 잠김' : ' · 트리에서 열기';
+      const state = open ? support : sim.grows ? (sim.keyLocked(slot) ? ` · Lv ${sim.keyGates(slot)[0]}부터` : ' · Tab에서 열기') : sim.keyLocked(slot) ? ' · 잠김' : ' · 트리에서 열기';
       text(`${label}${state}`, x, y - 9 * u, 8.5 * u, ready ? '#ffe9a8' : '#8d99b8', 'left', 700);
     });
     if (!bot) text('T 스킬 켜고 끄기 · G 무적', ox + w - 10 * u, oy + 340 * u, 7.5 * u, '#8d99b8', 'right', 600);
+  }
+}
+
+/** proto-0.19: the basic attack's rune slots, under the health bar: name and level in the rarity colour */
+function drawRuneSlots(u: number, x: number, y: number) {
+  const bw = 58 * u;
+  for (let i = 0; i < CFG.runes.slots; i++) {
+    const r = sim.runeSlots[i];
+    const d = r ? runeDef(r.id) : null;
+    const bx = x + i * (bw + 3 * u);
+    ctx.fillStyle = 'rgba(10, 12, 26, 0.7)';
+    ctx.fillRect(bx, y, bw, 12 * u);
+    ctx.strokeStyle = d ? RARITY_COLOR[d.rarity] : 'rgba(111, 122, 153, 0.5)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(bx + 0.5, y + 0.5, bw - 1, 12 * u - 1);
+    text(d ? `${d.name}${r!.level > 1 ? ` ${r!.level}` : ''}` : '룬 칸', bx + bw / 2, y + 6.5 * u, 7 * u, d ? RARITY_COLOR[d.rarity] : '#6f7a99', 'center', d ? 800 : 500);
+  }
+}
+
+/** proto-0.19: an arrow at the screen edge toward each elite out of view */
+function drawEliteArrows(u: number, ox: number, oy: number, w: number, h: number, scale: number) {
+  const p = sim.player;
+  const cx = ox + w / 2;
+  const cy = oy + h / 2;
+  const pad = 16 * u;
+  const blink = 0.6 + 0.4 * Math.sin(performance.now() / 160);
+  for (const e of sim.enemies) {
+    if (!e.elite) continue;
+    const dx = (e.x - p.x) * scale;
+    const dy = (e.y - p.y) * scale;
+    if (Math.abs(dx) < w / 2 - pad && Math.abs(dy) < h / 2 - pad) continue;
+    const k = Math.min((w / 2 - pad) / Math.max(1e-6, Math.abs(dx)), (h / 2 - pad) / Math.max(1e-6, Math.abs(dy)));
+    const ax = cx + dx * k;
+    const ay = cy + dy * k;
+    const a = Math.atan2(dy, dx);
+    ctx.save();
+    ctx.translate(ax, ay);
+    ctx.rotate(a);
+    ctx.fillStyle = `rgba(255, 110, 90, ${blink})`;
+    ctx.beginPath();
+    ctx.moveTo(9 * u, 0);
+    ctx.lineTo(-5 * u, -6 * u);
+    ctx.lineTo(-5 * u, 6 * u);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+    text('정예', ax - Math.cos(a) * 13 * u, ay - Math.sin(a) * 11 * u, 7 * u, `rgba(255, 160, 140, ${blink})`, 'center', 800);
+  }
+}
+
+/** proto-0.19: the rune draw: two reels spin through the weapon's runes and stop on the two decided ones, then pick */
+function drawRune(u: number, ox: number, oy: number, w: number) {
+  const d = sim.runeDraw;
+  if (!d) return;
+  const clock = runeClock();
+  ctx.fillStyle = 'rgba(6, 8, 20, 0.72)';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  const col = RARITY_COLOR[d.rarity];
+  const cxm = ox + w / 2;
+  text(`기술 룬 · ${RARITY_NAME[d.rarity]}`, cxm, oy + 58 * u, 17 * u, col, 'center', 800);
+  const pool = CFG.runes.pool[sim.branch!];
+  const rw = 150 * u;
+  const rh = 104 * u;
+  const gap = 18 * u;
+  const x0 = cxm - rw - gap / 2;
+  const y0 = oy + 82 * u;
+  // the flash as the second reel stops (짜잔)
+  const sinceStop = clock.done ? (runeSkipped ? 1 : clock.t - clock.stop2) : -1;
+  [0, 1].forEach((i) => {
+    const x = x0 + i * (rw + gap);
+    const stopAt = i === 0 ? clock.stop1 : clock.stop2;
+    const stopped = clock.done || clock.t >= stopAt;
+    // spinning: names roll past, slowing down toward the stop
+    let id = d.offer[i];
+    if (!stopped) {
+      const left = Math.max(0, stopAt - clock.t);
+      const step = Math.floor(clock.t * (8 + 26 * Math.min(1, left / Math.max(0.2, stopAt))) + i * 3);
+      id = pool[step % pool.length].id;
+    }
+    const def = runeDef(id)!;
+    const c = RARITY_COLOR[def.rarity];
+    const held = sim.runeSlots.find((r) => r.id === id);
+    ctx.fillStyle = 'rgba(10, 13, 30, 0.92)';
+    ctx.fillRect(x, y0, rw, rh);
+    ctx.strokeStyle = stopped ? c : 'rgba(140, 200, 255, 0.35)';
+    ctx.lineWidth = stopped ? 3 : 1.5;
+    ctx.strokeRect(x + 1, y0 + 1, rw - 2, rh - 2);
+    if (stopped && d.stage === 'pick' && clock.done) runeRects.push({ x, y: y0, w: rw, h: rh, key: String(i + 1) });
+    text(stopped && clock.done && d.stage === 'pick' ? `[${i + 1}]` : '', x + rw / 2, y0 + 14 * u, 9 * u, '#9aa6c4', 'center', 700);
+    text(def.name, x + rw / 2, y0 + 36 * u, (stopped ? 15 : 13) * u, stopped ? c : '#8d99b8', 'center', 800);
+    text(RARITY_NAME[def.rarity], x + rw / 2, y0 + 54 * u, 8 * u, stopped ? c : '#6f7a99', 'center', 700);
+    if (stopped) {
+      wrap(def.desc, rw - 18 * u, 7.5 * u).slice(0, 3).forEach((line, j) => text(line, x + rw / 2, y0 + (68 + j * 10) * u, 7.5 * u, '#cbd6ee', 'center', 500));
+      if (held) text(`가진 룬: 단계 ${held.level} → ${held.level + 1}`, x + rw / 2, y0 + 97 * u, 7.5 * u, '#9ff0b0', 'center', 800);
+    }
+  });
+  if (sinceStop >= 0 && sinceStop < 0.3) {
+    ctx.fillStyle = `${col}${Math.round(90 * (1 - sinceStop / 0.3)).toString(16).padStart(2, '0')}`;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+  }
+  if (!clock.done) {
+    text('아무 키나 클릭: 바로 멈춤', cxm, oy + 204 * u, 9 * u, '#9aa6c4', 'center', 600);
+    return;
+  }
+  if (d.stage === 'pick') {
+    text('1/2 또는 클릭: 하나를 기본 공격에 붙입니다 (판은 멈춰 있음)', cxm, oy + 204 * u, 10 * u, '#eef3ff', 'center', 700);
+    text(`룬 칸 ${sim.runeSlots.length}/${CFG.runes.slots} · 가진 룬을 고르면 단계가 오릅니다 (단계마다 기본 공격 +${Math.round(CFG.runes.levelDamage * 100)}%)`, cxm, oy + 220 * u, 8.5 * u, '#9aa6c4', 'center', 500);
+  } else {
+    // slots full: drop one held rune or the new one
+    const nd = runeDef(d.pick!)!;
+    text(`룬 칸이 찼습니다 — 뺄 룬을 고르세요 (새 룬: ${nd.name})`, cxm, oy + 204 * u, 10 * u, '#ffe9a8', 'center', 800);
+    const bw = 112 * u;
+    const bg = 8 * u;
+    const bx0 = cxm - (bw * 4 + bg * 3) / 2;
+    const by = oy + 216 * u;
+    [...sim.runeSlots.map((r) => ({ id: r.id, level: r.level, newOne: false })), { id: d.pick!, level: 1, newOne: true }].forEach((r, i) => {
+      const def = runeDef(r.id)!;
+      const x = bx0 + i * (bw + bg);
+      ctx.fillStyle = 'rgba(10, 13, 30, 0.92)';
+      ctx.fillRect(x, by, bw, 40 * u);
+      ctx.strokeStyle = RARITY_COLOR[def.rarity];
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(x + 1, by + 1, bw - 2, 40 * u - 2);
+      runeRects.push({ x, y: by, w: bw, h: 40 * u, key: String(i + 1) });
+      text(`[${i + 1}] ${r.newOne ? '새 룬 버리기' : '빼기'}`, x + bw / 2, by + 11 * u, 8 * u, '#9aa6c4', 'center', 700);
+      text(`${def.name}${r.level > 1 ? ` 단계 ${r.level}` : ''}`, x + bw / 2, by + 27 * u, 9.5 * u, RARITY_COLOR[def.rarity], 'center', 800);
+    });
   }
 }
 
@@ -512,33 +732,53 @@ function drawTryout(u: number, ox: number, oy: number, w: number) {
   ctx.fillStyle = 'rgba(6, 8, 20, 0.6)';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   text('스킬 켜고 끄기 (해 보기용 · 판은 멈춰 있음)', ox + w / 2, oy + 62 * u, 14 * u, '#ffe9a8', 'center', 800);
+  const cells = tryCells();
+  const fork = cells.length === 6;
   const cw = 236 * u;
-  const rh = 46 * u;
+  // proto-0.19: six rows a line with the new fork, so each is lower
+  const rh = (fork ? 31 : 46) * u;
   const gap = 14 * u;
   const x0 = ox + w / 2 - (cw * 2 + gap) / 2;
-  const y0 = oy + 80 * u;
+  const y0 = oy + 74 * u;
+  const keyNames = fork ? ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '-', '='] : ['1', '2', '3', '4', '5', '6', '7', '8'];
   sim.keySkills!.forEach((skill, slot) => {
     const x = x0 + slot * (cw + gap);
-    const cells = sim.keyCellsOf(slot);
-    panel(x, y0, cw, 24 * u + rh * 4);
-    text(`${skill.key} ${skill.name}`, x + 10 * u, y0 + 13 * u, 11 * u, '#bff4ff', 'left', 800);
-    TRY_CELLS.forEach((cell, r) => {
-      const d = cell === 'open' ? { name: '열기', desc: skill.desc } : cell === 'change' ? cells?.change : cells?.ends[cell];
+    const kc = sim.keyCellsOf(slot);
+    const forks = sim.keyForksOf(slot);
+    panel(x, y0, cw, 22 * u + rh * cells.length);
+    text(`${skill.key} ${skill.name}`, x + 10 * u, y0 + 12 * u, 11 * u, '#bff4ff', 'left', 800);
+    cells.forEach((cell, r) => {
+      const d = cell === 'open' ? { name: '열기', desc: skill.desc } : cell === 'change' ? kc?.change : cell === 'f0' ? forks?.[0] : cell === 'f1' ? forks?.[1] : kc?.ends[cell];
       if (!d) return;
-      const on = cell === 'open' ? sim.keyOpen[slot] : cell === 'change' ? sim.keyChange[slot] : sim.keyEnd[slot] === cell;
-      const ry = y0 + 24 * u + r * rh;
-      const kind = cell === 'open' ? '' : cell === 'change' ? '바꾸는 칸 · ' : cell === 0 ? '끝 칸 퍼뜨리기 · ' : '끝 칸 모으기 · ';
+      const on = cell === 'open' ? sim.keyOpen[slot] : cell === 'change' ? sim.keyChange[slot] : cell === 'f0' ? sim.keyFork[slot] === 0 : cell === 'f1' ? sim.keyFork[slot] === 1 : sim.keyEnd[slot] === cell;
+      const ry = y0 + 22 * u + r * rh;
+      const kind = cell === 'open' ? '' : cell === 'change' ? '바꾸는 칸 · ' : cell === 'f0' ? '새 갈림 잇기 · ' : cell === 'f1' ? '새 갈림 몰아치기 · ' : cell === 0 ? '끝 칸 퍼뜨리기 · ' : '끝 칸 모으기 · ';
       ctx.strokeStyle = on ? 'rgba(159, 240, 176, 0.8)' : 'rgba(111, 122, 153, 0.5)';
       ctx.lineWidth = 1;
       ctx.strokeRect(x + 6 * u, ry + 2 * u, cw - 12 * u, rh - 4 * u);
       tryRects.push({ x: x + 6 * u, y: ry + 2 * u, w: cw - 12 * u, h: rh - 4 * u, slot, cell });
-      text(`[${slot * 4 + r + 1}] ${kind}${d.name}`, x + 12 * u, ry + 11 * u, 9 * u, on ? '#9ff0b0' : '#dfe6f6', 'left', 800);
-      text(on ? '● 켬' : '○ 끔', x + cw - 12 * u, ry + 11 * u, 9 * u, on ? '#9ff0b0' : '#8d99b8', 'right', 800);
-      wrap(d.desc, cw - 30 * u, 7 * u).slice(0, 3).forEach((line, j) => text(line, x + 16 * u, ry + (22 + j * 8) * u, 7 * u, on ? '#cbd6ee' : '#7f8aa8', 'left', 500));
+      text(`[${keyNames[slot * cells.length + r]}] ${kind}${d.name}`, x + 12 * u, ry + 10 * u, 8.5 * u, on ? '#9ff0b0' : '#dfe6f6', 'left', 800);
+      text(on ? '● 켬' : '○ 끔', x + cw - 12 * u, ry + 10 * u, 8.5 * u, on ? '#9ff0b0' : '#8d99b8', 'right', 800);
+      wrap(d.desc, cw - 30 * u, 6.5 * u).slice(0, fork ? 2 : 3).forEach((line, j) => text(line, x + 16 * u, ry + (19 + j * 7.5) * u, 6.5 * u, on ? '#cbd6ee' : '#7f8aa8', 'left', 500));
     });
   });
-  text('숫자나 클릭으로 켜고 끔 · 켜면 앞 칸도 켜지고 바로 쓸 수 있음 · 끄면 뒤 칸도 꺼짐 · 끝 칸은 둘 중 하나', ox + w / 2, oy + 300 * u, 8.5 * u, '#9aa6c4', 'center', 500);
-  text(`T나 Esc: 닫고 계속 · G 무적 ${sim.god ? '켜짐' : '꺼짐'} · 이 판은 기록에 해 보기로 남음`, ox + w / 2, oy + 314 * u, 8.5 * u, '#9aa6c4', 'center', 500);
+  const by = y0 + 22 * u + rh * cells.length + 8 * u;
+  // proto-0.19: a rune draw of a chosen rarity at once
+  if (sim.runesOn) {
+    const bw = 96 * u;
+    const bx0 = ox + w / 2 - (bw * 3 + 16 * u) / 2;
+    (['common', 'rare', 'legend'] as RuneRarity[]).forEach((r, i) => {
+      const x = bx0 + i * (bw + 8 * u);
+      ctx.strokeStyle = RARITY_COLOR[r];
+      ctx.lineWidth = 1;
+      ctx.strokeRect(x, by, bw, 16 * u);
+      tryRuneRects.push({ x, y: by, w: bw, h: 16 * u, rarity: r });
+      text(`[${['Z', 'X', 'C'][i]}] 룬 얻기 · ${RARITY_NAME[r]}`, x + bw / 2, by + 8 * u, 8 * u, RARITY_COLOR[r], 'center', 800);
+    });
+  }
+  const ty = sim.runesOn ? by + 26 * u : by + 4 * u;
+  text('숫자나 클릭으로 켜고 끔 · 켜면 앞 칸도 켜지고 바로 쓸 수 있음 · 끄면 뒤 칸도 꺼짐 · 갈림과 끝 칸은 둘 중 하나', ox + w / 2, ty, 8 * u, '#9aa6c4', 'center', 500);
+  text(`T나 Esc: 닫고 계속 · G 무적 ${sim.god ? '켜짐' : '꺼짐'} · 이 판은 기록에 해 보기로 남음`, ox + w / 2, ty + 12 * u, 8 * u, '#9aa6c4', 'center', 500);
 }
 
 function drawLevelUp(u: number, ox: number, oy: number, w: number) {
@@ -653,7 +893,8 @@ function drawGrow(u: number, ox: number, oy: number, w: number) {
   const sw = 150 * u;
   const bw = 150 * u;
   const kcw = 196 * u;
-  const ch = 210 * u;
+  // proto-0.19: a warrior line has one more row (the new fork)
+  const ch = (sim.runesOn ? 226 : 210) * u;
   const gap = 10 * u;
   const x0 = ox + w / 2 - (sw + bw + kcw + gap * 2) / 2;
   const y = oy + 80 * u;
@@ -678,6 +919,30 @@ function drawGrow(u: number, ox: number, oy: number, w: number) {
   panel(bx, y, bw, ch);
   const picked = sim.basicPick;
   const canSkill = sim.skillPoints > 0;
+  // proto-0.19: a warrior run grows its basic attack by technique runes instead
+  if (sim.runesOn) {
+    text('기본 공격 · 기술 룬', bx + 10 * u, y + 14 * u, 11 * u, '#bff4ff', 'left', 800);
+    text(`${sim.runeSlots.length}/${CFG.runes.slots}칸`, bx + bw - 10 * u, y + 14 * u, 8 * u, '#9aa6c4', 'right', 700);
+    for (let i = 0; i < CFG.runes.slots; i++) {
+      const r = sim.runeSlots[i];
+      const d = r ? runeDef(r.id) : null;
+      const ry = y + (28 + i * 50) * u;
+      ctx.strokeStyle = d ? RARITY_COLOR[d.rarity] : 'rgba(111, 122, 153, 0.5)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(bx + 6 * u, ry, bw - 12 * u, 44 * u);
+      if (!d) {
+        text('빈 칸', bx + 12 * u, ry + 11 * u, 9 * u, '#6f7a99', 'left', 700);
+        continue;
+      }
+      text(`${d.name}${r!.level > 1 ? ` · 단계 ${r!.level}` : ''}`, bx + 12 * u, ry + 11 * u, 9.5 * u, RARITY_COLOR[d.rarity], 'left', 800);
+      text(RARITY_NAME[d.rarity], bx + bw - 12 * u, ry + 11 * u, 7.5 * u, RARITY_COLOR[d.rarity], 'right', 700);
+      wrap(d.desc, bw - 28 * u, 7 * u).slice(0, 2).forEach((line, j) => text(line, bx + 16 * u, ry + (24 + j * 8.5) * u, 7 * u, '#cbd6ee', 'left', 500));
+    }
+    wrap('정예와 보스가 떨어뜨립니다. 주우면 둘 중 하나를 붙이고, 칸이 차면 하나를 뺍니다', bw - 20 * u, 7 * u).forEach((line, j) => text(line, bx + 10 * u, y + (184 + j * 9) * u, 7 * u, '#9aa6c4', 'left', 500));
+    drawKeyColumn(u, bx + bw + gap, y, kcw, ch, canSkill);
+    text('숫자나 클릭으로 스킬 칸(6/7 우클릭 갈림, 8/9 Q 갈림) · Z X C나 클릭으로 능력치 · 칸마다 찍을 수 있는 레벨이 있음 · 갈림은 하나를 찍으면 나머지가 닫힘', ox + w / 2, oy + 313 * u, 8 * u, '#9aa6c4', 'center', 500);
+    return;
+  }
   // proto-0.18: the fork opens from its level
   const basicOpen = sim.level >= CFG.growGates.basic;
   text('기본 공격 갈림', bx + 10 * u, y + 14 * u, 11 * u, '#bff4ff', 'left', 800);
@@ -705,7 +970,8 @@ function drawGrow(u: number, ox: number, oy: number, w: number) {
 /** the key skill column (proto-0.9, cells proto-0.13): drawn on the old tree screen and (proto-0.17) the growth window */
 function drawKeyColumn(u: number, kx: number, y: number, kcw: number, ch: number, pickable: boolean) {
   // proto-0.9: the key skills: right mouse from the first point, Q once enough points are in the tree.
-  // proto-0.13: under each, its change cell and its two end cells side by side (one of the two)
+  // proto-0.13: under each, its change cell and its two end cells side by side (one of the two).
+  // proto-0.19: a warrior line has the new fork (잇기, 몰아치기) between the change cell and the ends
   const half = (ch - 6 * u) / 2;
   sim.keySkills!.forEach((skill, slot) => {
     const ky = y + slot * (half + 6 * u);
@@ -713,45 +979,58 @@ function drawKeyColumn(u: number, kx: number, y: number, kcw: number, ch: number
     const locked = sim.keyLocked(slot);
     const next = sim.keyNext(slot);
     const cells = sim.keyCellsOf(slot);
+    const forks = sim.keyForksOf(slot);
     panel(kx, ky, kcw, half);
     // proto-0.18: in a run with a weapon each cell has a level from which it can be taken
-    const G = sim.grows ? CFG.growGates.key[slot] : null;
+    const G = sim.grows ? sim.keyGates(slot) : null;
+    const gEnd = G ? G[G.length - 1] : 0;
     const lv = (n: number) => sim.level >= n;
-    if (pickable && ((next === 'open' && !locked) || (next === 'change' && (!G || lv(G[1]))))) cardRects.push({ x: kx, y: ky, w: kcw, h: half * 0.55, kind: KEY_PICKS[slot] });
+    if (pickable && ((next === 'open' && !locked) || (next === 'change' && (!G || lv(G[1]))))) cardRects.push({ x: kx, y: ky, w: kcw, h: 24 * u, kind: KEY_PICKS[slot] });
     text(`[${4 + slot}] ${skill.key} ${skill.name}`, kx + 8 * u, ky + 12 * u, 10 * u, open ? '#9ff0b0' : locked ? '#8d99b8' : '#ffd9a0', 'left', 800);
     const state = open ? '● 열림' : locked ? (G ? `○ Lv ${G[0]}부터` : `○ ${sim.treePoints}/${CFG.keySkills.unlockPoints}칸 뒤 열림`) : '▶ 찍으면 열림';
     text(state, kx + kcw - 8 * u, ky + 12 * u, 7.5 * u, open ? '#9ff0b0' : locked ? '#6f7a99' : '#ffe9a8', 'right', 700);
-    if (!open) {
+    if (!open && !forks) {
       wrap(skill.desc, kcw - 16 * u, 7.5 * u).slice(0, 2).forEach((line, j) => text(line, kx + 8 * u, ky + (25 + j * 9.5) * u, 7.5 * u, locked ? '#6f7a99' : '#cbd6ee', 'left', 500));
     }
     if (!cells) return;
     // the change cell
-    const cy = ky + (open ? 27 : 47) * u;
+    const cy = ky + (forks ? 25 : open ? 27 : 47) * u;
     const cDone = sim.keyChange[slot];
     const cNext = next === 'change' && (!G || lv(G[1]));
     const cMark = cDone ? '●' : cNext ? '▶' : '○';
     const cColor = cDone ? '#9ff0b0' : cNext ? '#ffe9a8' : '#6f7a99';
     text(`${cMark} ${cells.change.name}${cNext ? ` [${4 + slot}]` : ''}${G && !cDone && !lv(G[1]) ? ` · Lv ${G[1]}부터` : ''}`, kx + 8 * u, cy, 8.5 * u, cColor, 'left', 800);
-    if (open) wrap(cells.change.desc, kcw - 24 * u, 7 * u).slice(0, 2).forEach((line, j) => text(line, kx + 16 * u, cy + (10 + j * 8.5) * u, 7 * u, cDone || cNext ? '#cbd6ee' : '#6f7a99', 'left', 500));
-    // the two end cells: 퍼뜨리기 and 모으기, one of the two
-    const ew = (kcw - 22 * u) / 2;
-    const ey = ky + (open ? 55 : 58) * u;
-    const eh = half - (ey - ky) - 4 * u;
-    cells.ends.forEach((d, e) => {
-      const ex = kx + 8 * u + e * (ew + 6 * u);
-      const taken = sim.keyEnd[slot] === e;
-      const closed = sim.keyEnd[slot] >= 0 && !taken;
-      const pick = next === 'end' && pickable && (!G || lv(G[2]));
-      ctx.strokeStyle = taken ? 'rgba(159, 240, 176, 0.8)' : pick ? 'rgba(255, 233, 168, 0.8)' : 'rgba(111, 122, 153, 0.5)';
-      ctx.lineWidth = 1;
-      ctx.strokeRect(ex, ey, ew, eh);
-      if (pick) cardRects.push({ x: ex, y: ey, w: ew, h: eh, kind: END_PICKS[slot * 2 + e] });
-      const mark = taken ? '●' : closed ? '✕' : pick ? '▶' : '○';
-      const color = taken ? '#9ff0b0' : pick ? '#ffe9a8' : '#6f7a99';
-      text(`${mark} ${pick ? `[${6 + slot * 2 + e}] ` : ''}${d.name}`, ex + 4 * u, ey + 9 * u, 7.5 * u, color, 'left', 800);
-      text(`${e === 0 ? '퍼뜨리기' : '모으기'}${closed ? ' · 닫힘' : G && !taken && !lv(G[2]) ? ` · Lv ${G[2]}부터` : ''}`, ex + 4 * u, ey + 17.5 * u, 6.5 * u, closed ? '#555e7a' : '#9aa6c4', 'left', 600);
-      if (open) wrap(d.desc, ew - 8 * u, 6.5 * u).slice(0, 3).forEach((line, j) => text(line, ex + 4 * u, ey + (25.5 + j * 7) * u, 6.5 * u, closed ? '#555e7a' : taken || pick ? '#cbd6ee' : '#7f8aa8', 'left', 500));
-    });
+    if (open || forks) wrap(cells.change.desc, kcw - 24 * u, 7 * u).slice(0, forks ? 1 : 2).forEach((line, j) => text(line, kx + 16 * u, cy + (10 + j * 8.5) * u, 7 * u, cDone || cNext ? '#cbd6ee' : '#6f7a99', 'left', 500));
+    // a pair row: the new fork (warrior) or the end cells, one of the two
+    const pair = (defs: readonly { name: string; desc: string }[], ry: number, rh: number, taken: number, isNext: boolean, gate: number, tags: [string, string], picks: readonly Pick[], firstKey: number) => {
+      const ew = (kcw - 22 * u) / 2;
+      defs.forEach((d, e) => {
+        const ex = kx + 8 * u + e * (ew + 6 * u);
+        const got = taken === e;
+        const closed = taken >= 0 && !got;
+        const pick = isNext && pickable && (!G || lv(gate));
+        ctx.strokeStyle = got ? 'rgba(159, 240, 176, 0.8)' : pick ? 'rgba(255, 233, 168, 0.8)' : 'rgba(111, 122, 153, 0.5)';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(ex, ry, ew, rh);
+        if (pick) cardRects.push({ x: ex, y: ry, w: ew, h: rh, kind: picks[slot * 2 + e] });
+        const mark = got ? '●' : closed ? '✕' : pick ? '▶' : '○';
+        const color = got ? '#9ff0b0' : pick ? '#ffe9a8' : '#6f7a99';
+        text(`${mark} ${pick ? `[${firstKey + slot * 2 + e}] ` : ''}${d.name}`, ex + 4 * u, ry + 8.5 * u, 7.5 * u, color, 'left', 800);
+        text(`${tags[e]}${closed ? ' · 닫힘' : G && !got && !lv(gate) ? ` · Lv ${gate}부터` : ''}`, ex + 4 * u, ry + 16.5 * u, 6.5 * u, closed ? '#555e7a' : '#9aa6c4', 'left', 600);
+        const lines = Math.max(0, Math.floor((rh - 21 * u) / (7 * u)));
+        if (open || forks) wrap(d.desc, ew - 8 * u, 6.5 * u).slice(0, lines).forEach((line, j) => text(line, ex + 4 * u, ry + (24 + j * 7) * u, 6.5 * u, closed ? '#555e7a' : got || pick ? '#cbd6ee' : '#7f8aa8', 'left', 500));
+      });
+    };
+    if (forks) {
+      const fy = ky + 42 * u;
+      const fh = 30 * u;
+      pair(forks, fy, fh, sim.keyFork[slot], next === 'fork', G ? G[2] : 0, ['잇기', '몰아치기'], FORK_PICKS, 6);
+      const ey = fy + fh + 3 * u;
+      pair(cells.ends, ey, half - (ey - ky) - 3 * u, sim.keyEnd[slot], next === 'end', gEnd, ['퍼뜨리기', '모으기'], END_PICKS, 6);
+    } else {
+      const ey = ky + (open ? 55 : 58) * u;
+      pair(cells.ends, ey, half - (ey - ky) - 4 * u, sim.keyEnd[slot], next === 'end', gEnd, ['퍼뜨리기', '모으기'], END_PICKS, 6);
+    }
   });
 }
 

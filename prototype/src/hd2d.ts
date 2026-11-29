@@ -11,6 +11,7 @@ import { hash2, Rng } from './rng';
 import { BurstTone, easeOutCubic, Sim } from './sim';
 import { BURST_TONES, burstRing, markerOpts, ringTint, slashCore, slashFloor, slashLight, slashLit, slashMarker, statusTint, tinted, zapLine } from './slashdraw';
 import { keyFloor, keyLight, keyMarkers } from './keydraw';
+import { runeBodies, runePillar } from './runedraw';
 import { boltLight, boltMarker, boostMark } from './boltdraw';
 import { buildSprites, Sprite, Sprites } from './sprites';
 
@@ -531,7 +532,8 @@ export class Hd2dRenderer {
         f.fill();
       }
     });
-    for (const e of sim.enemies) if (inView(e.x, e.y)) shadow(e.x, e.y, 6);
+    for (const e of sim.enemies) if (inView(e.x, e.y)) shadow(e.x, e.y, e.elite ? 6 * CFG.elite.scale : 6);
+    // proto-0.19: technique runes lie on the floor; their glow is on the glow decal and an upright sprite
     shadow(p.x, p.y, 6 - p.z * 0.08);
     // range indicator: the real hit radius, brighter while light gathers
     const charge = sim.charge;
@@ -562,6 +564,7 @@ export class Hd2dRenderer {
     keyMarkers(f, sim, 1.2);
     boostMark(f, sim);
     f.setLineDash([]);
+    runeBodies(f, sim, this.time, 0);
     f.setTransform(1, 0, 0, 1, 0, 0);
     f.drawImage(this.frameMask, 0, 0);
     tex.needsUpdate = true;
@@ -757,8 +760,10 @@ export class Hd2dRenderer {
       // proto-0.7: frozen, burning or knocked-down enemies are tinted
       const tint = e.flash > 0 ? null : statusTint(e);
       const img = e.flash > 0 ? fr.white : flip ? fr.flip : fr.img;
-      put(tint ? tinted(img, tint) : img, fr.w, fr.h, e.x, 0, e.y);
-      if (this.readabilityPass && e.flash <= 0 && Math.hypot(e.x - p.x, e.y - p.y) <= near) putOver(flip ? fr.flip : fr.img, fr.w, fr.h, e.x, 0, e.y, 0.6);
+      // proto-0.19: an elite is drawn bigger
+      const k = e.elite ? CFG.elite.scale : 1;
+      put(tint ? tinted(img, tint) : img, fr.w * k, fr.h * k, e.x, 0, e.y);
+      if (this.readabilityPass && e.flash <= 0 && Math.hypot(e.x - p.x, e.y - p.y) <= near) putOver(flip ? fr.flip : fr.img, fr.w * k, fr.h * k, e.x, 0, e.y, 0.6);
     }
     const blink = p.iframe > 0 && Math.floor(this.time * 20) % 2 === 0;
     if (!blink) {
@@ -818,6 +823,15 @@ export class Hd2dRenderer {
       else if (bu.kind === 'shock') put(this.glowTex, bu.x, 3, bu.y, 28, 28, '#ffffff', 0.8 * a);
       else if (bu.kind === 'burst') put(this.glowTex, bu.x, 3, bu.y, 22, 22, BURST_TONES[bu.tone ?? 'fire'].glow, 0.8 * a);
       else if (bu.kind === 'teleport') put(this.glowTex, bu.x, 20, bu.y, 3 + 6 * a, 40, '#aaf5ff', 0.8 * a);
+    }
+    // proto-0.19: each rune's halo and, as it drops, an upright light pillar in its rarity colour
+    for (const g of sim.groundRunes) {
+      const c = CFG.runes.color[g.rarity];
+      const k = 0.5 + 0.5 * Math.sin(this.time * 4 + g.id);
+      const r = (g.rarity === 'legend' ? 30 : g.rarity === 'rare' ? 24 : 18) * (0.85 + 0.25 * k);
+      put(this.glowTex, g.x, 4, g.y, r, r, c, 0.5 + 0.35 * k);
+      const P = runePillar(sim, g);
+      if (P) put(this.glowTex, g.x, P.h / 2, g.y, P.w * 2, P.h, c, 0.9 * P.a);
     }
     for (let i = n; i < this.glows.length; i++) this.glows[i].visible = false;
   }

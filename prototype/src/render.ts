@@ -1,6 +1,7 @@
 import { CFG } from './config';
 import { hash2, Rng } from './rng';
 import { BurstTone, easeOutCubic, Sim } from './sim';
+import { runeBodies, runeLights } from './runedraw';
 import { burstRing, markerOpts, ringTint, slashFloor, slashLight, slashMarker, statusTint, tinted, zapLine } from './slashdraw';
 import { keyFloor, keyLight, keyMarkers } from './keydraw';
 import { boltLight, boltMarker, boostMark } from './boltdraw';
@@ -194,13 +195,15 @@ export class Renderer {
     this.bursts = this.bursts.filter((b) => b.age < b.max);
   }
 
-  private drawSprite(ctx: CanvasRenderingContext2D, s: Sprite, x: number, y: number, opts: { flip?: boolean; white?: boolean; outline?: boolean; tint?: string | null } = {}) {
-    const dx = Math.round(x - s.w / 2);
-    const dy = Math.round(y - s.h + 1);
+  private drawSprite(ctx: CanvasRenderingContext2D, s: Sprite, x: number, y: number, opts: { flip?: boolean; white?: boolean; outline?: boolean; tint?: string | null; scale?: number } = {}) {
+    // proto-0.19: an elite is drawn bigger (anchored at its feet)
+    const k = opts.scale ?? 1;
+    const dx = Math.round(x - (s.w * k) / 2);
+    const dy = Math.round(y - s.h * k + 1);
     if (opts.outline) ctx.drawImage(s.outline, dx - 1, dy - 1);
     const img = opts.white ? s.white : opts.flip ? s.flip : s.img;
     // proto-0.7: frozen, burning or knocked-down enemies are tinted
-    ctx.drawImage(opts.tint && !opts.white ? tinted(img, opts.tint) : img, dx, dy);
+    ctx.drawImage(opts.tint && !opts.white ? tinted(img, opts.tint) : img, dx, dy, Math.round(s.w * k), Math.round(s.h * k));
   }
 
   private shadow(ctx: CanvasRenderingContext2D, x: number, y: number, rx: number) {
@@ -356,6 +359,8 @@ export class Renderer {
       const bob = Math.sin(this.time * 5 + g.id) * 1;
       this.drawSprite(s, this.sp.gem, g.x, g.y + bob);
     }
+    // proto-0.19: technique runes on the ground
+    runeBodies(s, sim, this.time);
 
     // ---- bodies, y-sorted
     const bodies: { y: number; draw: () => void }[] = [];
@@ -365,9 +370,9 @@ export class Renderer {
       bodies.push({
         y: e.y,
         draw: () => {
-          this.shadow(s, e.x, e.y, 6);
+          this.shadow(s, e.x, e.y, e.elite ? 6 * CFG.elite.scale : 6);
           const frame = Math.floor(e.phase * 4) % 2 ? this.sp.enemyB : this.sp.enemyA;
-          this.drawSprite(s, frame, e.x, e.y, { white: e.flash > 0, flip: e.x > p.x, tint: statusTint(e) });
+          this.drawSprite(s, frame, e.x, e.y, { white: e.flash > 0, flip: e.x > p.x, tint: statusTint(e), scale: e.elite ? CFG.elite.scale : 1 });
         },
       });
     }
@@ -418,6 +423,8 @@ export class Renderer {
       l.stroke();
     }
     for (const c of sim.casts) keyLight(l, c);
+    // proto-0.19: the runes' glow and drop pillars
+    runeLights(l, sim, this.time);
     for (const b of sim.bolts) boltLight(l, b);
     for (const bu of this.bursts) {
       const a = 1 - bu.age / bu.max;
@@ -504,7 +511,7 @@ export class Renderer {
         if (e.flash > 0) continue;
         if (Math.hypot(e.x - p.x, e.y - p.y) > near) continue;
         const frame = Math.floor(e.phase * 4) % 2 ? this.sp.enemyB : this.sp.enemyA;
-        this.drawSprite(s, frame, e.x, e.y, { flip: e.x > p.x, tint: statusTint(e) });
+        this.drawSprite(s, frame, e.x, e.y, { flip: e.x > p.x, tint: statusTint(e), scale: e.elite ? CFG.elite.scale : 1 });
       }
       s.globalAlpha = 1;
       if (!blink) this.drawSprite(s, sim.cls === 'warrior' ? this.sp.warrior : this.sp.player, p.x, p.y - p.z, { flip: p.fx < 0, outline: true });
