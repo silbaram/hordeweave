@@ -3,7 +3,7 @@
  * (the brief in design/concepts.json is the source of the test criteria, not this file).
  * Distances are world pixels; the view is 640x360 world pixels.
  */
-export const BUILD = 'proto-0.20';
+export const BUILD = 'proto-0.21';
 
 /** proto-0.13: one change or end cell of a key skill (CFG.keySkills.cells); each cell uses some of the numbers */
 export interface KeyCellDef {
@@ -143,7 +143,8 @@ export const CFG = {
    * and an `xp` gem. Knockback on them is `knockScale` of normal. `scale` is how much bigger they are drawn. All
    * assumptions (the MVP has two or three per normal stage; this prototype is one 3-minute stage)
    */
-  elite: { times: [25, 55, 85, 115, 150], hp: 110, hpPerMinute: 40, radius: 10, speed: 36, contactDamage: 14, knockScale: 0.3, xp: 8, scale: 1.7 },
+  // proto-0.21 (사용자 2026-11-29 "정예는 좀 더 세도 될 것 같아"): back to the first values of proto-0.19 (was hp 110, contactDamage 14)
+  elite: { times: [25, 55, 85, 115, 150], hp: 160, hpPerMinute: 40, radius: 10, speed: 36, contactDamage: 16, knockScale: 0.3, xp: 8, scale: 1.7 },
   /**
    * proto-0.19 technique runes (벌 다 룬 칸 셋, 사용자 결정 2026-11-29 "다로 진행 해보자 룬이 떨어지면 빛나게해", "이대로"). An elite drops one
    * where it falls; its rarity is rolled then by `odds` (no pity: law 18 "무조건 랜덤"). It glows in its rarity colour
