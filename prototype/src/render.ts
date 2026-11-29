@@ -1,7 +1,7 @@
 import { CFG } from './config';
 import { hash2, Rng } from './rng';
 import { BurstTone, easeOutCubic, Sim } from './sim';
-import { runeBodies, runeLights } from './runedraw';
+import { runeBodies, runeLights, thrownAxes } from './runedraw';
 import { burstRing, markerOpts, ringTint, slashFloor, slashLight, slashMarker, statusTint, tinted, zapLine } from './slashdraw';
 import { keyFloor, keyLight, keyMarkers } from './keydraw';
 import { boltLight, boltMarker, boostMark } from './boltdraw';
@@ -361,6 +361,7 @@ export class Renderer {
     }
     // proto-0.19: technique runes on the ground
     runeBodies(s, sim, this.time);
+    thrownAxes(s, sim);
 
     // ---- bodies, y-sorted
     const bodies: { y: number; draw: () => void }[] = [];

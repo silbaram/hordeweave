@@ -3,7 +3,7 @@
  * (the brief in design/concepts.json is the source of the test criteria, not this file).
  * Distances are world pixels; the view is 640x360 world pixels.
  */
-export const BUILD = 'proto-0.19';
+export const BUILD = 'proto-0.20';
 
 /** proto-0.13: one change or end cell of a key skill (CFG.keySkills.cells); each cell uses some of the numbers */
 export interface KeyCellDef {
@@ -181,7 +181,9 @@ export const CFG = {
         { id: 'axe_bump', name: '부딪쳐 쓰러뜨림', desc: '쓰러진 적이 조금 밀려나 닿은 적도 쓰러진다', rarity: 'common' },
         { id: 'axe_armor', name: '깨진 갑옷', desc: '맞은 적이 잠깐 더 다친다', rarity: 'common' },
         { id: 'axe_split', name: '갈라 찍기', desc: '찍은 줄이 양옆으로 갈라진다', rarity: 'rare' },
-        { id: 'axe_crush', name: '내리찍어 부수기', desc: '쓰러진 적을 찍으면 크게 다친다', rarity: 'rare' },
+        // proto-0.20 (사용자 2026-11-29 "이거를 도끼 투척으로 바꾸면 안되?", 결정 "1 가끔 던지기", skills.md 정할 것 '도끼 투척'):
+        // replaces axe_crush (내리찍어 부수기), which did the quake's job (a downed enemy takes much more, law 9)
+        { id: 'axe_throw', name: '도끼 투척', desc: '세 번 찍을 때마다 도끼 하나를 마우스 쪽으로 던진다. 줄 위 적을 오래 쓰러뜨리고 손으로 돌아온다', rarity: 'rare' },
         { id: 'axe_double', name: '두 번 찍기', desc: '짧게 한 번 더 찍는다', rarity: 'rare' },
         { id: 'axe_drag', name: '끌어 쓰러뜨리기', desc: '찍은 줄 둘레의 적이 줄 쪽으로 끌려와 함께 쓰러진다. 찍기가 조금 느려진다', rarity: 'legend' },
       ],
@@ -199,6 +201,13 @@ export const CFG = {
     values: {
       /** a short thrust along the facing as the sweep ends, from `start` x the reach to the reach + `reach` */
       sword_tip: { start: 0.5, reach: 22, width: 10, damageScale: 0.5 },
+      /**
+       * proto-0.20 axe_throw: every `every`-th chop also throws an axe along the facing. It flies `reachScale` x the chop's
+       * length at `speed` px/s, then comes back to the warrior's hand at the same speed. Each way it hits an enemy on its
+       * path once (touch radius `size`) for damageScale of a chop, knocks it down for `stun` s and pushes it `knockback`.
+       * Weak and far, it knocks down where the chop does not reach (law 13: the quake and axe_bump use downed enemies)
+       */
+      axe_throw: { every: 3, reachScale: 2.6, speed: 300, size: 9, damageScale: 0.35, stun: 1.4, knockback: 40 },
       /** hit enemies walk at speedScale for `slow` seconds */
       sword_nick: { slow: 1.5, speedScale: 0.55 },
       /** hit enemies lose perSecond x the attack's damage each second for `time` seconds */

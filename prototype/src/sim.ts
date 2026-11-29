@@ -295,6 +295,25 @@ export interface Bolt {
 /** proto-0.13: a bolt from somewhere else than the mage (drain_split) or bigger (drain_store) */
 interface BoltOpts { x?: number; y?: number; dx?: number; dy?: number; reach?: number; sizeScale?: number; burstScale?: number; child?: boolean; skip?: Iterable<number> }
 
+/** proto-0.20 axe_throw: a thrown axe going out along (dx, dy) from (x, y), then back to the warrior */
+export interface ThrownAxe {
+  id: number;
+  x: number;
+  y: number;
+  dx: number;
+  dy: number;
+  reach: number;
+  /** distance flown out so far */
+  dist: number;
+  /** false going out, true coming back */
+  back: boolean;
+  age: number;
+  /** enemies hit on the way out and on the way back (each once per way) */
+  hitOut: Set<number>;
+  hitBack: Set<number>;
+  done: boolean;
+}
+
 /** proto-0.8: the unit directions an axe chop strikes along (the facing, and with axe_split two more) */
 export function chopDirs(pu: Pulse): [number, number][] {
   if (!pu.spread) return [[pu.dx, pu.dy]];
@@ -513,6 +532,10 @@ export class Sim {
   /** proto-0.19: the runes in the basic attack's slots, runes lying on the ground, and the draw waiting for the player */
   runeSlots: RuneSlot[] = [];
   groundRunes: GroundRune[] = [];
+  /** proto-0.20 axe_throw: axes in flight, and chops counted toward the next throw */
+  thrown: ThrownAxe[] = [];
+  private chopCount = 0;
+  private thrownId = 0;
   runeDraw: RuneDraw | null = null;
   /** proto-0.19: each slot's new fork taken (-1 none, 0 잇기, 1 몰아치기) */
   keyFork = [-1, -1];
@@ -1189,6 +1212,10 @@ export class Sim {
           });
         }
         if (this.has('axe_drag')) at(pu.expand, () => this.drag(pu));
+        // proto-0.20 axe_throw: every few chops an axe flies along the facing too (a rare rune, so not in followUps' shapes)
+        if (this.has('axe_throw') && ++this.chopCount % V.axe_throw.every === 0) {
+          this.thrown.push({ id: ++this.thrownId, x: p.x, y: p.y, dx: fx, dy: fy, reach: pu.len * V.axe_throw.reachScale, dist: 0, back: false, age: 0, hitOut: new Set(), hitBack: new Set(), done: false });
+        }
         break;
       case 'spear':
         if (this.has('spear_side')) {
@@ -1217,6 +1244,57 @@ export class Sim {
     this.emit({ kind: 'burst', x: x + dx * to, y: y + dy * to, r: 8, tone: 'warm' });
     this.resolveBursts();
     if (this.enemies.some((e) => e.hp <= 0)) this.enemies = this.enemies.filter((e) => e.hp > 0);
+  }
+
+  /** axe_throw: moves the thrown axes out and back, knocking down what they pass (each enemy once per way) */
+  private updateThrown(dt: number) {
+    const T = CFG.runes.values.axe_throw;
+    const p = this.player;
+    const step = T.speed * dt;
+    let killed = false;
+    for (const a of this.thrown) {
+      a.age += dt;
+      let px: number;
+      let py: number;
+      let hit: Set<number>;
+      if (!a.back) {
+        a.dist = Math.min(a.reach, a.dist + step);
+        px = a.x + a.dx * a.dist;
+        py = a.y + a.dy * a.dist;
+        hit = a.hitOut;
+        if (a.dist >= a.reach) {
+          a.back = true;
+          a.x = px;
+          a.y = py;
+        }
+      } else {
+        // coming back: from where it is toward the warrior's hand, wherever the warrior went
+        const vx = p.x - a.x;
+        const vy = p.y - a.y;
+        const d = Math.hypot(vx, vy);
+        if (d <= step + 4) {
+          a.done = true;
+          continue;
+        }
+        a.x += (vx / d) * step;
+        a.y += (vy / d) * step;
+        px = a.x;
+        py = a.y;
+        hit = a.hitBack;
+      }
+      for (const e of this.enemies) {
+        if (e.hp <= 0 || hit.has(e.id)) continue;
+        const er = e.r ?? CFG.enemy.radius;
+        if (Math.hypot(e.x - px, e.y - py) > T.size + er + step / 2) continue;
+        hit.add(e.id);
+        const dead = this.damageEnemy(e, px, py, this.ring.damage * this.runeScale * CFG.branches.axe.damageScale * T.damageScale, T.knockback);
+        if (dead) killed = true;
+        else e.stun = Math.max(e.stun, T.stun);
+      }
+    }
+    this.thrown = this.thrown.filter((a) => !a.done);
+    this.resolveBursts();
+    if (killed) this.enemies = this.enemies.filter((e) => e.hp > 0);
   }
 
   /** axe_drag: as the chop lands, enemies beside its line are pulled toward it and knocked down */
@@ -1492,6 +1570,7 @@ export class Sim {
       }
     }
     if (this.bolts.length > 0) this.updateBolts(dt);
+    if (this.thrown.length > 0) this.updateThrown(dt);
     const er0 = CFG.enemy.radius;
     for (const pu of this.pulses) {
       pu.age += dt;

@@ -77,3 +77,49 @@ export function runePillar(sim: Sim, g: GroundRune): { h: number; w: number; a: 
   if (age < 0 || age > P.time) return null;
   return { h: P.height * (0.6 + 0.4 * Math.min(1, age / 0.12)), w: g.rarity === 'legend' ? 9 : g.rarity === 'rare' ? 6 : 4, a: 1 - age / P.time };
 }
+
+/**
+ * proto-0.20 axe_throw: a thrown axe spinning in flight, with a short streak behind it (scene layer / floor decal).
+ * Drawn only while it flies; what it hits shows by the hit flash and the knockdown tint as for a chop (law 4)
+ */
+export function thrownAxes(ctx: CanvasRenderingContext2D, sim: Sim) {
+  for (const a of sim.thrown) {
+    const x = a.back ? a.x : a.x + a.dx * a.dist;
+    const y = a.back ? a.y : a.y + a.dy * a.dist;
+    const spin = a.age * 20;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(1.5, 1.5);
+    ctx.globalAlpha = 0.45;
+    ctx.strokeStyle = '#ffd9a0';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(0, 0, 7, spin - 1.4, spin);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+    ctx.rotate(spin);
+    ctx.fillStyle = 'rgba(10, 12, 26, 0.9)';
+    ctx.fillRect(-6, -1.5, 12, 3);
+    ctx.fillStyle = '#8a5a32';
+    ctx.fillRect(-5.5, -0.75, 11, 1.5);
+    ctx.fillStyle = 'rgba(10, 12, 26, 0.9)';
+    ctx.beginPath();
+    ctx.moveTo(2.5, -1);
+    ctx.lineTo(7, -5.5);
+    ctx.lineTo(8.5, 0);
+    ctx.lineTo(7, 5.5);
+    ctx.lineTo(2.5, 1);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#dfe6f0';
+    ctx.beginPath();
+    ctx.moveTo(3.2, -0.6);
+    ctx.lineTo(6.6, -4.4);
+    ctx.lineTo(7.6, 0);
+    ctx.lineTo(6.6, 4.4);
+    ctx.lineTo(3.2, 0.6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+}
