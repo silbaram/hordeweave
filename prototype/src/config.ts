@@ -3,7 +3,7 @@
  * (the brief in design/concepts.json is the source of the test criteria, not this file).
  * Distances are world pixels; the view is 640x360 world pixels.
  */
-export const BUILD = 'proto-0.22';
+export const BUILD = 'proto-0.23';
 
 /** proto-0.13: one change or end cell of a key skill (CFG.keySkills.cells); each cell uses some of the numbers */
 export interface KeyCellDef {

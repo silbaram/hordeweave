@@ -1205,14 +1205,65 @@ export class Sim {
     }
   }
 
-  /** what the common and legend runes add after an attack (the rare ones are the old follow-ups) */
-  private runeFollowUps(pu: Pulse) {
+  /**
+   * proto-0.23 (사용자 2026-12-01 "응 모든 갈래와 반복에도 붙게 고쳐줘", skills.md 정할 것 '룬 조합'): what follows a basic
+   * attack. `repeats` come from each main pulse (the front one, and sword_both's back one): the second and third chop or
+   * thrust, the sword's third pass, and from the front only sword_both's two sides. `addOns` come from every pulse of the
+   * attack (main, back, sides and repeats) and along every line of a split chop: the thrust at the sweep's end, the wind
+   * band, shards, the drag, the throw, the shaft's side hits, the far hit, the fling and the spear tip. A wind band adds
+   * nothing more. Before proto-0.23 the add-ons came from the front pulse's middle line only.
+   */
+  private attackFollowUps(pu: Pulse, sign: 1 | -1) {
+    this.repeats(pu, sign);
+    this.addOns(pu);
+  }
+
+  private repeats(pu: Pulse, sign: 1 | -1) {
+    const H = CFG.shapes;
+    const M = CFG.runes.maxValues;
+    const p = this.player;
+    const at = (delay: number, fn: () => void) => this.later.push({ t: this.t + delay, fn });
+    const k = pu.dmgScale;
+    // side 0: along the facing at that moment (times sign); 1 / -1: square to it
+    const again = (o: Partial<Pulse>, side = 0) => () => {
+      const [dx, dy] = side === 0 ? [sign * p.fx, sign * p.fy] : [-side * p.fy, side * p.fx];
+      const q = this.makePulse(p.x, p.y, dx, dy, o);
+      this.pulses.push(q);
+      this.addOns(q);
+    };
+    switch (pu.branch) {
+      case 'sword':
+        // proto-0.22 sword_return at its last level: a third pass once the two are done
+        if (this.maxed('sword_return')) at(pu.expand, again({ single: true, expand: CFG.slash.sweep, dmgScale: H.sword_return.damageScale * k }));
+        // proto-0.22 sword_both at its last level: a moment later, the two sides too
+        if (sign === 1 && this.maxed('sword_both')) {
+          const o = { dmgScale: CFG.runes.values.sword_both.damageScale };
+          at(M.sideDelay, again(o, 1));
+          at(M.sideDelay, again(o, -1));
+        }
+        break;
+      case 'axe':
+        if (this.has('axe_double')) at(H.axe_double.delay, again({ dmgScale: H.axe_double.damageScale * k }));
+        // proto-0.22 axe_double at its last level: a third chop
+        if (this.maxed('axe_double')) at(2 * H.axe_double.delay, again({ dmgScale: H.axe_double.damageScale * k }));
+        break;
+      case 'spear':
+        if (this.has('spear_double')) at(H.spear_double.delay, again({ dmgScale: H.spear_double.damageScale * k }));
+        // proto-0.22 spear_double at its last level: a third thrust
+        if (this.maxed('spear_double')) at(2 * H.spear_double.delay, again({ dmgScale: H.spear_double.damageScale * k }));
+        break;
+    }
+  }
+
+  private addOns(pu: Pulse) {
+    if (pu.inner > 0) return;
+    const H = CFG.shapes;
     const V = CFG.runes.values;
     const B = CFG.branches;
+    const M = CFG.runes.maxValues;
     const p = this.player;
     const at = (delay: number, fn: () => void) => this.later.push({ t: this.t + delay, fn });
     const dmg = () => this.ring.damage * this.runeScale;
-    const M = CFG.runes.maxValues;
     const turn = (x: number, y: number, deg: number): [number, number] => {
       const a = (deg * Math.PI) / 180;
       return [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a)];
@@ -1221,6 +1272,14 @@ export class Sim {
     const fy = pu.dy;
     switch (pu.branch) {
       case 'sword':
+        if (this.has('sword_wave')) {
+          const r = pu.radius;
+          const W = H.sword_wave;
+          const band = (inner: number) => () => this.pulses.push(this.makePulse(p.x, p.y, fx, fy, { single: true, expand: W.sweep, inner, radius: inner + W.reach }));
+          at(pu.expand, band(r));
+          // proto-0.22 sword_wave at its last level: a second band just outside the first
+          if (this.maxed('sword_wave')) at(pu.expand + W.sweep, band(r + W.reach));
+        }
         if (this.has('sword_tip')) {
           const T = V.sword_tip;
           // proto-0.22 at its last level: two thrusts fanned apart
@@ -1230,53 +1289,53 @@ export class Sim {
             at(pu.expand, () => this.lineStrike(p.x, p.y, tx, ty, pu.radius * T.start, pu.radius + T.reach, T.width, dmg() * B.sword.damageScale * T.damageScale));
           }
         }
-        // proto-0.22 sword_both at its last level: a moment later, the two sides too
-        if (this.maxed('sword_both')) {
-          const o = { dmgScale: V.sword_both.damageScale };
-          at(M.sideDelay, () => {
-            this.pulses.push(this.makePulse(p.x, p.y, -fy, fx, o));
-            this.pulses.push(this.makePulse(p.x, p.y, fy, -fx, o));
-          });
-        }
         break;
-      case 'axe':
+      case 'axe': {
+        const lines = chopDirs(pu);
         if (this.has('axe_shard')) {
           const S = V.axe_shard;
+          // proto-0.22 at its last level: four shards, the two more farther out
+          const ks = this.maxed('axe_shard') ? [1, -1, 2, -2] : [1, -1];
           at(pu.expand, () => {
-            const ex = pu.x + fx * pu.len;
-            const ey = pu.y + fy * pu.len;
-            // proto-0.22 at its last level: four shards, the two more farther out
-            const ks = this.maxed('axe_shard') ? [1, -1, 2, -2] : [1, -1];
-            for (const k of ks) this.pop(ex - fy * S.side * k, ey + fx * S.side * k, S.radius, dmg() * B.axe.damageScale * S.damageScale, S.knockback, 'warm');
+            for (const [cx, cy] of lines) {
+              const ex = pu.x + cx * pu.len;
+              const ey = pu.y + cy * pu.len;
+              for (const k of ks) this.pop(ex - cy * S.side * k, ey + cx * S.side * k, S.radius, dmg() * B.axe.damageScale * S.damageScale, S.knockback, 'warm');
+            }
           });
         }
         if (this.has('axe_drag')) at(pu.expand, () => this.drag(pu));
-        // proto-0.20 axe_throw: every few chops an axe flies along the facing too (a rare rune, so not in followUps' shapes)
+        // proto-0.20 axe_throw: every few chops (repeats count) an axe flies along each line too
         if (this.has('axe_throw') && ++this.chopCount % V.axe_throw.every === 0) {
-          // proto-0.22 at its last level: two axes fanned apart
+          // proto-0.22 at its last level: two axes fanned apart on each line
           const fan = this.maxed('axe_throw') ? [M.throwFanDeg / 2, -M.throwFanDeg / 2] : [0];
-          for (const deg of fan) {
-            const [tx, ty] = turn(fx, fy, deg);
-            this.thrown.push({ id: ++this.thrownId, x: p.x, y: p.y, dx: tx, dy: ty, reach: pu.len * V.axe_throw.reachScale, dist: 0, back: false, age: 0, hitOut: new Set(), hitBack: new Set(), done: false });
+          for (const [cx, cy] of lines) {
+            for (const deg of fan) {
+              const [tx, ty] = turn(cx, cy, deg);
+              this.thrown.push({ id: ++this.thrownId, x: p.x, y: p.y, dx: tx, dy: ty, reach: pu.len * V.axe_throw.reachScale, dist: 0, back: false, age: 0, hitOut: new Set(), hitBack: new Set(), done: false });
+            }
           }
         }
         break;
+      }
       case 'spear':
+        if (this.has('spear_tip')) {
+          const T = H.spear_tip;
+          const tx = pu.x + fx * pu.len;
+          const ty = pu.y + fy * pu.len;
+          // proto-0.23: the rune levels count here too (before: this.ring.damage only)
+          at(pu.expand, () => this.pop(tx, ty, T.radius, dmg() * T.damageScale, T.knockback, 'warm'));
+        }
         if (this.has('spear_side')) {
           const S = V.spear_side;
-          at(pu.expand, () => {
-            const bx = p.x + fx * S.ahead;
-            const by = p.y + fy * S.ahead;
+          const sides = (ahead: number) => () => {
+            const bx = p.x + fx * ahead;
+            const by = p.y + fy * ahead;
             for (const k of [1, -1]) this.pop(bx - fy * S.side * k, by + fx * S.side * k, S.radius, dmg() * B.spear.damageScale * S.damageScale, S.knockback, 'warm');
-          });
+          };
+          at(pu.expand, sides(S.ahead));
           // proto-0.22 at its last level: the shaft hits a second place farther along
-          if (this.maxed('spear_side')) {
-            at(pu.expand + 0.06, () => {
-              const bx = p.x + fx * M.sideAhead2;
-              const by = p.y + fy * M.sideAhead2;
-              for (const k of [1, -1]) this.pop(bx - fy * S.side * k, by + fx * S.side * k, S.radius, dmg() * B.spear.damageScale * S.damageScale, S.knockback, 'warm');
-            });
-          }
+          if (this.maxed('spear_side')) at(pu.expand + 0.06, sides(M.sideAhead2));
         }
         if (this.has('spear_far')) at(pu.expand + 0.02, () => this.farHit(pu));
         if (this.has('spear_fling')) at(pu.expand + 0.02, () => this.fling(pu));
@@ -1341,7 +1400,12 @@ export class Sim {
         hit.add(e.id);
         const dead = this.damageEnemy(e, px, py, this.ring.damage * this.runeScale * CFG.branches.axe.damageScale * T.damageScale, T.knockback);
         if (dead) killed = true;
-        else e.stun = Math.max(e.stun, T.stun);
+        else {
+          e.stun = Math.max(e.stun, T.stun);
+          // proto-0.23: the thrown axe's hits carry the hit runes as a chop's do
+          if (this.has('axe_armor')) e.armor = CFG.runes.values.axe_armor.time;
+          if (this.has('axe_bump')) this.bump(e, hit);
+        }
       }
     }
     this.thrown = this.thrown.filter((a) => !a.done);
@@ -1352,14 +1416,19 @@ export class Sim {
   /** axe_drag: as the chop lands, enemies beside its line are pulled toward it and knocked down */
   private drag(pu: Pulse) {
     const D = CFG.runes.values.axe_drag;
+    // proto-0.23: toward every line of a split chop (each enemy toward the first line it is beside)
+    const lines = chopDirs(pu);
     for (const e of this.enemies) {
       if (e.hp <= 0 || pu.hit.has(e.id)) continue;
       const er = e.r ?? CFG.enemy.radius;
-      const a = pu.dx * (e.x - pu.x) + pu.dy * (e.y - pu.y);
-      const across = Math.abs(pu.dx * (e.y - pu.y) - pu.dy * (e.x - pu.x));
-      if (a < -er || a > pu.len + er || across > pu.width / 2 + D.reach + er) continue;
-      this.pullToward(e, pu.x + pu.dx * a, pu.y + pu.dy * a, D.pull);
-      e.stun = Math.max(e.stun, D.stun);
+      for (const [cx, cy] of lines) {
+        const a = cx * (e.x - pu.x) + cy * (e.y - pu.y);
+        const across = Math.abs(cx * (e.y - pu.y) - cy * (e.x - pu.x));
+        if (a < -er || a > pu.len + er || across > pu.width / 2 + D.reach + er) continue;
+        this.pullToward(e, pu.x + cx * a, pu.y + cy * a, D.pull);
+        e.stun = Math.max(e.stun, D.stun);
+        break;
+      }
     }
   }
 
@@ -1392,10 +1461,10 @@ export class Sim {
   }
 
   /** axe_bump: an enemy the chop knocked down knocks down those it bumps into */
-  private bump(e: Enemy, pu: Pulse) {
+  private bump(e: Enemy, skip: Set<number>) {
     const U = CFG.runes.values.axe_bump;
     for (const n of this.enemies) {
-      if (n === e || n.hp <= 0 || pu.hit.has(n.id)) continue;
+      if (n === e || n.hp <= 0 || skip.has(n.id)) continue;
       const d = Math.hypot(n.x - e.x, n.y - e.y);
       if (d > (e.r ?? CFG.enemy.radius) + (n.r ?? CFG.enemy.radius) + U.reach) continue;
       n.stun = Math.max(n.stun, CFG.branches.axe.stun * U.stunScale);
@@ -1609,11 +1678,15 @@ export class Sim {
         const o = both ? { dmgScale: CFG.runes.values.sword_both.damageScale } : {};
         const pu = this.makePulse(p.x, p.y, p.fx, p.fy, o);
         this.pulses.push(pu);
-        if (both) this.pulses.push(this.makePulse(p.x, p.y, -p.fx, -p.fy, o));
+        const back = both ? this.makePulse(p.x, p.y, -p.fx, -p.fy, o) : null;
+        if (back) this.pulses.push(back);
         // the ring flashes at its centre; the slash's light is drawn at the blade instead
         if (!slash) this.emit({ kind: 'fire', x: p.x, y: p.y });
-        if (this.shapes.size > 0) this.followUps(pu);
-        if (this.runesOn && this.shapes.size > 0) this.runeFollowUps(pu);
+        // proto-0.23: follow-ups from the back sweep too
+        if (this.shapes.size > 0) {
+          this.attackFollowUps(pu, 1);
+          if (back) this.attackFollowUps(back, -1);
+        }
       }
     }
     if (this.bolts.length > 0) this.updateBolts(dt);
@@ -1762,7 +1835,7 @@ export class Sim {
     const killed = this.damageEnemy(e, pu.x, pu.y, dmg, knock);
     if (this.runesOn) {
       if (!killed && this.has('axe_armor')) e.armor = CFG.runes.values.axe_armor.time;
-      if (!killed && pu.branch === 'axe' && this.has('axe_bump')) this.bump(e, pu);
+      if (!killed && pu.branch === 'axe' && this.has('axe_bump')) this.bump(e, pu.hit);
       // proto-0.19 shout_momentum: a basic attack kill while the shout is on lengthens it
       if (killed && this.boosted && this.hasCell('shout_momentum')) {
         const M = this.cell('shout_momentum');
@@ -1841,44 +1914,6 @@ export class Sim {
       dmgScale: 1,
       ...o,
     };
-  }
-
-  /** proto-0.8: schedules the follow-ups of an attack that the taken shape cells add */
-  private followUps(pu: Pulse) {
-    const H = CFG.shapes;
-    const p = this.player;
-    const at = (delay: number, fn: () => void) => this.later.push({ t: this.t + delay, fn });
-    const again = (o: Partial<Pulse>) => () => this.pulses.push(this.makePulse(p.x, p.y, p.fx, p.fy, o));
-    switch (pu.branch) {
-      case 'sword':
-        if (this.has('sword_wave')) {
-          const r = pu.radius;
-          at(pu.expand, again({ single: true, expand: H.sword_wave.sweep, inner: r, radius: r + H.sword_wave.reach }));
-          // proto-0.22 sword_wave at its last level: a second band just outside the first
-          if (this.maxed('sword_wave')) at(pu.expand + H.sword_wave.sweep, again({ single: true, expand: H.sword_wave.sweep, inner: r + H.sword_wave.reach, radius: r + 2 * H.sword_wave.reach }));
-        }
-        // proto-0.22 sword_return at its last level: a third pass once the two are done
-        if (this.maxed('sword_return')) at(pu.expand, again({ single: true, expand: CFG.slash.sweep, dmgScale: H.sword_return.damageScale }));
-        break;
-      case 'axe':
-        if (this.has('axe_double')) at(H.axe_double.delay, again({ dmgScale: H.axe_double.damageScale }));
-        // proto-0.22 axe_double at its last level: a third chop
-        if (this.maxed('axe_double')) at(2 * H.axe_double.delay, again({ dmgScale: H.axe_double.damageScale }));
-        break;
-      case 'spear': {
-        if (this.has('spear_double')) at(H.spear_double.delay, again({ dmgScale: H.spear_double.damageScale }));
-        // proto-0.22 spear_double at its last level: a third thrust
-        if (this.maxed('spear_double')) at(2 * H.spear_double.delay, again({ dmgScale: H.spear_double.damageScale }));
-        if (this.has('spear_tip')) {
-          const T = H.spear_tip;
-          const tx = pu.x + pu.dx * pu.len;
-          const ty = pu.y + pu.dy * pu.len;
-          at(pu.expand, () => this.pop(tx, ty, T.radius, this.ring.damage * T.damageScale, T.knockback, 'warm'));
-        }
-        break;
-      }
-      // proto-0.10: the mage weapons are bolts; their follow-ups (frost_double, lightning_reburst) are in updateRing and updateBolts
-    }
   }
 
   /** proto-0.8: a small burst that hits every enemy within r once (spear tip, lightning re-burst) */
