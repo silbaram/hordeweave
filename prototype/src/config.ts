@@ -3,6 +3,8 @@
  * (the brief in design/concepts.json is the source of the test criteria, not this file).
  * Distances are world pixels; the view is 640x360 world pixels.
  */
+import runeData from '../../data/runes.json';
+
 export const BUILD = 'proto-0.24';
 
 /** proto-0.13: one change or end cell of a key skill (CFG.keySkills.cells); each cell uses some of the numbers */
@@ -20,6 +22,31 @@ export const RARITIES: readonly RuneRarity[] = ['common', 'rare', 'legend'];
 export interface RuneDef { id: string; name: string; desc: string; rarity: RuneRarity }
 /** proto-0.22: what a rune gains at its last level: one more of what it does, or a longer basic attack */
 export interface RuneMax { kind: 'action' | 'range'; desc: string }
+
+/**
+ * proto-0.24 (사용자 2026-12-01 "지금 확정하고 있는 룬 부터 진행해보자"): the rune numbers live in data/runes.json, the single
+ * source the design tools also check (status, provenance, drop odds). The prototype reads it as it is; change the numbers
+ * there, not here. One rune's entry:
+ */
+interface RuneItem {
+  id: string;
+  name: string;
+  slot: string;
+  rarity: RuneRarity;
+  effect: string;
+  max_effect: string;
+  values: Record<string, number>;
+  max_values?: Record<string, number>;
+}
+const RUNE_ITEMS = runeData.items as unknown as RuneItem[];
+const RUNE_SYS = runeData.rune_system;
+function runeItem(id: string): RuneItem {
+  const r = RUNE_ITEMS.find((x) => x.id === id);
+  if (!r) throw new Error(`data/runes.json: no rune ${id}`);
+  return r;
+}
+/** the rare runes that were the old shape cells keep their values in CFG.shapes (sim.ts reads them there) */
+const RUNE_SHAPES = ['sword_return', 'sword_wave', 'axe_split', 'spear_tip', 'spear_double', 'spear_gather'];
 
 export const CFG = {
   runSeconds: 180,
@@ -154,140 +181,34 @@ export const CFG = {
    * `pillar[rarity]` (height px, seconds) stands. Picking it up stops the run: two reels spin and stop on two different
    * runes of that rarity (a legend rune: one legend and one rare), `spin[rarity]` seconds until the second stops (a
    * click stops them at once), and the player takes one. The basic attack holds `slots` runes; taking a rune already
-   * held raises its level instead (each level past the first: basic attack hits `levelDamage` harder — agent's pick
-   * while building, 사용자 확인 전); with the slots full, the player drops one held rune or the new one. The rare runes are
-   * the old shape cells (CFG.shapes). Every value is an assumption
+   * held raises its level up to `maxLevel` (each level past the first: basic attack hits `levelDamage` harder); at
+   * maxLevel it gains its `max` reward and no longer comes up in draws. With the slots full, the player drops one held
+   * rune or the new one. proto-0.24: every number, name and text here comes from data/runes.json (drop odds from its
+   * drop table elite_rune, weights out of 100; what each value means is in each rune's values_note there)
    */
   runes: {
-    odds: { common: 0.7, rare: 0.25, legend: 0.05 } as Record<RuneRarity, number>,
-    slots: 3,
-    /**
-     * proto-0.22 (사용자 결정 2026-11-29 "이대로", skills.md 정할 것 '룬 단계' 다듬기 2): a rune goes from level 1 to `maxLevel`.
-     * Each level past the first adds levelDamage to the basic attack's damage (proto-0.19: 0.12). At maxLevel the rune
-     * gains its `max` reward (proto-0.22 to 0.23: one more of its action, or a 15% longer basic attack; proto-0.24: an action
-     * of its own for every rune). A rune at maxLevel no longer comes up in draws. All assumptions
-     */
-    levelDamage: 0.08,
-    maxLevel: 3,
-    /**
-     * proto-0.24 (docs/plans/룬_스킬_검토_및_개선안.md, 사용자 2026-12-01 "이 룬 스킬 개선안을 확인하고 룬스킬 개선 진행하자"):
-     * every last-level reward is an action of the rune's own (the shared "range +15%" reward is gone)
-     */
-    max: {
-      sword_crescent: { kind: 'action', desc: '검기 두 번' },
-      sword_haste: { kind: 'action', desc: '한도가 크고, 차면 빨리 걷기' },
-      sword_wound: { kind: 'action', desc: '터짐이 상처를 옮긴다' },
-      sword_return: { kind: 'action', desc: '세 번 쓸기' },
-      sword_wave: { kind: 'action', desc: '칼바람 두 겹' },
-      sword_bat: { kind: 'action', desc: '부딪힌 적도 밀려난다' },
-      sword_ghost: { kind: 'action', desc: '잔상 둘' },
-      axe_spray: { kind: 'action', desc: '돌조각 다섯' },
-      axe_bump: { kind: 'action', desc: '한 번 더 옆으로 쓰러뜨림' },
-      axe_shatter: { kind: 'action', desc: '충격파가 둘레를 깨고 쓰러뜨림' },
-      axe_split: { kind: 'action', desc: '다섯 갈래' },
-      axe_throw: { kind: 'action', desc: '도끼 둘이 부채꼴로' },
-      axe_after: { kind: 'action', desc: '여진이 더 넓게 두 번' },
-      axe_rift: { kind: 'action', desc: '갈라진 끝에서 크게 터진다' },
-      spear_swing: { kind: 'action', desc: '두 번 후려친다' },
-      spear_haste: { kind: 'action', desc: '더 빠르고, 빨리 걷기' },
-      spear_chain: { kind: 'action', desc: '더 많이 쌓인다' },
-      spear_tip: { kind: 'action', desc: '바깥 고리가 한 번 더' },
-      spear_double: { kind: 'action', desc: '세 번 찌르기' },
-      spear_gather: { kind: 'action', desc: '모인 적 발 묶기' },
-      spear_skewer: { kind: 'action', desc: '끝에서 두 번 터진다' },
-    } as Record<string, RuneMax>,
-    /** proto-0.22: the action rewards' own values (degrees between fanned axes, the extra pass's delay) */
-    maxValues: { throwFanDeg: 12 },
-    spin: { common: 0.5, rare: 1.0, legend: 2.0 } as Record<RuneRarity, number>,
-    pillar: { common: { height: 16, time: 0.4 }, rare: { height: 42, time: 0.9 }, legend: { height: 90, time: 1.6 } } as Record<RuneRarity, { height: number; time: number }>,
+    odds: Object.fromEntries(runeData.drop_tables.elite_rune.entries.map((e) => [e.rarity, e.weight / 100])) as Record<RuneRarity, number>,
+    slots: RUNE_SYS.slots,
+    levelDamage: RUNE_SYS.levelDamage,
+    maxLevel: RUNE_SYS.maxLevel,
+    max: Object.fromEntries(RUNE_ITEMS.map((r) => [r.id, { kind: 'action', desc: r.max_effect }])) as Record<string, RuneMax>,
+    maxValues: { throwFanDeg: runeItem('axe_throw').max_values!.fanDeg },
+    spin: RUNE_SYS.spin as Record<RuneRarity, number>,
+    pillar: RUNE_SYS.pillar as Record<RuneRarity, { height: number; time: number }>,
     color: { common: '#eef3ff', rare: '#6fb6ff', legend: '#ffcf4a' } as Record<RuneRarity, string>,
-    name: { common: '흔함', rare: '드묾', legend: '전설' } as Record<RuneRarity, string>,
-    magnetRadius: 26,
-    pickupRadius: 10,
-    magnetSpeed: 120,
-    /**
-     * proto-0.24 (docs/plans/룬_스킬_검토_및_개선안.md, design/content/skills.md 정할 것 '룬 개선안'): fourteen runes replaced
-     * or reworked so the weapons do not share a template (the slows, the repeat slot, the side bursts, the pull)
-     */
-    pool: {
-      sword: [
-        { id: 'sword_crescent', name: '초승달 검기', desc: '쓸고 나면 좁은 초승달 검기가 앞으로 짧게 날아간다', rarity: 'common' },
-        { id: 'sword_haste', name: '연격 가속', desc: '한 번 쓸기에 적을 많이 맞힐수록 다음 쓸기가 빨리 온다', rarity: 'common' },
-        { id: 'sword_wound', name: '터지는 상처', desc: '베인 적에게 상처가 남는다. 상처 입은 적이 죽거나 회오리에 맞으면 좁게 터진다', rarity: 'common' },
-        { id: 'sword_return', name: '되돌아 쓸기', desc: '쓸고 나서 되돌아 한 번 더 쓴다', rarity: 'rare' },
-        { id: 'sword_wave', name: '칼바람', desc: '쓸고 난 바깥으로 짧은 칼바람이 닿는다', rarity: 'rare' },
-        { id: 'sword_bat', name: '쳐내기', desc: '마지막으로 쓸 때 맞은 적을 크게 날려 보낸다. 날아간 적이 다른 적과 부딪치면 둘 다 다치고 잠깐 멈춘다', rarity: 'rare' },
-        { id: 'sword_ghost', name: '잔상 베기', desc: '쓸고 잠깐 뒤 그 자리를 더 큰 환영 검이 한 번 더 쓴다. 본래 쓸기는 조금 약하다', rarity: 'legend' },
-      ],
-      axe: [
-        { id: 'axe_spray', name: '전방 파편', desc: '찍은 줄 끝에서 돌조각 셋이 앞쪽 부채꼴로 튀어 날아간다', rarity: 'common' },
-        { id: 'axe_bump', name: '부딪쳐 쓰러뜨림', desc: '쓰러진 적이 조금 밀려나 닿은 적도 조금 다치고 쓰러진다', rarity: 'common' },
-        { id: 'axe_shatter', name: '갑옷 파쇄', desc: '맞은 적의 갑옷이 깨진다. 갑옷이 깨진 채 쓰러져 있다 죽으면 그 자리에서 충격파가 터진다', rarity: 'common' },
-        { id: 'axe_split', name: '갈라 찍기', desc: '찍은 줄이 양옆으로 갈라진다', rarity: 'rare' },
-        // proto-0.20 (사용자 2026-11-29 "이거를 도끼 투척으로 바꾸면 안되?", 결정 "1 가끔 던지기", skills.md 정할 것 '도끼 투척'):
-        // replaces axe_crush (내리찍어 부수기), which did the quake's job (a downed enemy takes much more, law 9)
-        { id: 'axe_throw', name: '도끼 투척', desc: '세 번 찍을 때마다 도끼 하나를 마우스 쪽으로 던진다. 줄 위 적을 오래 쓰러뜨리고 손으로 돌아온다', rarity: 'rare' },
-        { id: 'axe_after', name: '여진', desc: '찍은 자리가 잠깐 뒤 땅속에서 한 번 더 솟아 터진다', rarity: 'rare' },
-        { id: 'axe_rift', name: '대지 가르기', desc: '찍은 줄 끝에서 땅이 갈라져 앞으로 뻗으며, 지나는 길의 적을 모두 쓰러뜨린다. 찍기가 조금 느려진다', rarity: 'legend' },
-      ],
-      spear: [
-        { id: 'spear_swing', name: '창대 후려치기', desc: '찌른 뒤 창대를 휘둘러 양옆 가까운 적을 베고 밀어낸다', rarity: 'common' },
-        { id: 'spear_haste', name: '관통 가속', desc: '한 번 찌르기로 셋 이상 꿰뚫으면 다음 찌르기가 빨리 온다', rarity: 'common' },
-        { id: 'spear_chain', name: '연쇄 관통', desc: '꿰뚫은 적이 하나 늘 때마다 그 뒤의 적이 더 다친다', rarity: 'common' },
-        { id: 'spear_tip', name: '창끝 터짐', desc: '찌른 끝에서 짧게 퍼진다', rarity: 'rare' },
-        { id: 'spear_double', name: '두 번 찌르기', desc: '짧게 한 번 더 찌른다', rarity: 'rare' },
-        { id: 'spear_gather', name: '꿰어 모으기', desc: '꿰뚫은 적이 창 줄로 모인다', rarity: 'rare' },
-        { id: 'spear_skewer', name: '꼬치 대폭발', desc: '꿰뚫은 적을 줄 끝으로 날려 모으고, 모인 수만큼 크게 터진다. 찌르기가 조금 느려진다', rarity: 'legend' },
-      ],
-    } as Record<string, RuneDef[]>,
-    /**
-     * what the common and legend runes (and the new rare ones) do; the old rare ones are in `shapes`. Damage scales
-     * multiply the attack's damage with the weapon's damageScale. proto-0.24: every value of a new rune is the agent's
-     * pick while building (가정, 사용자 확인 전). `max*` / `*Max` values apply at the rune's last level
-     */
+    name: runeData.rarity_labels as Record<RuneRarity, string>,
+    magnetRadius: RUNE_SYS.magnetRadius,
+    pickupRadius: RUNE_SYS.pickupRadius,
+    magnetSpeed: RUNE_SYS.magnetSpeed,
+    /** each weapon's seven runes in the file's order (the draw's reels go through them in this order) */
+    pool: Object.fromEntries(
+      ['sword', 'axe', 'spear'].map((w) => [w, RUNE_ITEMS.filter((r) => r.slot === w).map((r) => ({ id: r.id, name: r.name, desc: r.effect, rarity: r.rarity }))]),
+    ) as Record<string, RuneDef[]>,
+    /** what each rune does (the old shape-cell runes are in `shapes`); `*Max` are the last-level values of those */
     values: {
-      /** a narrow arc flies from the sweep's edge (radius x startScale) `reach` px further at `speed`; `half` px either side; at max a second one `again` s later */
-      sword_crescent: { startScale: 0.8, reach: 56, speed: 300, half: 18, damageScale: 0.45, knockback: 50, again: 0.12 },
-      /** each enemy one sweep hits brings the next sweep perHit x the cooldown sooner, up to `cap` (capMax at max; reaching it then walks moveScale faster for moveTime s) */
-      sword_haste: { perHit: 0.05, cap: 0.3, capMax: 0.45, moveScale: 1.25, moveTime: 1 },
-      /** hit enemies are wounded for `time` s; a wounded enemy that dies, or that the spin hits, bursts within `radius` (one layer: a burst's kills do not burst). At max the burst wounds those around it */
-      sword_wound: { time: 3, radius: 18, damageScale: 0.5, knockback: 60 },
-      /**
-       * the last pass knocks `knockback`; a flung enemy (after `arm` s, within `fly` s, while faster than minSpeed) that touches
-       * another lying ahead of its flight (cos >= `ahead`) and not flung itself hurts both for damageScale, stops both `stun` s
-       * and keeps `keep` of its speed. At max the one it hits is pushed `again` along the flight
-       */
-      sword_bat: { knockback: 320, arm: 0.06, fly: 0.5, minSpeed: 60, ahead: 0.5, reach: 3, keep: 0.5, damageScale: 0.4, stun: 0.6, again: 160 },
-      /** `delay` s after the sweep, a single pass of radiusScale x the reach sweeps where it was, for damageScale; the sweep itself does bodyScale. At max a second one `again` s later */
-      sword_ghost: { delay: 0.25, radiusScale: 1.2, damageScale: 0.7, bodyScale: 0.85, again: 0.25 },
-      /** `count` stones (countMax at max) fly from each line's end over fanDeg, `reach` px at `speed`, touching `half` px either side */
-      axe_spray: { count: 3, countMax: 5, fanDeg: 40, reach: 48, speed: 320, half: 5, damageScale: 0.4, knockback: 50 },
-      /** an enemy the chop knocks down knocks down those within `reach` of it for stunScale of the chop's knockdown and hurts them for damageScale. At max each of those does it once more */
-      axe_bump: { reach: 14, stunScale: 0.6, push: 60, damageScale: 0.25 },
-      /**
-       * hit enemies are cracked for `time` s; a cracked enemy that dies knocked down sends a shockwave within `radius` (one
-       * layer). At max the shockwave cracks those around it and knocks them down maxStun s, so another hit that kills them
-       * then (stones, a thrown axe, an eruption, the quake) sends one more (사용자 결정 2026-12-01 "1 깨고 쓰러뜨리기")
-       */
-      axe_shatter: { time: 3, radius: 26, damageScale: 0.35, knockback: 90, maxStun: 0.5 },
-      /** `delay` s after a chop its lines erupt again where they were (drop `drop` s) for damageScale. At max a second one `again` s later, both widthMax x as wide */
-      axe_after: { delay: 0.25, drop: 0.06, damageScale: 0.6, again: 0.25, widthMax: 1.5 },
-      /** a crack runs from each line's end `reach` px at `speed`, `half` px either side, hurting and knocking down `stun` s; chops come cooldownScale slower. At max a burst within endRadius at its end */
-      axe_rift: { reach: 110, speed: 280, half: 11, damageScale: 0.5, stun: 1, knockback: 30, cooldownScale: 1.15, endRadius: 34, endScale: 0.9 },
-      /** proto-0.20 axe_throw: every `every`-th chop also throws an axe; it flies reachScale x the chop's length and comes back (law 13: knocks down where the chop does not reach) */
-      axe_throw: { every: 3, reachScale: 2.6, speed: 300, size: 9, damageScale: 0.35, stun: 1.4, knockback: 40 },
-      /** as the thrust ends, the shaft sweeps both sides within `radius` (between fromDeg and toDeg off the facing), pushing out. At max once more `again` s later */
-      spear_swing: { radius: 34, fromDeg: 45, toDeg: 135, damageScale: 0.5, knockback: 110, again: 0.12 },
-      /** a thrust that pierces `need` or more brings the next thrust `cut` x the cooldown sooner (cutMax at max, and walks moveScale faster for moveTime s) */
-      spear_haste: { need: 3, cut: 0.25, cutMax: 0.4, moveScale: 1.25, moveTime: 1 },
-      /** each enemy already pierced by this thrust makes the next one take perStack more, up to `cap` stacks (capMax at max) */
-      spear_chain: { perStack: 0.15, cap: 4, capMax: 7 },
-      /** spear_tip at max: `delay` s after the burst a ring from its edge out to outerScale x its radius (like spear_tip itself, without the spear's damageScale) */
-      spear_tipMax: { delay: 0.1, outerScale: 1.9, damageScale: 0.4, knockback: 100 },
-      /** spear_gather at max: pulled enemies cannot walk for `root` s */
-      spear_gatherMax: { root: 0.5 },
-      /** pierced enemies (up to maxCount) are flung toward the line's end; `delay` later one burst there of baseRadius + perEnemy each, damage baseScale + perEnemyScale each; thrusts come cooldownScale slower. At max again `again` s later */
-      spear_skewer: { fling: 0.9, delay: 0.25, maxCount: 8, baseRadius: 14, perEnemy: 4, baseScale: 0.3, perEnemyScale: 0.08, knockback: 60, cooldownScale: 1.15, again: 0.25 },
+      ...Object.fromEntries(RUNE_ITEMS.filter((r) => !RUNE_SHAPES.includes(r.id)).map((r) => [r.id, r.values])),
+      spear_tipMax: runeItem('spear_tip').max_values!,
+      spear_gatherMax: runeItem('spear_gather').max_values!,
     } as Record<string, Record<string, number>>,
   },
   /** proto-0.8 to 0.16: stat cells per branch before its shape cell (kept for runs that still use the old tree) */
@@ -330,26 +251,26 @@ export const CFG = {
      * proto-0.12: the sword sweeps back once more after its pass (timing is branches.sword.gap). The pass back does half,
      * so the cell adds about what the old third pass did (0.7 of the slash damage).
      */
-    sword_return: { damageScale: 0.5 },
+    sword_return: runeItem('sword_return').values,
     /**
      * a band just outside the sword's reach, hit once as the passes end. proto-0.12: damageScale 0.5 -> 0.26 so the band
      * still does what it did (0.35 of the slash damage) now that one sword pass is stronger.
      */
-    sword_wave: { reach: 18, damageScale: 0.26, sweep: 0.08 },
+    sword_wave: runeItem('sword_wave').values,
     /** the return pass knocks enemies this hard instead of barely */
     sword_launch: { knockback: 320 },
     /** two more chop lines at plus and minus this angle */
-    axe_split: { angleDeg: 28 },
+    axe_split: runeItem('axe_split').values,
     /** damage against a knocked-down enemy */
     axe_crush: { damageScale: 2 },
     /** a second chop after this delay, weaker */
     axe_double: { delay: 0.25, damageScale: 0.6 },
     /** a small burst where the thrust ends */
-    spear_tip: { radius: 22, damageScale: 0.6, knockback: 120 },
+    spear_tip: runeItem('spear_tip').values,
     /** a second thrust after this delay */
-    spear_double: { delay: 0.18, damageScale: 0.8 },
+    spear_double: runeItem('spear_double').values,
     /** pierced enemies are pulled toward the spear's line by this fraction of their distance from it */
-    spear_gather: { pull: 0.8 },
+    spear_gather: runeItem('spear_gather').values,
     /** proto-0.10: a second ice arrow after this delay, weaker */
     frost_double: { delay: 0.2, damageScale: 0.6 },
     /** damage against a frozen enemy */

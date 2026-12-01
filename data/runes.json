@@ -1,0 +1,582 @@
+{
+  "about": "hordeweave 전사 무기의 기술 룬(무기마다 일곱). 룬 효과와 수치의 단일 원본: 시험판 prototype/src/config.ts가 이 파일을 읽는다(proto-0.24부터). 효과는 규칙이라 스탯 비교 대신 같은 규칙 코드의 봇으로 비교한다. status proposed는 해 보고 확정하기 전, 확정되면 approved",
+  "rarity_labels": {
+    "common": "흔함",
+    "rare": "드묾",
+    "legend": "전설"
+  },
+  "slot_labels": {
+    "sword": "검 룬",
+    "axe": "도끼 룬",
+    "spear": "창 룬"
+  },
+  "rune_system": {
+    "intent": "정예가 떨어뜨린 룬을 주우면 같은 등급 둘 중 하나를 골라 기본 공격 칸에 끼운다. 같은 룬은 단계가 오르고 끝 단계에 끝 보상",
+    "provenance": {
+      "kind": "assumed",
+      "note": "칸 셋·등급 셋·뽑기: 사용자 결정 2026-11-29 \"다로 진행 해보자 룬이 떨어지면 빛나게해\", \"이대로\". 단계: 사용자 결정 2026-11-29 \"이대로\"(룬 단계 다듬기 2). 값: 에이전트가 정함"
+    },
+    "values_note": "slots: 룬 칸 수, levelDamage: 첫 단계 뒤 단계마다 기본 공격 피해에 더함, maxLevel: 끝 단계, spin: 등급별 뽑기 릴이 멈추는 초, pillar: 떨어질 때 빛 기둥(높이 px, 초), magnetRadius·pickupRadius px, magnetSpeed px/s",
+    "slots": 3,
+    "levelDamage": 0.08,
+    "maxLevel": 3,
+    "spin": {
+      "common": 0.5,
+      "rare": 1,
+      "legend": 2
+    },
+    "pillar": {
+      "common": {
+        "height": 16,
+        "time": 0.4
+      },
+      "rare": {
+        "height": 42,
+        "time": 0.9
+      },
+      "legend": {
+        "height": 90,
+        "time": 1.6
+      }
+    },
+    "magnetRadius": 26,
+    "pickupRadius": 10,
+    "magnetSpeed": 120
+  },
+  "items": [
+    {
+      "id": "sword_crescent",
+      "name": "초승달 검기",
+      "slot": "sword",
+      "tier": 1,
+      "rarity": "common",
+      "unique_effect": true,
+      "effect": "쓸고 나면 좁은 초승달 검기가 앞으로 짧게 날아간다",
+      "max_effect": "검기 두 번",
+      "values": {
+        "startScale": 0.8,
+        "reach": 56,
+        "speed": 300,
+        "half": 18,
+        "damageScale": 0.45,
+        "knockback": 50,
+        "again": 0.12
+      },
+      "values_note": "startScale: 쓸기 반지름에 곱한 출발 거리, reach px, speed px/s, half: 맞히는 반폭 px, damageScale: 검 피해에 곱함, again: 3단계 둘째 검기까지 초",
+      "intent": "쓸기 밖을 검답게 조금 넓힌다(끝 찌르기가 창 같던 것을 바꿈)",
+      "status": "proposed",
+      "provenance": {
+        "kind": "assumed",
+        "note": "효과: 사용자 2026-12-01 개선안 문서(docs/plans/룬_스킬_검토_및_개선안.md) 최종 요약표, 결정 \"이 룬 스킬 개선안을 확인하고 룬스킬 개선 진행하자\". 값: 에이전트가 정함(proto-0.24)"
+      }
+    },
+    {
+      "id": "sword_haste",
+      "name": "연격 가속",
+      "slot": "sword",
+      "tier": 1,
+      "rarity": "common",
+      "unique_effect": true,
+      "effect": "한 번 쓸기에 적을 많이 맞힐수록 다음 쓸기가 빨리 온다",
+      "max_effect": "한도가 크고, 차면 빨리 걷기",
+      "values": {
+        "perHit": 0.05,
+        "cap": 0.3,
+        "capMax": 0.45,
+        "moveScale": 1.25,
+        "moveTime": 1
+      },
+      "values_note": "perHit: 맞힌 적 하나마다 다음 쓸기를 대기 시간의 몫만큼 당김, cap/capMax: 한도(3단계), moveScale·moveTime: 3단계에 한도를 채우면 빨리 걷기",
+      "intent": "무리 속에서 많이 맞힐수록 빨라져 파고들게 한다(베인 자국 복붙을 바꿈)",
+      "status": "proposed",
+      "provenance": {
+        "kind": "assumed",
+        "note": "효과: 사용자 2026-12-01 개선안 문서(docs/plans/룬_스킬_검토_및_개선안.md) 최종 요약표, 결정 \"이 룬 스킬 개선안을 확인하고 룬스킬 개선 진행하자\". 값: 에이전트가 정함(proto-0.24)"
+      }
+    },
+    {
+      "id": "sword_wound",
+      "name": "터지는 상처",
+      "slot": "sword",
+      "tier": 1,
+      "rarity": "common",
+      "unique_effect": true,
+      "effect": "베인 적에게 상처가 남는다. 상처 입은 적이 죽거나 회오리에 맞으면 좁게 터진다",
+      "max_effect": "터짐이 상처를 옮긴다",
+      "values": {
+        "time": 3,
+        "radius": 18,
+        "damageScale": 0.5,
+        "knockback": 60
+      },
+      "values_note": "time: 상처 초, radius px, damageScale: 검 피해에 곱함. 터짐이 죽인 적은 다시 터지지 않음",
+      "intent": "베어 표시하고 회오리로 터뜨려 키 스킬과 잇는다(법칙 13)",
+      "status": "proposed",
+      "provenance": {
+        "kind": "assumed",
+        "note": "효과: 사용자 2026-12-01 개선안 문서(docs/plans/룬_스킬_검토_및_개선안.md) 최종 요약표, 결정 \"이 룬 스킬 개선안을 확인하고 룬스킬 개선 진행하자\". 값: 에이전트가 정함(proto-0.24)"
+      }
+    },
+    {
+      "id": "sword_return",
+      "name": "되돌아 쓸기",
+      "slot": "sword",
+      "tier": 1,
+      "rarity": "rare",
+      "unique_effect": true,
+      "effect": "쓸고 나서 되돌아 한 번 더 쓴다",
+      "max_effect": "세 번 쓸기",
+      "values": {
+        "damageScale": 0.5
+      },
+      "values_note": "damageScale: 되돌아가는 쓸기 세기",
+      "intent": "검의 연격(드묾, 예전 모양 칸)",
+      "status": "proposed",
+      "provenance": {
+        "kind": "assumed",
+        "note": "효과: 사용자 결정 2026-11-28(proto-0.12 넓게 칸). 값: proto-0.12 값"
+      }
+    },
+    {
+      "id": "sword_wave",
+      "name": "칼바람",
+      "slot": "sword",
+      "tier": 1,
+      "rarity": "rare",
+      "unique_effect": true,
+      "effect": "쓸고 난 바깥으로 짧은 칼바람이 닿는다",
+      "max_effect": "칼바람 두 겹",
+      "values": {
+        "reach": 18,
+        "damageScale": 0.26,
+        "sweep": 0.08
+      },
+      "values_note": "reach: 띠 두께 px, damageScale, sweep: 띠가 지나는 초",
+      "intent": "쓸기 바깥 띠(드묾, 예전 모양 칸)",
+      "status": "proposed",
+      "provenance": {
+        "kind": "assumed",
+        "note": "효과: proto-0.8 모양 칸. 값: proto-0.12 값"
+      }
+    },
+    {
+      "id": "sword_bat",
+      "name": "쳐내기",
+      "slot": "sword",
+      "tier": 1,
+      "rarity": "rare",
+      "unique_effect": true,
+      "effect": "마지막으로 쓸 때 맞은 적을 크게 날려 보낸다. 날아간 적이 다른 적과 부딪치면 둘 다 다치고 잠깐 멈춘다",
+      "max_effect": "부딪힌 적도 밀려난다",
+      "values": {
+        "knockback": 320,
+        "arm": 0.06,
+        "fly": 0.5,
+        "minSpeed": 60,
+        "ahead": 0.5,
+        "reach": 3,
+        "keep": 0.5,
+        "damageScale": 0.4,
+        "stun": 0.6,
+        "again": 160
+      },
+      "values_note": "knockback, arm·fly: 날아가는 동안(초), minSpeed, ahead: 앞쪽만(코사인), reach px, keep: 부딪친 뒤 남는 속도, damageScale, stun 초, again: 3단계에 부딪힌 적을 미는 세기",
+      "intent": "날려 보낸 적으로 뒤 적을 친다(날려 보내기가 흩기만 하던 것을 바꿈)",
+      "status": "proposed",
+      "provenance": {
+        "kind": "assumed",
+        "note": "효과: 사용자 2026-12-01 개선안 문서(docs/plans/룬_스킬_검토_및_개선안.md) 최종 요약표, 결정 \"이 룬 스킬 개선안을 확인하고 룬스킬 개선 진행하자\". 값: 에이전트가 정함(proto-0.24, 다시 확인에서 부딪침 조건 고침)"
+      }
+    },
+    {
+      "id": "sword_ghost",
+      "name": "잔상 베기",
+      "slot": "sword",
+      "tier": 1,
+      "rarity": "legend",
+      "unique_effect": true,
+      "effect": "쓸고 잠깐 뒤 그 자리를 더 큰 환영 검이 한 번 더 쓴다. 본래 쓸기는 조금 약하다",
+      "max_effect": "잔상 둘",
+      "values": {
+        "delay": 0.25,
+        "radiusScale": 1.2,
+        "damageScale": 0.7,
+        "bodyScale": 0.85,
+        "again": 0.25
+      },
+      "values_note": "delay 초, radiusScale, damageScale: 잔상 세기, bodyScale: 본래 쓸기 세기(대가), again: 3단계 둘째 잔상까지 초",
+      "intent": "벤 자리를 한 번 더 크게 쓴다(전설, 앞뒤 쓸기가 회오리와 겹치던 것을 바꿈)",
+      "status": "proposed",
+      "provenance": {
+        "kind": "assumed",
+        "note": "효과: 사용자 2026-12-01 개선안 문서(docs/plans/룬_스킬_검토_및_개선안.md) 최종 요약표, 결정 \"이 룬 스킬 개선안을 확인하고 룬스킬 개선 진행하자\". 값: 에이전트가 정함(proto-0.24, 문서의 대가 \"본체 피해 소폭 감소\")"
+      }
+    },
+    {
+      "id": "axe_spray",
+      "name": "전방 파편",
+      "slot": "axe",
+      "tier": 1,
+      "rarity": "common",
+      "unique_effect": true,
+      "effect": "찍은 줄 끝에서 돌조각 셋이 앞쪽 부채꼴로 튀어 날아간다",
+      "max_effect": "돌조각 다섯",
+      "values": {
+        "count": 3,
+        "countMax": 5,
+        "fanDeg": 40,
+        "reach": 48,
+        "speed": 320,
+        "half": 5,
+        "damageScale": 0.4,
+        "knockback": 50
+      },
+      "values_note": "count/countMax: 돌조각 수(3단계), fanDeg: 부채꼴 각, reach px, speed px/s, half px, damageScale: 도끼 피해에 곱함",
+      "intent": "찍은 줄 너머를 앞쪽 부채꼴로 친다(튀는 파편이 옆 치기와 같던 것을 바꿈)",
+      "status": "proposed",
+      "provenance": {
+        "kind": "assumed",
+        "note": "효과: 사용자 2026-12-01 개선안 문서(docs/plans/룬_스킬_검토_및_개선안.md) 최종 요약표, 결정 \"이 룬 스킬 개선안을 확인하고 룬스킬 개선 진행하자\". 값: 에이전트가 정함(proto-0.24)"
+      }
+    },
+    {
+      "id": "axe_bump",
+      "name": "부딪쳐 쓰러뜨림",
+      "slot": "axe",
+      "tier": 1,
+      "rarity": "common",
+      "unique_effect": true,
+      "effect": "쓰러진 적이 조금 밀려나 닿은 적도 조금 다치고 쓰러진다",
+      "max_effect": "한 번 더 옆으로 쓰러뜨림",
+      "values": {
+        "reach": 14,
+        "stunScale": 0.6,
+        "push": 60,
+        "damageScale": 0.25
+      },
+      "values_note": "reach px, stunScale: 찍기 쓰러짐에 곱함, push, damageScale",
+      "intent": "쓰러짐을 둘레로 퍼뜨려 땅 쪼개기와 잇는다",
+      "status": "proposed",
+      "provenance": {
+        "kind": "assumed",
+        "note": "효과: 사용자 결정 2026-11-29(룬 다듬기) + 사용자 2026-12-01 개선안 문서(docs/plans/룬_스킬_검토_및_개선안.md) 최종 요약표, 결정 \"이 룬 스킬 개선안을 확인하고 룬스킬 개선 진행하자\"(약한 피해, 도미노). 값: proto-0.19 값 + 에이전트가 정함(proto-0.24 damageScale)"
+      }
+    },
+    {
+      "id": "axe_shatter",
+      "name": "갑옷 파쇄",
+      "slot": "axe",
+      "tier": 1,
+      "rarity": "common",
+      "unique_effect": true,
+      "effect": "맞은 적의 갑옷이 깨진다. 갑옷이 깨진 채 쓰러져 있다 죽으면 그 자리에서 충격파가 터진다",
+      "max_effect": "충격파가 둘레를 깨고 쓰러뜨림",
+      "values": {
+        "time": 3,
+        "radius": 26,
+        "damageScale": 0.35,
+        "knockback": 90,
+        "maxStun": 0.5
+      },
+      "values_note": "time: 깨짐 초, radius px, damageScale, knockback, maxStun: 3단계 충격파가 쓰러뜨리는 초",
+      "intent": "쓰러진 채 죽은 적이 터져 무리를 부순다(깨진 갑옷이 수치였던 것을 바꿈)",
+      "status": "proposed",
+      "provenance": {
+        "kind": "assumed",
+        "note": "효과: 사용자 2026-12-01 개선안 문서(docs/plans/룬_스킬_검토_및_개선안.md) 최종 요약표, 결정 \"이 룬 스킬 개선안을 확인하고 룬스킬 개선 진행하자\", 3단계 사용자 결정 2026-12-01 \"1 깨고 쓰러뜨리기\". 값: 에이전트가 정함(proto-0.24)"
+      }
+    },
+    {
+      "id": "axe_split",
+      "name": "갈라 찍기",
+      "slot": "axe",
+      "tier": 1,
+      "rarity": "rare",
+      "unique_effect": true,
+      "effect": "찍은 줄이 양옆으로 갈라진다",
+      "max_effect": "다섯 갈래",
+      "values": {
+        "angleDeg": 28
+      },
+      "values_note": "angleDeg: 갈라지는 각",
+      "intent": "도끼의 좁은 폭을 보완(드묾, 예전 모양 칸)",
+      "status": "proposed",
+      "provenance": {
+        "kind": "assumed",
+        "note": "효과: proto-0.8 모양 칸. 값: proto-0.8 값"
+      }
+    },
+    {
+      "id": "axe_throw",
+      "name": "도끼 투척",
+      "slot": "axe",
+      "tier": 1,
+      "rarity": "rare",
+      "unique_effect": true,
+      "effect": "세 번 찍을 때마다 도끼 하나를 마우스 쪽으로 던진다. 줄 위 적을 오래 쓰러뜨리고 손으로 돌아온다",
+      "max_effect": "도끼 둘이 부채꼴로",
+      "values": {
+        "every": 3,
+        "reachScale": 2.6,
+        "speed": 300,
+        "size": 9,
+        "damageScale": 0.35,
+        "stun": 1.4,
+        "knockback": 40
+      },
+      "max_values": {
+        "fanDeg": 12
+      },
+      "values_note": "every: 몇 번 찍기마다, reachScale: 찍는 줄 길이에 곱함, speed, size px, damageScale, stun 초, knockback. max_values.fanDeg: 3단계 두 도끼 사이 각",
+      "intent": "찍기가 닿지 않는 곳을 쓰러뜨린다(드묾)",
+      "status": "proposed",
+      "provenance": {
+        "kind": "assumed",
+        "note": "효과: 사용자 결정 2026-11-29 \"1 가끔 던지기\". 값: 에이전트가 정함(proto-0.20, 사용자 \"도끼 투척 해 봤는데 좋아\")"
+      }
+    },
+    {
+      "id": "axe_after",
+      "name": "여진",
+      "slot": "axe",
+      "tier": 1,
+      "rarity": "rare",
+      "unique_effect": true,
+      "effect": "찍은 자리가 잠깐 뒤 땅속에서 한 번 더 솟아 터진다",
+      "max_effect": "여진이 더 넓게 두 번",
+      "values": {
+        "delay": 0.25,
+        "drop": 0.06,
+        "damageScale": 0.6,
+        "again": 0.25,
+        "widthMax": 1.5
+      },
+      "values_note": "delay 초, drop: 솟는 시간, damageScale, again: 3단계 둘째까지 초, widthMax: 3단계 폭 배",
+      "intent": "찍은 자리가 땅속에서 다시 터진다(두 번 찍기 복붙을 바꿈)",
+      "status": "proposed",
+      "provenance": {
+        "kind": "assumed",
+        "note": "효과: 사용자 2026-12-01 개선안 문서(docs/plans/룬_스킬_검토_및_개선안.md) 최종 요약표, 결정 \"이 룬 스킬 개선안을 확인하고 룬스킬 개선 진행하자\". 값: 에이전트가 정함(proto-0.24)"
+      }
+    },
+    {
+      "id": "axe_rift",
+      "name": "대지 가르기",
+      "slot": "axe",
+      "tier": 1,
+      "rarity": "legend",
+      "unique_effect": true,
+      "effect": "찍은 줄 끝에서 땅이 갈라져 앞으로 뻗으며, 지나는 길의 적을 모두 쓰러뜨린다. 찍기가 조금 느려진다",
+      "max_effect": "갈라진 끝에서 크게 터진다",
+      "values": {
+        "reach": 110,
+        "speed": 280,
+        "half": 11,
+        "damageScale": 0.5,
+        "stun": 1,
+        "knockback": 30,
+        "cooldownScale": 1.15,
+        "endRadius": 34,
+        "endScale": 0.9
+      },
+      "values_note": "reach px, speed, half px, damageScale, stun 초, knockback, cooldownScale: 대가, endRadius·endScale: 3단계 끝 터짐",
+      "intent": "땅을 갈라 앞길을 모두 쓰러뜨린다(전설, 끌어 쓰러뜨리기를 바꿈)",
+      "status": "proposed",
+      "provenance": {
+        "kind": "assumed",
+        "note": "효과: 사용자 2026-12-01 개선안 문서(docs/plans/룬_스킬_검토_및_개선안.md) 최종 요약표, 결정 \"이 룬 스킬 개선안을 확인하고 룬스킬 개선 진행하자\". 값: 에이전트가 정함(proto-0.24, 문서의 대가 \"쿨타임 소폭 증가\")"
+      }
+    },
+    {
+      "id": "spear_swing",
+      "name": "창대 후려치기",
+      "slot": "spear",
+      "tier": 1,
+      "rarity": "common",
+      "unique_effect": true,
+      "effect": "찌른 뒤 창대를 휘둘러 양옆 가까운 적을 베고 밀어낸다",
+      "max_effect": "두 번 후려친다",
+      "values": {
+        "radius": 34,
+        "fromDeg": 45,
+        "toDeg": 135,
+        "damageScale": 0.5,
+        "knockback": 110,
+        "again": 0.12
+      },
+      "values_note": "radius px, fromDeg·toDeg: 앞에서 벗어난 각, damageScale, knockback, again: 3단계 둘째까지 초",
+      "intent": "창의 옆구리를 지킨다(옆 치기가 파편과 같던 것을 바꿈)",
+      "status": "proposed",
+      "provenance": {
+        "kind": "assumed",
+        "note": "효과: 사용자 2026-12-01 개선안 문서(docs/plans/룬_스킬_검토_및_개선안.md) 최종 요약표, 결정 \"이 룬 스킬 개선안을 확인하고 룬스킬 개선 진행하자\". 값: 에이전트가 정함(proto-0.24, 3단계는 문서의 \"후려치기 2회\")"
+      }
+    },
+    {
+      "id": "spear_haste",
+      "name": "관통 가속",
+      "slot": "spear",
+      "tier": 1,
+      "rarity": "common",
+      "unique_effect": true,
+      "effect": "한 번 찌르기로 셋 이상 꿰뚫으면 다음 찌르기가 빨리 온다",
+      "max_effect": "더 빠르고, 빨리 걷기",
+      "values": {
+        "need": 3,
+        "cut": 0.25,
+        "cutMax": 0.4,
+        "moveScale": 1.25,
+        "moveTime": 1
+      },
+      "values_note": "need: 꿰뚫어야 하는 수, cut/cutMax: 다음 찌르기를 당기는 몫(3단계), moveScale·moveTime: 3단계 빨리 걷기",
+      "intent": "한 줄로 많이 꿰면 빨라진다(꿰인 자국 복붙을 바꿈)",
+      "status": "proposed",
+      "provenance": {
+        "kind": "assumed",
+        "note": "효과: 사용자 2026-12-01 개선안 문서(docs/plans/룬_스킬_검토_및_개선안.md) 최종 요약표, 결정 \"이 룬 스킬 개선안을 확인하고 룬스킬 개선 진행하자\". 값: 에이전트가 정함(proto-0.24)"
+      }
+    },
+    {
+      "id": "spear_chain",
+      "name": "연쇄 관통",
+      "slot": "spear",
+      "tier": 1,
+      "rarity": "common",
+      "unique_effect": true,
+      "effect": "꿰뚫은 적이 하나 늘 때마다 그 뒤의 적이 더 다친다",
+      "max_effect": "더 많이 쌓인다",
+      "values": {
+        "perStack": 0.15,
+        "cap": 4,
+        "capMax": 7
+      },
+      "values_note": "perStack: 하나마다 더하는 몫, cap/capMax: 쌓임 한도(3단계)",
+      "intent": "적을 길게 세울수록 뒤가 세진다(끝 꿰뚫기를 바꿈)",
+      "status": "proposed",
+      "provenance": {
+        "kind": "assumed",
+        "note": "효과: 사용자 2026-12-01 개선안 문서(docs/plans/룬_스킬_검토_및_개선안.md) 최종 요약표, 결정 \"이 룬 스킬 개선안을 확인하고 룬스킬 개선 진행하자\". 값: 에이전트가 정함(proto-0.24)"
+      }
+    },
+    {
+      "id": "spear_tip",
+      "name": "창끝 터짐",
+      "slot": "spear",
+      "tier": 1,
+      "rarity": "rare",
+      "unique_effect": true,
+      "effect": "찌른 끝에서 짧게 퍼진다",
+      "max_effect": "바깥 고리가 한 번 더",
+      "values": {
+        "radius": 22,
+        "damageScale": 0.6,
+        "knockback": 120
+      },
+      "max_values": {
+        "delay": 0.1,
+        "outerScale": 1.9,
+        "damageScale": 0.4,
+        "knockback": 100
+      },
+      "values_note": "radius px, damageScale(창 배수 없이), knockback. max_values: delay 초, outerScale: 바깥 고리 반지름 배, damageScale, knockback",
+      "intent": "창 끝 거리를 맞추게 한다(드묾, 예전 모양 칸)",
+      "status": "proposed",
+      "provenance": {
+        "kind": "assumed",
+        "note": "효과: proto-0.8 모양 칸, 3단계 사용자 2026-12-01 개선안 문서(docs/plans/룬_스킬_검토_및_개선안.md) 최종 요약표, 결정 \"이 룬 스킬 개선안을 확인하고 룬스킬 개선 진행하자\". 값: proto-0.8 값, max_values는 에이전트가 정함(proto-0.24)"
+      }
+    },
+    {
+      "id": "spear_double",
+      "name": "두 번 찌르기",
+      "slot": "spear",
+      "tier": 1,
+      "rarity": "rare",
+      "unique_effect": true,
+      "effect": "짧게 한 번 더 찌른다",
+      "max_effect": "세 번 찌르기",
+      "values": {
+        "delay": 0.18,
+        "damageScale": 0.8
+      },
+      "values_note": "delay 초, damageScale",
+      "intent": "창의 빠른 연격(드묾, 예전 모양 칸)",
+      "status": "proposed",
+      "provenance": {
+        "kind": "assumed",
+        "note": "효과: proto-0.8 모양 칸. 값: proto-0.8 값"
+      }
+    },
+    {
+      "id": "spear_gather",
+      "name": "꿰어 모으기",
+      "slot": "spear",
+      "tier": 1,
+      "rarity": "rare",
+      "unique_effect": true,
+      "effect": "꿰뚫은 적이 창 줄로 모인다",
+      "max_effect": "모인 적 발 묶기",
+      "values": {
+        "pull": 0.8
+      },
+      "max_values": {
+        "root": 0.5
+      },
+      "values_note": "pull: 줄 쪽으로 끄는 몫. max_values.root: 3단계 발 묶는 초",
+      "intent": "꿰뚫은 적을 한 줄로 모은다(드묾, 예전 모양 칸)",
+      "status": "proposed",
+      "provenance": {
+        "kind": "assumed",
+        "note": "효과: proto-0.8 모양 칸, 3단계 사용자 2026-12-01 개선안 문서(docs/plans/룬_스킬_검토_및_개선안.md) 최종 요약표, 결정 \"이 룬 스킬 개선안을 확인하고 룬스킬 개선 진행하자\". 값: proto-0.8 값, max_values는 에이전트가 정함(proto-0.24)"
+      }
+    },
+    {
+      "id": "spear_skewer",
+      "name": "꼬치 대폭발",
+      "slot": "spear",
+      "tier": 1,
+      "rarity": "legend",
+      "unique_effect": true,
+      "effect": "꿰뚫은 적을 줄 끝으로 날려 모으고, 모인 수만큼 크게 터진다. 찌르기가 조금 느려진다",
+      "max_effect": "끝에서 두 번 터진다",
+      "values": {
+        "fling": 0.9,
+        "delay": 0.25,
+        "maxCount": 8,
+        "baseRadius": 14,
+        "perEnemy": 4,
+        "baseScale": 0.3,
+        "perEnemyScale": 0.08,
+        "knockback": 60,
+        "cooldownScale": 1.15,
+        "again": 0.25
+      },
+      "values_note": "fling: 끝으로 날리는 몫, delay 초, maxCount, baseRadius·perEnemy px, baseScale·perEnemyScale: 세기, knockback, cooldownScale: 대가, again: 3단계 둘째까지 초",
+      "intent": "꿰어 모은 수만큼 끝에서 크게 터진다(전설, 꿰어 던지기의 줄 -15%를 없앰)",
+      "status": "proposed",
+      "provenance": {
+        "kind": "assumed",
+        "note": "효과: 사용자 2026-12-01 개선안 문서(docs/plans/룬_스킬_검토_및_개선안.md) 최종 요약표, 결정 \"이 룬 스킬 개선안을 확인하고 룬스킬 개선 진행하자\". 값: 에이전트가 정함(proto-0.24, 문서의 대가 \"쿨타임 소폭 증가\")"
+      }
+    }
+  ],
+  "drop_tables": {
+    "elite_rune": {
+      "intent": "정예가 쓰러지며 떨어뜨리는 룬의 등급. 천장 없음(법칙 18 \"무조건 랜덤\")",
+      "entries": [
+        {
+          "rarity": "common",
+          "weight": 70
+        },
+        {
+          "rarity": "rare",
+          "weight": 25
+        },
+        {
+          "rarity": "legend",
+          "weight": 5
+        }
+      ]
+    }
+  }
+}
