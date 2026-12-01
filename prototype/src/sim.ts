@@ -3083,7 +3083,12 @@ export class Sim {
       for (const e of this.enemies) {
         if (e.hp <= 0 || Math.hypot(e.x - b.x, e.y - b.y) > reach) continue;
         const dead = this.damageEnemy(e, b.x, b.y, this.ring.damage * this.runeScale * CFG.branches.axe.damageScale * S.damageScale, S.knockback);
-        if (!dead && this.maxed('axe_shatter')) e.armor = S.time;
+        // at its last level those it does not kill are cracked and knocked down (사용자 결정 2026-12-01 "1 깨고 쓰러뜨리기"):
+        // before, it only cracked them, which did nothing since every chop cracks before it hits
+        if (!dead && this.maxed('axe_shatter')) {
+          e.armor = S.time;
+          e.stun = Math.max(e.stun, S.maxStun);
+        }
       }
       this.emit({ kind: 'shock', x: b.x, y: b.y, r: S.radius });
     }

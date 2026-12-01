@@ -183,7 +183,7 @@ export const CFG = {
       sword_ghost: { kind: 'action', desc: '잔상 둘' },
       axe_spray: { kind: 'action', desc: '돌조각 다섯' },
       axe_bump: { kind: 'action', desc: '한 번 더 옆으로 쓰러뜨림' },
-      axe_shatter: { kind: 'action', desc: '충격파가 둘레 갑옷도 깸' },
+      axe_shatter: { kind: 'action', desc: '충격파가 둘레를 깨고 쓰러뜨림' },
       axe_split: { kind: 'action', desc: '다섯 갈래' },
       axe_throw: { kind: 'action', desc: '도끼 둘이 부채꼴로' },
       axe_after: { kind: 'action', desc: '여진이 더 넓게 두 번' },
@@ -264,8 +264,12 @@ export const CFG = {
       axe_spray: { count: 3, countMax: 5, fanDeg: 40, reach: 48, speed: 320, half: 5, damageScale: 0.4, knockback: 50 },
       /** an enemy the chop knocks down knocks down those within `reach` of it for stunScale of the chop's knockdown and hurts them for damageScale. At max each of those does it once more */
       axe_bump: { reach: 14, stunScale: 0.6, push: 60, damageScale: 0.25 },
-      /** hit enemies are cracked for `time` s; a cracked enemy that dies knocked down sends a shockwave within `radius` (one layer). At max the shockwave cracks those around it */
-      axe_shatter: { time: 3, radius: 26, damageScale: 0.35, knockback: 90 },
+      /**
+       * hit enemies are cracked for `time` s; a cracked enemy that dies knocked down sends a shockwave within `radius` (one
+       * layer). At max the shockwave cracks those around it and knocks them down maxStun s, so another hit that kills them
+       * then (stones, a thrown axe, an eruption, the quake) sends one more (사용자 결정 2026-12-01 "1 깨고 쓰러뜨리기")
+       */
+      axe_shatter: { time: 3, radius: 26, damageScale: 0.35, knockback: 90, maxStun: 0.5 },
       /** `delay` s after a chop its lines erupt again where they were (drop `drop` s) for damageScale. At max a second one `again` s later, both widthMax x as wide */
       axe_after: { delay: 0.25, drop: 0.06, damageScale: 0.6, again: 0.25, widthMax: 1.5 },
       /** a crack runs from each line's end `reach` px at `speed`, `half` px either side, hurting and knocking down `stun` s; chops come cooldownScale slower. At max a burst within endRadius at its end */
