@@ -175,25 +175,25 @@ export const CFG = {
      */
     max: {
       sword_crescent: { kind: 'action', desc: '검기 두 번' },
-      sword_haste: { kind: 'action', desc: '더 빨라지고, 가득 차면 잠깐 빨리 걷는다' },
-      sword_wound: { kind: 'action', desc: '터짐이 둘레 적에게 상처를 옮긴다' },
+      sword_haste: { kind: 'action', desc: '한도가 크고, 차면 빨리 걷기' },
+      sword_wound: { kind: 'action', desc: '터짐이 상처를 옮긴다' },
       sword_return: { kind: 'action', desc: '세 번 쓸기' },
       sword_wave: { kind: 'action', desc: '칼바람 두 겹' },
-      sword_bat: { kind: 'action', desc: '부딪힌 적도 한 번 더 밀려난다' },
+      sword_bat: { kind: 'action', desc: '부딪힌 적도 밀려난다' },
       sword_ghost: { kind: 'action', desc: '잔상 둘' },
       axe_spray: { kind: 'action', desc: '돌조각 다섯' },
-      axe_bump: { kind: 'action', desc: '쓰러진 적이 한 번 더 옆 적을 쓰러뜨린다' },
-      axe_shatter: { kind: 'action', desc: '충격파가 둘레 적의 갑옷도 깬다' },
+      axe_bump: { kind: 'action', desc: '한 번 더 옆으로 쓰러뜨림' },
+      axe_shatter: { kind: 'action', desc: '충격파가 둘레 갑옷도 깸' },
       axe_split: { kind: 'action', desc: '다섯 갈래' },
       axe_throw: { kind: 'action', desc: '도끼 둘이 부채꼴로' },
       axe_after: { kind: 'action', desc: '여진이 더 넓게 두 번' },
       axe_rift: { kind: 'action', desc: '갈라진 끝에서 크게 터진다' },
       spear_swing: { kind: 'action', desc: '두 번 후려친다' },
-      spear_haste: { kind: 'action', desc: '더 빨라지고, 잠깐 빨리 걷는다' },
+      spear_haste: { kind: 'action', desc: '더 빠르고, 빨리 걷기' },
       spear_chain: { kind: 'action', desc: '더 많이 쌓인다' },
-      spear_tip: { kind: 'action', desc: '안쪽 터짐 뒤 바깥 고리가 터진다' },
+      spear_tip: { kind: 'action', desc: '바깥 고리가 한 번 더' },
       spear_double: { kind: 'action', desc: '세 번 찌르기' },
-      spear_gather: { kind: 'action', desc: '모인 적이 잠깐 발이 묶인다' },
+      spear_gather: { kind: 'action', desc: '모인 적 발 묶기' },
       spear_skewer: { kind: 'action', desc: '끝에서 두 번 터진다' },
     } as Record<string, RuneMax>,
     /** proto-0.22: the action rewards' own values (degrees between fanned axes, the extra pass's delay) */
@@ -252,8 +252,12 @@ export const CFG = {
       sword_haste: { perHit: 0.05, cap: 0.3, capMax: 0.45, moveScale: 1.25, moveTime: 1 },
       /** hit enemies are wounded for `time` s; a wounded enemy that dies, or that the spin hits, bursts within `radius` (one layer: a burst's kills do not burst). At max the burst wounds those around it */
       sword_wound: { time: 3, radius: 18, damageScale: 0.5, knockback: 60 },
-      /** the last pass knocks `knockback`; a flung enemy that touches another (after `arm` s, within `fly` s) hurts both for damageScale and stops both `stun` s. At max the one it hits is pushed `again` more */
-      sword_bat: { knockback: 320, arm: 0.06, fly: 0.5, reach: 3, damageScale: 0.4, stun: 0.6, again: 160 },
+      /**
+       * the last pass knocks `knockback`; a flung enemy (after `arm` s, within `fly` s, while faster than minSpeed) that touches
+       * another lying ahead of its flight (cos >= `ahead`) and not flung itself hurts both for damageScale, stops both `stun` s
+       * and keeps `keep` of its speed. At max the one it hits is pushed `again` along the flight
+       */
+      sword_bat: { knockback: 320, arm: 0.06, fly: 0.5, minSpeed: 60, ahead: 0.5, reach: 3, keep: 0.5, damageScale: 0.4, stun: 0.6, again: 160 },
       /** `delay` s after the sweep, a single pass of radiusScale x the reach sweeps where it was, for damageScale; the sweep itself does bodyScale. At max a second one `again` s later */
       sword_ghost: { delay: 0.25, radiusScale: 1.2, damageScale: 0.7, bodyScale: 0.85, again: 0.25 },
       /** `count` stones (countMax at max) fly from each line's end over fanDeg, `reach` px at `speed`, touching `half` px either side */
@@ -274,7 +278,7 @@ export const CFG = {
       spear_haste: { need: 3, cut: 0.25, cutMax: 0.4, moveScale: 1.25, moveTime: 1 },
       /** each enemy already pierced by this thrust makes the next one take perStack more, up to `cap` stacks (capMax at max) */
       spear_chain: { perStack: 0.15, cap: 4, capMax: 7 },
-      /** spear_tip at max: `delay` s after the burst a ring from its edge out to outerScale x its radius */
+      /** spear_tip at max: `delay` s after the burst a ring from its edge out to outerScale x its radius (like spear_tip itself, without the spear's damageScale) */
       spear_tipMax: { delay: 0.1, outerScale: 1.9, damageScale: 0.4, knockback: 100 },
       /** spear_gather at max: pulled enemies cannot walk for `root` s */
       spear_gatherMax: { root: 0.5 },

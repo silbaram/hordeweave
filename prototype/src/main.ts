@@ -668,7 +668,8 @@ function drawRune(u: number, ox: number, oy: number, w: number) {
   text(`기술 룬 · ${RARITY_NAME[d.rarity]}`, cxm, oy + 58 * u, 17 * u, col, 'center', 800);
   const pool = CFG.runes.pool[sim.branch!];
   const rw = 150 * u;
-  const rh = 104 * u;
+  // proto-0.24: taller, so three lines of desc, the level line and the reward line each have a row
+  const rh = 120 * u;
   const gap = 18 * u;
   const x0 = cxm - rw - gap / 2;
   const y0 = oy + 82 * u;
@@ -702,8 +703,8 @@ function drawRune(u: number, ox: number, oy: number, w: number) {
       // proto-0.22: what taking it again does; the last level's reward
       const mx = CFG.runes.max[id];
       const lastNext = held && held.level + 1 >= CFG.runes.maxLevel;
-      if (held) text(lastNext ? `가진 룬: 단계 ${held.level} → ${held.level + 1} · 끝: ${mx?.desc ?? ''}` : `가진 룬: 단계 ${held.level} → ${held.level + 1}`, x + rw / 2, y0 + 97 * u, 7.5 * u, lastNext ? '#ffcf4a' : '#9ff0b0', 'center', 800);
-      else if (mx) text(`${CFG.runes.maxLevel}단계에: ${mx.desc}`, x + rw / 2, y0 + 97 * u, 7 * u, '#8d99b8', 'center', 600);
+      if (held) text(`가진 룬: 단계 ${held.level} → ${held.level + 1}`, x + rw / 2, y0 + 101 * u, 7.5 * u, '#9ff0b0', 'center', 800);
+      if (mx) text(lastNext ? `끝 보상: ${mx.desc}` : `${CFG.runes.maxLevel}단계에: ${mx.desc}`, x + rw / 2, y0 + 112 * u, 7 * u, lastNext ? '#ffcf4a' : '#8d99b8', 'center', lastNext ? 800 : 600);
     }
   });
   if (sinceStop >= 0 && sinceStop < 0.3) {
@@ -711,20 +712,20 @@ function drawRune(u: number, ox: number, oy: number, w: number) {
     ctx.fillRect(0, 0, canvas.width, canvas.height);
   }
   if (!clock.done) {
-    text('아무 키나 클릭: 바로 멈춤', cxm, oy + 204 * u, 9 * u, '#9aa6c4', 'center', 600);
+    text('아무 키나 클릭: 바로 멈춤', cxm, oy + 216 * u, 9 * u, '#9aa6c4', 'center', 600);
     return;
   }
   if (d.stage === 'pick') {
-    text('1/2 또는 클릭: 하나를 기본 공격에 붙입니다 (판은 멈춰 있음)', cxm, oy + 204 * u, 10 * u, '#eef3ff', 'center', 700);
-    text(`룬 칸 ${sim.runeSlots.length}/${CFG.runes.slots} · 가진 룬을 고르면 단계가 오릅니다 (단계마다 기본 공격 +${Math.round(CFG.runes.levelDamage * 100)}%, ${CFG.runes.maxLevel}단계에 끝 보상)`, cxm, oy + 220 * u, 8.5 * u, '#9aa6c4', 'center', 500);
+    text('1/2 또는 클릭: 하나를 기본 공격에 붙입니다 (판은 멈춰 있음)', cxm, oy + 216 * u, 10 * u, '#eef3ff', 'center', 700);
+    text(`룬 칸 ${sim.runeSlots.length}/${CFG.runes.slots} · 가진 룬을 고르면 단계가 오릅니다 (단계마다 기본 공격 +${Math.round(CFG.runes.levelDamage * 100)}%, ${CFG.runes.maxLevel}단계에 끝 보상)`, cxm, oy + 232 * u, 8.5 * u, '#9aa6c4', 'center', 500);
   } else {
     // slots full: drop one held rune or the new one
     const nd = runeDef(d.pick!)!;
-    text(`룬 칸이 찼습니다 — 뺄 룬을 고르세요 (새 룬: ${nd.name})`, cxm, oy + 204 * u, 10 * u, '#ffe9a8', 'center', 800);
+    text(`룬 칸이 찼습니다 — 뺄 룬을 고르세요 (새 룬: ${nd.name})`, cxm, oy + 216 * u, 10 * u, '#ffe9a8', 'center', 800);
     const bw = 112 * u;
     const bg = 8 * u;
     const bx0 = cxm - (bw * 4 + bg * 3) / 2;
-    const by = oy + 216 * u;
+    const by = oy + 228 * u;
     [...sim.runeSlots.map((r) => ({ id: r.id, level: r.level, newOne: false })), { id: d.pick!, level: 1, newOne: true }].forEach((r, i) => {
       const def = runeDef(r.id)!;
       const x = bx0 + i * (bw + bg);
@@ -939,23 +940,24 @@ function drawGrow(u: number, ox: number, oy: number, w: number) {
     for (let i = 0; i < CFG.runes.slots; i++) {
       const r = sim.runeSlots[i];
       const d = r ? runeDef(r.id) : null;
-      const ry = y + (28 + i * 50) * u;
+      // proto-0.24: taller rows so a three-line desc and the reward fit
+      const ry = y + (28 + i * 56) * u;
       ctx.strokeStyle = d ? RARITY_COLOR[d.rarity] : 'rgba(111, 122, 153, 0.5)';
       ctx.lineWidth = 1;
-      ctx.strokeRect(bx + 6 * u, ry, bw - 12 * u, 44 * u);
+      ctx.strokeRect(bx + 6 * u, ry, bw - 12 * u, 52 * u);
       if (!d) {
         text('빈 칸', bx + 12 * u, ry + 11 * u, 9 * u, '#6f7a99', 'left', 700);
         continue;
       }
       text(`${d.name} ${runeDots(r!.level)}`, bx + 12 * u, ry + 11 * u, 9.5 * u, RARITY_COLOR[d.rarity], 'left', 800);
       text(RARITY_NAME[d.rarity], bx + bw - 12 * u, ry + 11 * u, 7.5 * u, RARITY_COLOR[d.rarity], 'right', 700);
-      wrap(d.desc, bw - 28 * u, 7 * u).slice(0, 2).forEach((line, j) => text(line, bx + 16 * u, ry + (22 + j * 8) * u, 7 * u, '#cbd6ee', 'left', 500));
+      wrap(d.desc, bw - 28 * u, 7 * u).slice(0, 3).forEach((line, j) => text(line, bx + 16 * u, ry + (21 + j * 8) * u, 7 * u, '#cbd6ee', 'left', 500));
       // proto-0.22: the last level's reward, lit once reached
       const mx = CFG.runes.max[d.id];
       const top = r!.level >= CFG.runes.maxLevel;
-      if (mx) text(`${top ? '끝 보상' : `${CFG.runes.maxLevel}단계에`}: ${mx.desc}`, bx + 16 * u, ry + 39 * u, 7 * u, top ? '#ffcf4a' : '#8d99b8', 'left', top ? 800 : 600);
+      if (mx) text(`${top ? '끝 보상' : `${CFG.runes.maxLevel}단계에`}: ${mx.desc}`, bx + 16 * u, ry + 46 * u, 7 * u, top ? '#ffcf4a' : '#8d99b8', 'left', top ? 800 : 600);
     }
-    wrap('정예와 보스가 떨어뜨립니다. 주우면 둘 중 하나를 붙이고, 칸이 차면 하나를 뺍니다', bw - 20 * u, 7 * u).forEach((line, j) => text(line, bx + 10 * u, y + (184 + j * 9) * u, 7 * u, '#9aa6c4', 'left', 500));
+    wrap('정예와 보스가 떨어뜨립니다. 주우면 둘 중 하나를 붙이고, 칸이 차면 하나를 뺍니다', bw - 20 * u, 7 * u).forEach((line, j) => text(line, bx + 10 * u, y + (198 + j * 9) * u, 7 * u, '#9aa6c4', 'left', 500));
     drawKeyColumn(u, bx + bw + gap, y, kcw, ch, canSkill);
     text('숫자나 클릭으로 스킬 칸(6/7 우클릭 갈림, 8/9 Q 갈림) · Z X C나 클릭으로 능력치 · 칸마다 찍을 수 있는 레벨이 있음 · 갈림은 하나를 찍으면 나머지가 닫힘', ox + w / 2, oy + 313 * u, 8 * u, '#9aa6c4', 'center', 500);
     return;

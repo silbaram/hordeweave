@@ -260,6 +260,8 @@ export interface Pulse {
   extra?: boolean;
   /** proto-0.24 sword_ghost's phantom pass, axe_after's eruption (drawn paler / earthier) */
   look?: 'ghost' | 'after';
+  /** proto-0.24 axe_bump: enemies this chop knocked down (or killed), bumping their neighbours once the chop has landed */
+  bumps?: Enemy[];
 }
 
 /**
@@ -283,6 +285,8 @@ export interface RuneShot {
   age: number;
   /** age when it reached its end (-1 while travelling); kept a moment for its afterglow */
   doneAt: number;
+  /** enemies the attack it came from hit; it leaves them out (review: an enemy at the line's end took the chop and every stone) */
+  skip: Set<number>[];
   /** axe_rift at its last level: bursts at its end */
   endBurst: boolean;
 }
@@ -593,7 +597,7 @@ export class Sim {
   private hasteUntil = 0;
   private hasteScale = 1;
   /** proto-0.24 sword_wound bursts and axe_shatter shockwaves waiting to land, and whether one is landing (one layer) */
-  private woundQueue: { x: number; y: number }[] = [];
+  private woundQueue: { x: number; y: number; src?: number }[] = [];
   private crackQueue: { x: number; y: number }[] = [];
   private inRuneBurst = false;
   runeDraw: RuneDraw | null = null;
@@ -1276,25 +1280,34 @@ export class Sim {
         continue;
       }
       if (e.bat < T.arm) continue;
+      // proto-0.24 (review): it counts as flying while it still moves fast; it hits only what lies ahead of its flight
+      // and is not flying itself (before: any touching neighbour, so in a crowd every flier stopped at once)
+      const sp = Math.hypot(e.kx, e.ky);
+      if (sp < T.minSpeed) {
+        e.bat = -1;
+        continue;
+      }
+      const vx = e.kx / sp;
+      const vy = e.ky / sp;
       const er = e.r ?? CFG.enemy.radius;
       for (const n of this.enemies) {
-        if (n === e || n.hp <= 0) continue;
+        if (n === e || n.hp <= 0 || (n.bat !== undefined && n.bat >= 0)) continue;
         const d = Math.hypot(n.x - e.x, n.y - e.y);
         if (d > er + (n.r ?? CFG.enemy.radius) + T.reach) continue;
+        if ((n.x - e.x) * vx + (n.y - e.y) * vy < T.ahead * d) continue;
         const dmg = this.ring.damage * this.runeScale * CFG.branches.sword.damageScale * T.damageScale;
         this.damageEnemy(n, e.x, e.y, dmg, 0);
         this.damageEnemy(e, n.x, n.y, dmg, 0);
         n.stun = Math.max(n.stun, T.stun);
         e.stun = Math.max(e.stun, T.stun);
-        // the flung one stops where it hit
-        e.kx *= 0.2;
-        e.ky *= 0.2;
+        // the flung one loses some of its speed where it hit (one hit per flight)
+        e.kx *= T.keep;
+        e.ky *= T.keep;
         e.bat = -1;
-        // proto-0.24 at its last level: the one it hit is pushed on
+        // proto-0.24 at its last level: the one it hit is pushed on along the flight
         if (this.maxed('sword_bat')) {
-          const k = d || 1;
-          n.kx += ((n.x - e.x) / k) * T.again;
-          n.ky += ((n.y - e.y) / k) * T.again;
+          n.kx += vx * T.again;
+          n.ky += vy * T.again;
         }
         this.emit({ kind: 'burst', x: (e.x + n.x) / 2, y: (e.y + n.y) / 2, r: 8, tone: 'warm' });
         hurt = true;
@@ -1332,13 +1345,14 @@ export class Sim {
     if (pu.branch === 'sword' && this.has('sword_haste')) {
       const H = V.sword_haste;
       const cap = this.maxed('sword_haste') ? H.capMax : H.cap;
-      cut = Math.min(cap, H.perHit * pu.hits);
+      // each enemy counts once though sword_return's pass back hits it again (review)
+      cut = Math.min(cap, H.perHit * new Set([...pu.hit, ...pu.hit2]).size);
       full = this.maxed('sword_haste') && cut >= cap;
       if (full) this.hasteScale = H.moveScale;
       if (full) this.hasteUntil = this.t + H.moveTime;
     } else if (pu.branch === 'spear' && this.has('spear_haste')) {
       const H = V.spear_haste;
-      if (pu.hits >= H.need) {
+      if (pu.hit.size >= H.need) {
         cut = this.maxed('spear_haste') ? H.cutMax : H.cut;
         full = this.maxed('spear_haste');
         if (full) this.hasteScale = H.moveScale;
@@ -1431,7 +1445,7 @@ export class Sim {
         // proto-0.24 sword_crescent: a narrow arc flies on from the sweep's edge (twice at its last level)
         if (this.has('sword_crescent')) {
           const C = V.sword_crescent;
-          const fly = () => this.shoot('crescent', o.x + fx * pu.radius * C.startScale, o.y + fy * pu.radius * C.startScale, fx, fy, C.reach, C.speed, C.half, dmg() * B.sword.damageScale * C.damageScale, C.knockback, 0);
+          const fly = () => this.shoot('crescent', o.x + fx * pu.radius * C.startScale, o.y + fy * pu.radius * C.startScale, fx, fy, C.reach, C.speed, C.half, dmg() * B.sword.damageScale * C.damageScale, C.knockback, 0, [pu.hit, pu.hit2]);
           at(pu.expand, fly);
           if (this.maxed('sword_crescent')) at(pu.expand + C.again, fly);
         }
@@ -1447,7 +1461,7 @@ export class Sim {
             for (const [cx, cy] of lines) {
               for (let i = 0; i < n; i++) {
                 const [tx, ty] = turn(cx, cy, -S.fanDeg / 2 + (S.fanDeg * i) / (n - 1));
-                this.shoot('stone', pu.x + cx * pu.len, pu.y + cy * pu.len, tx, ty, S.reach, S.speed, S.half, dmg() * B.axe.damageScale * S.damageScale, S.knockback, 0);
+                this.shoot('stone', pu.x + cx * pu.len, pu.y + cy * pu.len, tx, ty, S.reach, S.speed, S.half, dmg() * B.axe.damageScale * S.damageScale, S.knockback, 0, [pu.hit]);
               }
             }
           });
@@ -1456,11 +1470,12 @@ export class Sim {
         if (this.has('axe_rift')) {
           const R = V.axe_rift;
           at(pu.expand, () => {
-            for (const [cx, cy] of lines) this.shoot('rift', pu.x + cx * pu.len, pu.y + cy * pu.len, cx, cy, R.reach, R.speed, R.half, dmg() * B.axe.damageScale * R.damageScale, R.knockback, R.stun, this.maxed('axe_rift'));
+            for (const [cx, cy] of lines) this.shoot('rift', pu.x + cx * pu.len, pu.y + cy * pu.len, cx, cy, R.reach, R.speed, R.half, dmg() * B.axe.damageScale * R.damageScale, R.knockback, R.stun, [pu.hit], this.maxed('axe_rift'));
           });
         }
-        // proto-0.20 axe_throw: every few chops (repeats count) an axe flies along each line too
-        if (this.has('axe_throw') && ++this.chopCount % V.axe_throw.every === 0) {
+        // proto-0.20 axe_throw: every few chops (repeats count) an axe flies along each line too. proto-0.24: axe_after's
+        // eruptions come from the ground, not the hand: they neither count nor throw
+        if (this.has('axe_throw') && pu.look !== 'after' && ++this.chopCount % V.axe_throw.every === 0) {
           // proto-0.22 at its last level: two axes fanned apart on each line
           const fan = this.maxed('axe_throw') ? [M.throwFanDeg / 2, -M.throwFanDeg / 2] : [0];
           for (const [cx, cy] of lines) {
@@ -1496,8 +1511,8 @@ export class Sim {
   }
 
   /** proto-0.24: sends a crescent, a stone or a crack along the floor */
-  private shoot(kind: RuneShot['kind'], x: number, y: number, dx: number, dy: number, reach: number, speed: number, half: number, dmg: number, knock: number, stun: number, endBurst = false) {
-    this.shots.push({ kind, x, y, dx, dy, reach, speed, half, dist: 0, dmg, knock, stun, hit: new Set(), age: 0, doneAt: -1, endBurst });
+  private shoot(kind: RuneShot['kind'], x: number, y: number, dx: number, dy: number, reach: number, speed: number, half: number, dmg: number, knock: number, stun: number, skip: Set<number>[], endBurst = false) {
+    this.shots.push({ kind, x, y, dx, dy, reach, speed, half, dist: 0, dmg, knock, stun, hit: new Set(), age: 0, doneAt: -1, endBurst, skip });
   }
 
   /** proto-0.24: moves the rune shots on; each enemy within `half` of the stretch it crossed this step is hit once */
@@ -1508,7 +1523,7 @@ export class Sim {
       const from = sh.dist;
       sh.dist = Math.min(sh.reach, sh.dist + sh.speed * dt);
       for (const e of this.enemies) {
-        if (e.hp <= 0 || sh.hit.has(e.id)) continue;
+        if (e.hp <= 0 || sh.hit.has(e.id) || sh.skip.some((k) => k.has(e.id))) continue;
         const er = e.r ?? CFG.enemy.radius;
         const a = sh.dx * (e.x - sh.x) + sh.dy * (e.y - sh.y);
         if (a < from - er || a > sh.dist + er || Math.abs(sh.dx * (e.y - sh.y) - sh.dy * (e.x - sh.x)) > sh.half + er) continue;
@@ -1516,8 +1531,8 @@ export class Sim {
         const killed = this.damageEnemy(e, sh.x + sh.dx * a - sh.dx * 4, sh.y + sh.dy * a - sh.dy * 4, sh.dmg, sh.knock);
         if (!killed) {
           if (sh.stun > 0) e.stun = Math.max(e.stun, sh.stun);
-          // the axe's stones and crack carry the axe's hit runes, the crescent the sword's
-          this.runeMarks(e, sh.kind === 'crescent' ? 'sword' : 'axe', sh.hit);
+          // the axe's stones and crack carry the axe's hit runes, the crescent the sword's; only the crack knocks down
+          this.runeMarks(e, sh.kind === 'crescent' ? 'sword' : 'axe', sh.hit, sh.kind === 'rift');
         }
       }
       if (sh.dist >= sh.reach) {
@@ -1538,12 +1553,14 @@ export class Sim {
    * proto-0.24: what a rune adds to a hit that did not kill: sword_wound wounds (sword), axe_shatter cracks and axe_bump
    * knocks into neighbours (axe). Chops, thrown axes, stones and cracks carry the axe's; sweeps and crescents the sword's
    */
-  private runeMarks(e: Enemy, weapon: 'sword' | 'axe' | 'spear', skip: Set<number>) {
+  private runeMarks(e: Enemy, weapon: 'sword' | 'axe' | 'spear', skip: Set<number>, knocks = true) {
     const V = CFG.runes.values;
     if (weapon === 'sword' && this.has('sword_wound')) e.wound = V.sword_wound.time;
     if (weapon === 'axe') {
       if (this.has('axe_shatter')) e.armor = V.axe_shatter.time;
-      if (this.has('axe_bump') && e.stun > 0) this.bump(e, skip);
+      // only a hit that knocks down bumps (thrown axe, crack); the neighbours it bumps join `skip` so it does not hit them
+      // again (review: stones on a downed enemy bumped its neighbours once per stone)
+      if (knocks && this.has('axe_bump') && e.stun > 0) this.bump(e, skip, 0, skip);
     }
   }
 
@@ -1888,7 +1905,11 @@ export class Sim {
       const slash = pu.kind === 'slash';
       const cur = pu.radius * easeOutCubic(k);
       const sw = slash && (pu.branch === null || pu.branch === 'sword') ? sweepPass(pu) : null;
-      for (const e of this.enemies) {
+      // proto-0.24 spear_chain: the stacks grow toward the far end, so the thrust meets its enemies nearest first (review:
+      // in list order a farther enemy could come first). Only with the rune, so other runs keep their order
+      const ahead = (e: Enemy) => pu.dx * (e.x - pu.x) + pu.dy * (e.y - pu.y);
+      const list = pu.branch === 'spear' && this.runesOn && this.has('spear_chain') ? [...this.enemies].sort((a, b) => ahead(a) - ahead(b)) : this.enemies;
+      for (const e of list) {
         if (e.hp <= 0) continue;
         // proto-0.19: an elite is bigger
         const er = e.r ?? er0;
@@ -1925,6 +1946,12 @@ export class Sim {
         (second ? pu.hit2 : pu.hit).add(e.id);
         pu.hits++;
         if (this.strike(pu, e, d, along, second)) pu.kills++;
+      }
+      // proto-0.24 axe_bump: each neighbour is bumped once per chop, however many fallen enemies touch it
+      if (pu.bumps) {
+        const done = new Set(pu.hit);
+        for (const b of pu.bumps) this.bump(b, pu.hit, 0, done);
+        pu.bumps = undefined;
       }
       if (k >= 1) {
         pu.logged = true;
@@ -2032,9 +2059,10 @@ export class Sim {
     if (this.runesOn && pu.branch === 'axe' && this.has('axe_shatter')) e.armor = CFG.runes.values.axe_shatter.time;
     const killed = this.damageEnemy(e, pu.x, pu.y, dmg, knock);
     if (this.runesOn) {
-      if (!killed && (pu.branch === 'sword' || pu.branch === 'axe')) this.runeMarks(e, pu.branch, pu.hit);
-      // proto-0.24 axe_bump: an enemy the chop kills falls into its neighbours too (before: only one that lived)
-      else if (killed && pu.branch === 'axe' && this.has('axe_bump')) this.bump(e, pu.hit);
+      if (!killed && (pu.branch === 'sword' || pu.branch === 'axe')) this.runeMarks(e, pu.branch, pu.hit, false);
+      // proto-0.24 axe_bump: an enemy the chop knocks down, or kills, falls into its neighbours once the chop has found
+      // everything on its lines (review: bumping at once hurt enemies further along the line before the chop reached them)
+      if (pu.branch === 'axe' && this.has('axe_bump')) (pu.bumps ??= []).push(e);
       // proto-0.19 shout_momentum: a basic attack kill while the shout is on lengthens it
       if (killed && this.boosted && this.hasCell('shout_momentum')) {
         const M = this.cell('shout_momentum');
@@ -2596,7 +2624,7 @@ export class Sim {
     // proto-0.24 sword_wound: the spin bursts a wound (law 13: the spin aims at what the sweeps marked)
     if (c.skill.id === 'sword_spin' && e.wound && e.wound > 0 && this.runesOn && this.has('sword_wound')) {
       e.wound = 0;
-      this.woundQueue.push({ x: e.x, y: e.y });
+      this.woundQueue.push({ x: e.x, y: e.y, src: e.id });
     }
     const killed = this.damageEnemy(e, from.x, from.y, this.ring.damage * dmgScale, knock);
     if (killed) c.log.kills++;
@@ -3044,7 +3072,8 @@ export class Sim {
       for (const e of this.enemies) {
         if (e.hp <= 0 || Math.hypot(e.x - b.x, e.y - b.y) > reach) continue;
         const dead = this.damageEnemy(e, b.x, b.y, this.ring.damage * this.runeScale * CFG.branches.sword.damageScale * W.damageScale, W.knockback);
-        if (!dead && this.maxed('sword_wound')) e.wound = W.time;
+        // at its last level those it does not kill are wounded, but not the one that burst (review: else every spin pass burst it again)
+        if (!dead && this.maxed('sword_wound') && e.id !== b.src) e.wound = W.time;
       }
       this.emit({ kind: 'burst', x: b.x, y: b.y, r: W.radius, tone: 'warm' });
     }
