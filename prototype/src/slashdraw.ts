@@ -48,6 +48,8 @@ function swept(pu: Pulse): { a0: number; a1: number; blade: number; k: number } 
 
 /** floor light under the bodies: the part of the arc (or line) the attack has covered, then a fading outline */
 export function slashFloor(ctx: CanvasRenderingContext2D, pu: Pulse, strength = 1) {
+  // proto-0.24: sword_ghost's phantom pass and axe_after's eruption are drawn paler
+  if (pu.look) strength *= LOOK[pu.look];
   if (pu.branch === 'axe' || pu.branch === 'spear') return lineFloor(ctx, pu, strength);
   if (pu.inner > 0) return waveFloor(ctx, pu, strength);
   const f = facing(pu);
@@ -121,8 +123,18 @@ function waveFloor(ctx: CanvasRenderingContext2D, pu: Pulse, strength: number) {
   ctx.stroke();
 }
 
+/** proto-0.24: how strongly a phantom pass (sword_ghost) and an eruption (axe_after) are drawn */
+const LOOK: Record<'ghost' | 'after', number> = { ghost: 0.55, after: 0.75 };
+
 /** light layer while the attack lands: a warm band and the crisp edge of the real hit front */
 export function slashLight(ctx: CanvasRenderingContext2D, pu: Pulse) {
+  if (pu.look) {
+    ctx.save();
+    ctx.globalAlpha *= LOOK[pu.look];
+    slashLight(ctx, { ...pu, look: undefined });
+    ctx.restore();
+    return;
+  }
   if (pu.branch === 'axe' || pu.branch === 'spear') return lineLight(ctx, pu);
   if (pu.age >= pu.expand) return;
   const s = swept(pu);
@@ -273,6 +285,8 @@ export function statusTint(e: Enemy): string | null {
   // proto-0.19: the spin's mark (칼집) blinks red; a cracked enemy (깨진 갑옷) is orange; bleeding dark red; rune-slowed pale blue
   if (e.nick && e.nick > 0) return Math.floor(e.phase * 6) % 2 ? 'rgba(255, 70, 70, 0.6)' : 'rgba(255, 150, 140, 0.4)';
   if (e.armor && e.armor > 0) return 'rgba(255, 150, 60, 0.45)';
+  // proto-0.24 sword_wound
+  if (e.wound && e.wound > 0) return 'rgba(170, 20, 40, 0.45)';
   if (e.bleed && e.bleed > 0) return 'rgba(170, 20, 40, 0.45)';
   if (e.slowScale && e.slow && e.slow > 0) return 'rgba(150, 190, 255, 0.4)';
   // proto-0.19: an elite has a red cast of its own

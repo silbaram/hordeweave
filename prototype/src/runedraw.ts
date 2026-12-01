@@ -123,3 +123,89 @@ export function thrownAxes(ctx: CanvasRenderingContext2D, sim: Sim) {
     ctx.restore();
   }
 }
+
+/**
+ * proto-0.24: what runes send along the floor (sword_crescent's arc, axe_spray's stones, axe_rift's crack) and the
+ * spear shaft's sweeps (spear_swing). Short and small (law 4, law 12: the basic attack does not flash like a key skill)
+ */
+export function runeShots(ctx: CanvasRenderingContext2D, sim: Sim) {
+  for (const sh of sim.shots) {
+    const fade = sh.doneAt < 0 ? 1 : Math.max(0, 1 - (sh.age - sh.doneAt) / 0.25);
+    const hx = sh.x + sh.dx * sh.dist;
+    const hy = sh.y + sh.dy * sh.dist;
+    const f = Math.atan2(sh.dy, sh.dx);
+    ctx.save();
+    if (sh.kind === 'crescent') {
+      if (sh.doneAt >= 0) {
+        ctx.restore();
+        continue;
+      }
+      // a thin pale arc bowed forward, as wide as what it hits
+      const r = sh.half * 1.6;
+      const open = Math.asin(Math.min(1, sh.half / r));
+      ctx.strokeStyle = 'rgba(255, 170, 90, 0.45)';
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.arc(hx - sh.dx * r, hy - sh.dy * r, r - 2, f - open, f + open);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(255, 246, 225, 0.95)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(hx - sh.dx * r, hy - sh.dy * r, r, f - open, f + open);
+      ctx.stroke();
+    } else if (sh.kind === 'stone') {
+      if (sh.doneAt >= 0) {
+        ctx.restore();
+        continue;
+      }
+      ctx.strokeStyle = 'rgba(255, 200, 130, 0.5)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(hx - sh.dx * 8, hy - sh.dy * 8);
+      ctx.lineTo(hx, hy);
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(10, 12, 26, 0.9)';
+      ctx.fillRect(Math.round(hx - 2), Math.round(hy - 2), 4, 4);
+      ctx.fillStyle = '#c9b8a2';
+      ctx.fillRect(Math.round(hx - 1), Math.round(hy - 1), 2, 2);
+    } else {
+      // the crack: a jagged dark line from where it started to its head, lit at the head while it runs
+      const n = Math.max(2, Math.round(sh.dist / 8));
+      ctx.strokeStyle = `rgba(20, 14, 10, ${0.85 * fade})`;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      for (let i = 0; i <= n; i++) {
+        const t = (sh.dist * i) / n;
+        const j = i === 0 || i === n ? 0 : (((i * 7919 + Math.round(sh.x)) % 7) - 3) * 1.2;
+        const x = sh.x + sh.dx * t - sh.dy * j;
+        const y = sh.y + sh.dy * t + sh.dx * j;
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+      ctx.strokeStyle = `rgba(255, 200, 130, ${0.35 * fade})`;
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      if (sh.doneAt < 0) {
+        ctx.fillStyle = 'rgba(255, 220, 160, 0.8)';
+        ctx.beginPath();
+        ctx.arc(hx, hy, 3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+  for (const w of sim.swings) {
+    const a = 1 - w.age / 0.18;
+    ctx.strokeStyle = `rgba(255, 170, 90, ${0.4 * a})`;
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.arc(w.x, w.y, w.r - 3, w.a - w.half, w.a + w.half);
+    ctx.stroke();
+    ctx.strokeStyle = `rgba(255, 246, 225, ${0.9 * a})`;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(w.x, w.y, w.r, w.a - w.half, w.a + w.half);
+    ctx.stroke();
+  }
+}

@@ -608,7 +608,8 @@ function runeDots(level: number): string {
 
 /** proto-0.19: the basic attack's rune slots, under the health bar: name and level in the rarity colour */
 function drawRuneSlots(u: number, x: number, y: number) {
-  const bw = 58 * u;
+  // proto-0.24: wider for the longer rune names (창대 후려치기, 부딪쳐 쓰러뜨림)
+  const bw = 72 * u;
   for (let i = 0; i < CFG.runes.slots; i++) {
     const r = sim.runeSlots[i];
     const d = r ? runeDef(r.id) : null;

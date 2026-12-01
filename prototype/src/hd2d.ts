@@ -11,7 +11,7 @@ import { hash2, Rng } from './rng';
 import { BurstTone, easeOutCubic, Sim } from './sim';
 import { BURST_TONES, burstRing, markerOpts, ringTint, slashCore, slashFloor, slashLight, slashLit, slashMarker, statusTint, tinted, zapLine } from './slashdraw';
 import { keyFloor, keyLight, keyMarkers } from './keydraw';
-import { runeBodies, runePillar, thrownAxes } from './runedraw';
+import { runeBodies, runePillar, runeShots, thrownAxes } from './runedraw';
 import { boltLight, boltMarker, boostMark } from './boltdraw';
 import { buildSprites, Sprite, Sprites } from './sprites';
 
@@ -566,6 +566,7 @@ export class Hd2dRenderer {
     f.setLineDash([]);
     runeBodies(f, sim, this.time, 0);
     thrownAxes(f, sim);
+    runeShots(f, sim);
     f.setTransform(1, 0, 0, 1, 0, 0);
     f.drawImage(this.frameMask, 0, 0);
     tex.needsUpdate = true;
