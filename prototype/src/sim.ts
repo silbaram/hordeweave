@@ -1173,6 +1173,26 @@ export class Sim {
     this.startDraw(rarity);
   }
 
+  /**
+   * proto-0.25 try-out rune picker (T then R): puts a rune of this weapon at `level` at once, without a draw (0 takes it
+   * off). A new rune needs an empty slot. Returns false when nothing changed (not this weapon's rune, or slots full).
+   */
+  trySetRune(id: string, level: number): boolean {
+    if (!this.runesOn || this.runeDraw) return false;
+    if (!CFG.runes.pool[this.branch!].some((d) => d.id === id)) return false;
+    const L = Math.max(0, Math.min(CFG.runes.maxLevel, Math.round(level)));
+    const held = this.runeSlots.find((r) => r.id === id);
+    if (L === 0) {
+      if (!held) return false;
+      this.runeSlots = this.runeSlots.filter((r) => r !== held);
+    } else if (held) held.level = L;
+    else if (this.runeSlots.length < CFG.runes.slots) this.runeSlots.push({ id, level: L });
+    else return false;
+    this.markTryout('rune picker (T)');
+    this.refreshRunes();
+    return true;
+  }
+
   /** a rarity rolled by CFG.runes.odds (no pity, law 18) */
   private rollRarity(): RuneRarity {
     const u = this.runeRng.next();
@@ -1279,6 +1299,11 @@ export class Sim {
 
   private endDraw() {
     this.runeDraw = null;
+    this.refreshRunes();
+  }
+
+  /** after the held runes change: what has() reads, and the log */
+  private refreshRunes() {
     // the rare runes are the old shape cells: `shapes` holds the ids of the runes held, so has() reads them
     this.shapes = new Set(this.runeSlots.map((r) => r.id));
     this.log.shapes = [...this.shapes];

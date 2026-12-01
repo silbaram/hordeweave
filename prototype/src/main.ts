@@ -69,7 +69,7 @@ const stamp = () => new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
 
 // ---------- state
 /** proto-0.8: 'weapon' picks the class's weapon between the title and the run */
-type Screen = 'title' | 'weapon' | 'play' | 'pause' | 'questions' | 'end' | 'tryout' | 'grow' | 'rune';
+type Screen = 'title' | 'weapon' | 'play' | 'pause' | 'questions' | 'end' | 'tryout' | 'grow' | 'rune' | 'runepick';
 const params = new URLSearchParams(location.search);
 const botParam = params.get('bot') as PolicyName | null;
 const settingParam = params.get('setting') as Setting | null;
@@ -161,8 +161,13 @@ window.addEventListener('keydown', (ev) => {
     sim.spendStat(STAT_KEYS[['KeyZ', 'KeyX', 'KeyC'].indexOf(ev.code)]);
     return;
   }
+  // proto-0.25: R (ㄱ) in the try-out window opens the rune picker (any rune of the weapon at any level) and goes back
+  if (ev.code === 'KeyR' && !bot && sim.runesOn && (screen === 'tryout' || screen === 'runepick')) {
+    screen = screen === 'tryout' ? 'runepick' : 'tryout';
+    return;
+  }
   // proto-0.13: T (ㅅ) opens and closes the try-out switches for the key skills; the run waits meanwhile
-  if (ev.code === 'KeyT' && !bot && (screen === 'play' || screen === 'tryout') && sim.keySkills && sim.pendingLevelUps <= 0 && !sim.runeDraw) {
+  if (ev.code === 'KeyT' && !bot && (screen === 'play' || screen === 'tryout' || screen === 'runepick') && sim.keySkills && sim.pendingLevelUps <= 0 && !sim.runeDraw) {
     screen = screen === 'play' ? 'tryout' : 'play';
     return;
   }
@@ -264,6 +269,15 @@ function onKey(k: string) {
     else if (k === 'Escape') screen = 'play';
     return;
   }
+  // proto-0.25: the rune picker: 1-7 raise that rune a level (after the last level it comes off), 0 takes all off
+  if (screen === 'runepick') {
+    const pool = CFG.runes.pool[sim.branch!];
+    const i = Number(k) - 1;
+    if (k === '0') [...sim.runeSlots].forEach((r) => sim.trySetRune(r.id, 0));
+    else if (/^[1-9]$/.test(k) && i < pool.length) stepRune(pool[i].id);
+    else if (k === 'Escape') screen = 'tryout';
+    return;
+  }
   if (screen === 'pause') {
     if (k === 'Escape' || k === 'p' || k === 'P') screen = 'play';
     else if (k === 'q' || k === 'Q') {
@@ -321,8 +335,21 @@ canvas.addEventListener('click', (ev) => {
     if (hit) sim.tryToggle(hit.slot, hit.cell);
     const rr = tryRuneRects.find((c) => m.x >= c.x && m.x <= c.x + c.w && m.y >= c.y && m.y <= c.y + c.h);
     if (rr) {
-      sim.tryRune(rr.rarity);
-      if (sim.runeDraw) openRune();
+      if (rr.rarity === 'pick') screen = 'runepick';
+      else {
+        sim.tryRune(rr.rarity);
+        if (sim.runeDraw) openRune();
+      }
+    }
+    return;
+  }
+  if (screen === 'runepick') {
+    const m = toCanvas(ev);
+    const inR = (c: { x: number; y: number; w: number; h: number }) => m.x >= c.x && m.x <= c.x + c.w && m.y >= c.y && m.y <= c.y + c.h;
+    const card = pickRects.find(inR);
+    if (card) {
+      if (card.off) sim.trySetRune(card.id, 0);
+      else stepRune(card.id);
     }
     return;
   }
@@ -355,7 +382,15 @@ const TRY_CELLS_FORK: readonly TryCell[] = ['open', 'change', 'f0', 'f1', 0, 1];
 const tryCellsFor = (slot: number) => (sim.keyForksOf(slot) ? TRY_CELLS_FORK : TRY_CELLS);
 const tryEntries = () => [0, 1].flatMap((slot) => tryCellsFor(slot).map((cell) => ({ slot, cell })));
 let tryRects: { x: number; y: number; w: number; h: number; slot: number; cell: TryCell }[] = [];
-let tryRuneRects: { x: number; y: number; w: number; h: number; rarity: RuneRarity }[] = [];
+let tryRuneRects: { x: number; y: number; w: number; h: number; rarity: RuneRarity | 'pick' }[] = [];
+/** proto-0.25: the rune picker's cards (a click raises a level) and held slots (`off`: a click takes it off) */
+let pickRects: { x: number; y: number; w: number; h: number; id: string; off: boolean }[] = [];
+/** proto-0.25 rune picker: one level up; past the last level the rune comes off; a new rune needs an empty slot */
+function stepRune(id: string) {
+  const held = sim.runeSlots.find((r) => r.id === id);
+  const next = held ? (held.level >= CFG.runes.maxLevel ? 0 : held.level + 1) : 1;
+  if (!sim.trySetRune(id, next) && !held) toast(`룬 칸 ${CFG.runes.slots}개가 다 찼어요 · 위 칸을 눌러 하나를 빼세요`);
+}
 
 // ---------- proto-0.19: the rune draw (slot-machine reels, then pick one of two)
 let runeRects: { x: number; y: number; w: number; h: number; key: string }[] = [];
@@ -501,6 +536,7 @@ function render() {
   weaponRects = [];
   tryRects = [];
   tryRuneRects = [];
+  pickRects = [];
   runeRects = [];
   statRects = [];
 
@@ -541,6 +577,7 @@ function render() {
     text('Esc: 계속 · Q: 이 판 그만두기(기록에 중단으로 남음)', ox + w / 2, oy + 185 * u, 11 * u, '#cbd6ee', 'center', 500);
   }
   if (screen === 'tryout') drawTryout(u, ox, oy, w);
+  if (screen === 'runepick') drawRunePick(u, ox, oy, w);
   if (screen === 'rune') drawRune(u, ox, oy, w);
   if (screen === 'grow') drawGrow(u, ox, oy, w);
   if (screen === 'questions') drawQuestions(u, ox, oy, w);
@@ -607,7 +644,7 @@ function drawHud(u: number, ox: number, oy: number, w: number, h: number, scale:
       const state = open ? support : sim.grows ? (sim.keyLocked(slot) ? ` · Lv ${sim.keyGates(slot)[0]}부터` : ' · Tab에서 열기') : sim.keyLocked(slot) ? ' · 잠김' : ' · 트리에서 열기';
       text(`${label}${state}`, x, y - 9 * u, 8.5 * u, release ? '#bff4ff' : ready ? '#ffe9a8' : '#8d99b8', 'left', 700);
     });
-    if (!bot) text('T 스킬 켜고 끄기 · G 무적', ox + w - 10 * u, oy + 340 * u, 7.5 * u, '#8d99b8', 'right', 600);
+    if (!bot) text(sim.runesOn ? 'T 스킬 켜고 끄기 (R 룬 골라 붙이기) · G 무적' : 'T 스킬 켜고 끄기 · G 무적', ox + w - 10 * u, oy + 340 * u, 7.5 * u, '#8d99b8', 'right', 600);
   }
 }
 
@@ -792,22 +829,89 @@ function drawTryout(u: number, ox: number, oy: number, w: number) {
     });
   });
   const by = y0 + 22 * u + rh * maxRows + 8 * u;
-  // proto-0.19: a rune draw of a chosen rarity at once
+  // proto-0.19: a rune draw of a chosen rarity at once; proto-0.25: and the rune picker (R), any rune at any level
   if (sim.runesOn) {
-    const bw = 96 * u;
-    const bx0 = ox + w / 2 - (bw * 3 + 16 * u) / 2;
+    const bw = 92 * u;
+    const bx0 = ox + w / 2 - (bw * 4 + 24 * u) / 2;
     (['common', 'rare', 'legend'] as RuneRarity[]).forEach((r, i) => {
       const x = bx0 + i * (bw + 8 * u);
       ctx.strokeStyle = RARITY_COLOR[r];
       ctx.lineWidth = 1;
       ctx.strokeRect(x, by, bw, 16 * u);
       tryRuneRects.push({ x, y: by, w: bw, h: 16 * u, rarity: r });
-      text(`[${['Z', 'X', 'C'][i]}] 룬 얻기 · ${RARITY_NAME[r]}`, x + bw / 2, by + 8 * u, 8 * u, RARITY_COLOR[r], 'center', 800);
+      text(`[${['Z', 'X', 'C'][i]}] 룬 뽑기 · ${RARITY_NAME[r]}`, x + bw / 2, by + 8 * u, 8 * u, RARITY_COLOR[r], 'center', 800);
     });
+    const px = bx0 + 3 * (bw + 8 * u);
+    ctx.strokeStyle = '#bff4ff';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(px, by, bw, 16 * u);
+    tryRuneRects.push({ x: px, y: by, w: bw, h: 16 * u, rarity: 'pick' });
+    text('[R] 룬 골라 붙이기', px + bw / 2, by + 8 * u, 8 * u, '#bff4ff', 'center', 800);
   }
   const ty = sim.runesOn ? by + 26 * u : by + 4 * u;
   text('숫자나 클릭으로 켜고 끔 · 켜면 앞 칸도 켜지고 바로 쓸 수 있음 · 끄면 뒤 칸도 꺼짐 · 갈림과 끝 칸은 둘 중 하나', ox + w / 2, ty, 8 * u, '#9aa6c4', 'center', 500);
   text(`T나 Esc: 닫고 계속 · G 무적 ${sim.god ? '켜짐' : '꺼짐'} · 이 판은 기록에 해 보기로 남음`, ox + w / 2, ty + 12 * u, 8 * u, '#9aa6c4', 'center', 500);
+}
+
+/**
+ * proto-0.25 (사용자 2026-12-01 "룬 스킬도 선택할수 있는 화면 추가해줘 다른 스킬 선택해서 확인할수 있게"): the rune
+ * picker, opened from the try-out window with R. Every rune of the weapon as a card; a click or its number raises it a
+ * level (no draw), past the last level it comes off. The held slots on top come off with a click. The run waits meanwhile
+ */
+function drawRunePick(u: number, ox: number, oy: number, w: number) {
+  ctx.fillStyle = 'rgba(6, 8, 20, 0.72)';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  const cxm = ox + w / 2;
+  text(`기술 룬 골라 붙이기 · ${CFG.branches[sim.branch!].name} (해 보기용 · 판은 멈춰 있음)`, cxm, oy + 40 * u, 13 * u, '#ffe9a8', 'center', 800);
+  // the held slots: a click takes that rune off
+  const sw = 104 * u;
+  const sg = 6 * u;
+  const sx0 = cxm - (sw * CFG.runes.slots + sg * (CFG.runes.slots - 1)) / 2;
+  const sy = oy + 54 * u;
+  for (let i = 0; i < CFG.runes.slots; i++) {
+    const r = sim.runeSlots[i];
+    const d = r ? runeDef(r.id) : null;
+    const x = sx0 + i * (sw + sg);
+    ctx.fillStyle = 'rgba(10, 13, 30, 0.92)';
+    ctx.fillRect(x, sy, sw, 16 * u);
+    ctx.strokeStyle = d ? RARITY_COLOR[d.rarity] : 'rgba(111, 122, 153, 0.5)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(x + 0.5, sy + 0.5, sw - 1, 16 * u - 1);
+    if (r && d) pickRects.push({ x, y: sy, w: sw, h: 16 * u, id: r.id, off: true });
+    text(d ? `${d.name} ${runeDots(r!.level)} · 빼기` : `룬 칸 ${i + 1} · 비어 있음`, x + sw / 2, sy + 8.5 * u, 7.5 * u, d ? RARITY_COLOR[d.rarity] : '#6f7a99', 'center', d ? 800 : 500);
+  }
+  // the weapon's runes: four cards, then three
+  const pool = CFG.runes.pool[sim.branch!];
+  const cw = 146 * u;
+  const ch = 108 * u;
+  const gap = 8 * u;
+  const y0 = oy + 76 * u;
+  pool.forEach((def, i) => {
+    const row = i < 4 ? 0 : 1;
+    const inRow = row === 0 ? Math.min(4, pool.length) : pool.length - 4;
+    const col = row === 0 ? i : i - 4;
+    const x = cxm - (cw * inRow + gap * (inRow - 1)) / 2 + col * (cw + gap);
+    const y = y0 + row * (ch + gap);
+    const held = sim.runeSlots.find((r) => r.id === def.id);
+    const c = RARITY_COLOR[def.rarity];
+    const top = !!held && held.level >= CFG.runes.maxLevel;
+    ctx.fillStyle = held ? 'rgba(16, 22, 44, 0.95)' : 'rgba(10, 13, 30, 0.92)';
+    ctx.fillRect(x, y, cw, ch);
+    ctx.strokeStyle = held ? c : 'rgba(111, 122, 153, 0.55)';
+    ctx.lineWidth = held ? (top ? 3 : 2) : 1;
+    ctx.strokeRect(x + 1, y + 1, cw - 2, ch - 2);
+    pickRects.push({ x, y, w: cw, h: ch, id: def.id, off: false });
+    text(`[${i + 1}]`, x + 8 * u, y + 11 * u, 8 * u, '#9aa6c4', 'left', 700);
+    text(held ? `${held.level}단계 ${runeDots(held.level)}` : '안 붙임', x + cw - 8 * u, y + 11 * u, 8 * u, held ? '#9ff0b0' : '#6f7a99', 'right', 800);
+    text(def.name, x + cw / 2, y + 27 * u, 12 * u, held ? c : '#dfe6f6', 'center', 800);
+    text(RARITY_NAME[def.rarity], x + cw / 2, y + 41 * u, 7.5 * u, c, 'center', 700);
+    wrap(def.desc, cw - 16 * u, 7 * u).slice(0, 3).forEach((line, j) => text(line, x + cw / 2, y + (54 + j * 9) * u, 7 * u, held ? '#cbd6ee' : '#9aa6c4', 'center', 500));
+    const mx = CFG.runes.max[def.id];
+    if (mx) wrap(`${CFG.runes.maxLevel}단계 보상: ${mx.desc}`, cw - 16 * u, 6.5 * u).slice(0, 2).forEach((line, j) => text(line, x + cw / 2, y + (85 + j * 8.5) * u, 6.5 * u, top ? '#ffcf4a' : '#8d99b8', 'center', top ? 800 : 600));
+  });
+  const ty = y0 + 2 * ch + gap + 12 * u;
+  text(`숫자나 클릭: 그 룬을 한 단계 올림 (${CFG.runes.maxLevel}단계 다음은 빠짐) · 위 칸 클릭: 빼기 · 0: 모두 빼기 · 룬 칸 ${sim.runeSlots.length}/${CFG.runes.slots}`, cxm, ty, 8 * u, '#9aa6c4', 'center', 500);
+  text('R이나 Esc: 스킬 창으로 · T: 닫고 계속 · 이 판은 기록에 해 보기로 남음', cxm, ty + 12 * u, 8 * u, '#9aa6c4', 'center', 500);
 }
 
 function drawLevelUp(u: number, ox: number, oy: number, w: number) {
