@@ -92,14 +92,48 @@ export function boltLight(ctx: CanvasRenderingContext2D, b: Bolt) {
   ctx.fill();
 }
 
-/** proto-0.10: while the support skill is on, only a small mark around the character (law 12): a thin circle that shrinks as it runs out */
+/** proto-0.10 / proto-0.25: while a Q skill is on, only a small mark around the character (law 12) */
 export function boostMark(ctx: CanvasRenderingContext2D, sim: Sim) {
-  if (!sim.boosted || !sim.cls) return;
+  if (!sim.cls) return;
   const p = sim.player;
+  // proto-0.25 iron_counter: steel-cyan shield ring + charging arc around the warrior while guarding
+  if (sim.guarding) {
+    const left = Math.max(0, sim.boost.until - sim.t);
+    const total = sim.keySkills?.[1].duration ?? 3;
+    const k = left / total;
+    const ch = Math.min(1, sim.boost.charge ?? 0);
+    ctx.strokeStyle = `rgba(110, 210, 255, ${0.45 + 0.45 * ch})`;
+    ctx.lineWidth = 2 + 1.5 * ch;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y - 5, 11, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0.08, ch));
+    ctx.stroke();
+    ctx.strokeStyle = `rgba(225, 248, 255, ${0.4 + 0.4 * k})`;
+    ctx.lineWidth = 1.2;
+    ctx.setLineDash([3, 2]);
+    ctx.beginPath();
+    ctx.ellipse(p.x, p.y - 1, 12, 5.5, 0, 0, Math.PI * 2 * Math.max(0.15, k));
+    ctx.stroke();
+    ctx.setLineDash([]);
+    return;
+  }
+  // proto-0.25 counter_surge: warm golden ring while the post-counter damage boost lasts
+  if (sim.t < sim.counterSurgeUntil) {
+    const k = Math.min(1, (sim.counterSurgeUntil - sim.t) / 4);
+    const turn = (sim.t * 4) % (Math.PI * 2);
+    ctx.strokeStyle = `rgba(255, 220, 120, ${0.4 + 0.4 * k})`;
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([3, 3]);
+    ctx.beginPath();
+    ctx.ellipse(p.x, p.y - 1, 11, 5, 0, turn, turn + Math.PI * 2 * Math.max(0.15, k));
+    ctx.stroke();
+    ctx.setLineDash([]);
+    return;
+  }
+  if (!sim.boosted) return;
   const T = TONE[sim.cls];
   const left = Math.max(0, sim.boost.until - sim.t);
   const total = sim.keySkills?.[1].duration ?? 1;
-  const k = left / total;
+  const k = Math.min(1, left / total);
   const turn = (sim.t * 3) % (Math.PI * 2);
   ctx.strokeStyle = `rgba(${T.edge}, ${0.35 + 0.35 * k})`;
   ctx.lineWidth = 1.5;
@@ -108,22 +142,22 @@ export function boostMark(ctx: CanvasRenderingContext2D, sim: Sim) {
   ctx.ellipse(p.x, p.y - 1, 11, 5, 0, turn, turn + Math.PI * 2 * Math.max(0.15, k));
   ctx.stroke();
   ctx.setLineDash([]);
-  // proto-0.14 drain_store: a small orb above the mage grows while it gathers (bigger the more it counted)
+  // proto-0.25 surge_store: a growing orb above the mage (bigger as time charges; bright ring once Q can fire it)
   if (sim.boost.store && !sim.boost.fired) {
     const W = TONE[sim.branch ?? sim.cls] ?? T;
-    const full = Math.min(1, sim.boost.bonus / (sim.keySkills?.[1].maxBonus ?? 1));
-    const r = 2.5 + 6 * (1 - k) * (0.35 + 0.65 * full);
+    const frac = Math.min(1, Math.max(0, (sim.t - sim.boost.start) / total));
+    const r = 3 + 6.5 * frac;
     const oy = p.y - 22;
     const g = ctx.createRadialGradient(p.x, oy, 0, p.x, oy, r * 1.8);
     g.addColorStop(0, `rgba(${W.core}, 0.95)`);
-    g.addColorStop(0.5, `rgba(${W.band}, 0.6)`);
+    g.addColorStop(0.5, `rgba(${W.band}, 0.65)`);
     g.addColorStop(1, `rgba(${W.band}, 0)`);
     ctx.fillStyle = g;
     ctx.beginPath();
     ctx.arc(p.x, oy, r * 1.8, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = `rgba(${W.edge}, 0.8)`;
-    ctx.lineWidth = 1;
+    ctx.strokeStyle = sim.canReleaseStore ? 'rgba(255, 255, 255, 0.9)' : `rgba(${W.edge}, 0.75)`;
+    ctx.lineWidth = sim.canReleaseStore ? 1.5 : 1;
     ctx.beginPath();
     ctx.arc(p.x, oy, r, 0, Math.PI * 2);
     ctx.stroke();

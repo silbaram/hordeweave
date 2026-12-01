@@ -257,10 +257,10 @@ function onKey(k: string) {
     return;
   }
   if (screen === 'tryout') {
-    const cells = tryCells();
-    const keys = cells.length === 6 ? ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '-', '='] : ['1', '2', '3', '4', '5', '6', '7', '8'];
+    const entries = tryEntries();
+    const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '-', '='];
     const i = keys.indexOf(k);
-    if (i >= 0) sim.tryToggle(Math.floor(i / cells.length), cells[i % cells.length]);
+    if (i >= 0 && i < entries.length) sim.tryToggle(entries[i].slot, entries[i].cell);
     else if (k === 'Escape') screen = 'play';
     return;
   }
@@ -352,7 +352,8 @@ let weaponRects: { x: number; y: number; w: number; h: number; weapon: BranchId 
 const TRY_CELLS: readonly TryCell[] = ['open', 'change', 0, 1];
 /** proto-0.19: a warrior line also has the new fork (f0 잇기, f1 몰아치기) between the change cell and the ends */
 const TRY_CELLS_FORK: readonly TryCell[] = ['open', 'change', 'f0', 'f1', 0, 1];
-const tryCells = () => (sim.runesOn ? TRY_CELLS_FORK : TRY_CELLS);
+const tryCellsFor = (slot: number) => (sim.keyForksOf(slot) ? TRY_CELLS_FORK : TRY_CELLS);
+const tryEntries = () => [0, 1].flatMap((slot) => tryCellsFor(slot).map((cell) => ({ slot, cell })));
 let tryRects: { x: number; y: number; w: number; h: number; slot: number; cell: TryCell }[] = [];
 let tryRuneRects: { x: number; y: number; w: number; h: number; rarity: RuneRarity }[] = [];
 
@@ -585,16 +586,26 @@ function drawHud(u: number, ox: number, oy: number, w: number, h: number, scale:
       const y = oy + 330 * u;
       const open = sim.keyOpen[slot];
       const ready = sim.keyReady(slot);
-      const k = open ? 1 - sim.keyCd[slot] / skill.cooldown : 0;
-      bar(x, y, 80 * u, 8 * u, k, ready ? '#ffd27a' : '#7a6440');
+      const release = slot === 1 && sim.canReleaseStore;
+      const k = open ? (release ? 1 : 1 - sim.keyCd[slot] / skill.cooldown) : 0;
+      bar(x, y, 80 * u, 8 * u, k, release ? '#8ff3ff' : ready ? '#ffd27a' : '#7a6440');
       const label = `${skill.key} ${skill.name}`;
-      // proto-0.10: the support skill shows how many it would count now, or how strong it is while on
-      // proto-0.14 drain_store: how many it gathered and when the big bolt goes
-      const storing = sim.boosted && sim.boost.store && !sim.boost.fired;
-      const on = storing ? ` · 모음 ${sim.boost.count} · 큰 탄 ${Math.ceil(sim.boost.until - sim.t)}초` : ` · 켜짐 +${Math.round(sim.boost.bonus * 100)}%`;
-      const support = slot === 1 && open ? (sim.boosted ? on : ` · 모인 적 ${sim.supportCount}`) : '';
+      // proto-0.25: Q skill status (iron_counter gauge / counter_surge buff / arcane_surge / surge_store release prompt)
+      let support = '';
+      if (slot === 1 && open) {
+        if (sim.guarding) {
+          support = ` · 버팀 ${Math.round((sim.boost.charge ?? 0) * 100)}% (${Math.ceil(sim.boost.until - sim.t)}초)`;
+        } else if (sim.t < sim.counterSurgeUntil) {
+          support = ` · 기세 +${Math.round(sim.counterSurgeBonus * 100)}%`;
+        } else if (sim.boosted && sim.boost.store && !sim.boost.fired) {
+          const frac = Math.min(1, Math.max(0, (sim.t - sim.boost.start) / (skill.duration ?? 4)));
+          support = ` · 충전 ${Math.round(frac * 100)}%${sim.canReleaseStore ? ' (Q 발사)' : ''}`;
+        } else if (sim.boosted) {
+          support = ` · 폭주 ${Math.ceil(sim.boost.until - sim.t)}초`;
+        }
+      }
       const state = open ? support : sim.grows ? (sim.keyLocked(slot) ? ` · Lv ${sim.keyGates(slot)[0]}부터` : ' · Tab에서 열기') : sim.keyLocked(slot) ? ' · 잠김' : ' · 트리에서 열기';
-      text(`${label}${state}`, x, y - 9 * u, 8.5 * u, ready ? '#ffe9a8' : '#8d99b8', 'left', 700);
+      text(`${label}${state}`, x, y - 9 * u, 8.5 * u, release ? '#bff4ff' : ready ? '#ffe9a8' : '#8d99b8', 'left', 700);
     });
     if (!bot) text('T 스킬 켜고 끄기 · G 무적', ox + w - 10 * u, oy + 340 * u, 7.5 * u, '#8d99b8', 'right', 600);
   }
@@ -741,42 +752,46 @@ function drawRune(u: number, ox: number, oy: number, w: number) {
   }
 }
 
-/** proto-0.13: the try-out switches (T): every cell of both key skills, on or off at no point cost */
+/** proto-0.13 / proto-0.25: the try-out switches (T): every cell of both key skills, on or off at no point cost */
 function drawTryout(u: number, ox: number, oy: number, w: number) {
   ctx.fillStyle = 'rgba(6, 8, 20, 0.6)';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   text('스킬 켜고 끄기 (해 보기용 · 판은 멈춰 있음)', ox + w / 2, oy + 62 * u, 14 * u, '#ffe9a8', 'center', 800);
-  const cells = tryCells();
-  const fork = cells.length === 6;
+  const maxRows = Math.max(tryCellsFor(0).length, tryCellsFor(1).length);
+  const fork = maxRows === 6;
   const cw = 236 * u;
-  // proto-0.19: six rows a line with the new fork, so each is lower
+  // proto-0.19 / proto-0.25: six rows a line when any slot has the middle fork
   const rh = (fork ? 31 : 46) * u;
   const gap = 14 * u;
   const x0 = ox + w / 2 - (cw * 2 + gap) / 2;
   const y0 = oy + 74 * u;
-  const keyNames = fork ? ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '-', '='] : ['1', '2', '3', '4', '5', '6', '7', '8'];
+  const keyNames = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '-', '='];
+  let ki = 0;
   sim.keySkills!.forEach((skill, slot) => {
     const x = x0 + slot * (cw + gap);
+    const cells = tryCellsFor(slot);
     const kc = sim.keyCellsOf(slot);
     const forks = sim.keyForksOf(slot);
-    panel(x, y0, cw, 22 * u + rh * cells.length);
+    const slotRh = (cells.length === 6 ? 31 : 46) * u;
+    panel(x, y0, cw, 22 * u + slotRh * cells.length);
     text(`${skill.key} ${skill.name}`, x + 10 * u, y0 + 12 * u, 11 * u, '#bff4ff', 'left', 800);
     cells.forEach((cell, r) => {
+      const kLabel = keyNames[ki++];
       const d = cell === 'open' ? { name: '열기', desc: skill.desc } : cell === 'change' ? kc?.change : cell === 'f0' ? forks?.[0] : cell === 'f1' ? forks?.[1] : kc?.ends[cell];
       if (!d) return;
       const on = cell === 'open' ? sim.keyOpen[slot] : cell === 'change' ? sim.keyChange[slot] : cell === 'f0' ? sim.keyFork[slot] === 0 : cell === 'f1' ? sim.keyFork[slot] === 1 : sim.keyEnd[slot] === cell;
-      const ry = y0 + 22 * u + r * rh;
+      const ry = y0 + 22 * u + r * slotRh;
       const kind = cell === 'open' ? '' : cell === 'change' ? '바꾸는 칸 · ' : cell === 'f0' ? '새 갈림 잇기 · ' : cell === 'f1' ? '새 갈림 몰아치기 · ' : cell === 0 ? '끝 칸 퍼뜨리기 · ' : '끝 칸 모으기 · ';
       ctx.strokeStyle = on ? 'rgba(159, 240, 176, 0.8)' : 'rgba(111, 122, 153, 0.5)';
       ctx.lineWidth = 1;
-      ctx.strokeRect(x + 6 * u, ry + 2 * u, cw - 12 * u, rh - 4 * u);
-      tryRects.push({ x: x + 6 * u, y: ry + 2 * u, w: cw - 12 * u, h: rh - 4 * u, slot, cell });
-      text(`[${keyNames[slot * cells.length + r]}] ${kind}${d.name}`, x + 12 * u, ry + 10 * u, 8.5 * u, on ? '#9ff0b0' : '#dfe6f6', 'left', 800);
+      ctx.strokeRect(x + 6 * u, ry + 2 * u, cw - 12 * u, slotRh - 4 * u);
+      tryRects.push({ x: x + 6 * u, y: ry + 2 * u, w: cw - 12 * u, h: slotRh - 4 * u, slot, cell });
+      text(`[${kLabel}] ${kind}${d.name}`, x + 12 * u, ry + 10 * u, 8.5 * u, on ? '#9ff0b0' : '#dfe6f6', 'left', 800);
       text(on ? '● 켬' : '○ 끔', x + cw - 12 * u, ry + 10 * u, 8.5 * u, on ? '#9ff0b0' : '#8d99b8', 'right', 800);
-      wrap(d.desc, cw - 30 * u, 6.5 * u).slice(0, fork ? 2 : 3).forEach((line, j) => text(line, x + 16 * u, ry + (19 + j * 7.5) * u, 6.5 * u, on ? '#cbd6ee' : '#7f8aa8', 'left', 500));
+      wrap(d.desc, cw - 30 * u, 6.5 * u).slice(0, cells.length === 6 ? 2 : 3).forEach((line, j) => text(line, x + 16 * u, ry + (19 + j * 7.5) * u, 6.5 * u, on ? '#cbd6ee' : '#7f8aa8', 'left', 500));
     });
   });
-  const by = y0 + 22 * u + rh * cells.length + 8 * u;
+  const by = y0 + 22 * u + rh * maxRows + 8 * u;
   // proto-0.19: a rune draw of a chosen rarity at once
   if (sim.runesOn) {
     const bw = 96 * u;
@@ -907,8 +922,9 @@ function drawGrow(u: number, ox: number, oy: number, w: number) {
   const sw = 150 * u;
   const bw = 150 * u;
   const kcw = 196 * u;
-  // proto-0.19: a warrior line has one more row (the new fork)
-  const ch = (sim.runesOn ? 226 : 210) * u;
+  // proto-0.19 / proto-0.25: taller when any key skill line has the middle fork (warrior lines, mage Q)
+  const hasFork = !!sim.keySkills?.some((_, i) => sim.keyForksOf(i));
+  const ch = (hasFork ? 226 : 210) * u;
   const gap = 10 * u;
   const x0 = ox + w / 2 - (sw + bw + kcw + gap * 2) / 2;
   const y = oy + 80 * u;

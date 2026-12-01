@@ -9,7 +9,7 @@ import { easeOutCubic, KeyCast, KeyShape, Sim } from './sim';
  * the struck area is outlined faintly with the marker too (Sim.keyExtras).
  */
 
-/** "r, g, b" of each weapon's key skill light: warm for the warrior, the element's colour for the mage */
+/** "r, g, b" of each weapon's key skill light: warm for the warrior, the element's colour for the mage, steel-cyan for iron_counter, violet for arcane_surge */
 const TONE: Record<string, { band: string; edge: string; core: string }> = {
   sword: { band: '255, 170, 90', edge: '255, 246, 225', core: '255, 255, 240' },
   axe: { band: '255, 150, 70', edge: '255, 236, 205', core: '255, 250, 235' },
@@ -17,8 +17,10 @@ const TONE: Record<string, { band: string; edge: string; core: string }> = {
   frost: { band: '90, 190, 245', edge: '235, 252, 255', core: '245, 255, 255' },
   fire: { band: '255, 110, 40', edge: '255, 232, 200', core: '255, 250, 230' },
   lightning: { band: '230, 190, 40', edge: '255, 252, 220', core: '255, 255, 245' },
+  iron_counter: { band: '110, 205, 255', edge: '225, 248, 255', core: '245, 253, 255' },
+  arcane_surge: { band: '175, 130, 255', edge: '240, 230, 255', core: '252, 248, 255' },
 };
-const tone = (c: { weapon: string }) => TONE[c.weapon] ?? TONE.sword;
+const tone = (c: { weapon: string; skill?: { id: string } }) => (c.skill?.id && TONE[c.skill.id]) || TONE[c.weapon] || TONE.sword;
 type Tone = { band: string; edge: string; core: string };
 
 function linePath(ctx: CanvasRenderingContext2D, x: number, y: number, dx: number, dy: number, len: number, width: number) {
@@ -60,17 +62,20 @@ function path(ctx: CanvasRenderingContext2D, s: KeyShape, upto = 1) {
 export function keyMarkers(ctx: CanvasRenderingContext2D, sim: Sim, strength = 1) {
   const ks = sim.keySkills;
   if (!ks || !sim.branch) return;
-  const T = TONE[sim.branch];
   ctx.lineWidth = 1;
   for (let slot = 0; slot < 2; slot++) {
-    if (!sim.keyReady(slot)) continue;
+    // proto-0.25 iron_counter: also show the ending burst area while guarding (especially for 집중 방출 aim)
+    const show = sim.keyReady(slot) || (slot === 1 && sim.guarding);
+    if (!show) continue;
     const s = sim.keyShape(slot);
     if (!s) continue;
-    ctx.setLineDash(slot === 0 ? [4, 3] : [1, 3]);
-    ctx.strokeStyle = `rgba(${T.edge}, ${0.3 * strength})`;
+    const T = TONE[ks[slot].id] ?? TONE[sim.branch];
+    const boostAlpha = slot === 1 && sim.guarding ? 1.4 : 1;
+    ctx.setLineDash(slot === 0 ? [4, 3] : [2, 3]);
+    ctx.strokeStyle = `rgba(${T.edge}, ${Math.min(0.75, 0.3 * strength * boostAlpha)})`;
     path(ctx, s);
     ctx.stroke();
-    ctx.strokeStyle = `rgba(${T.edge}, ${0.18 * strength})`;
+    ctx.strokeStyle = `rgba(${T.edge}, ${Math.min(0.5, 0.18 * strength * boostAlpha)})`;
     for (const x of sim.keyExtras(slot)) {
       path(ctx, x);
       ctx.stroke();
@@ -101,8 +106,8 @@ export function keyFloor(ctx: CanvasRenderingContext2D, c: KeyCast, strength = 1
     return;
   }
   if (ks.id === 'axe_quake' && c.age < ks.windup!) return;
-  // proto-0.10: the support skill only flashes its counting circle's edge (keyLight), no fill over the crowd
-  if (ks.id === 'shout' || ks.id === 'drain') return;
+  // proto-0.25: opening guard / surge flashes use only keyLight; iron_counter's ending burst fills its strike shape briefly
+  if (ks.id === 'arcane_surge' || (ks.id === 'iron_counter' && !c.burst)) return;
   const line = c.shape.kind === 'line';
   const reach = line ? Math.min(1, c.age / (ks.fly ?? ks.thrust ?? 0.08)) : 1;
   ctx.fillStyle = `rgba(${T.band}, ${0.22 * fade * strength})`;
@@ -129,17 +134,50 @@ export function keyLight(ctx: CanvasRenderingContext2D, c: KeyCast) {
   const fade = 1 - k;
   const has = (id: string) => c.cells.includes(id);
   switch (ks.id) {
-    case 'shout':
-    case 'drain': {
-      // proto-0.10 support skills: one bright rim sweeping out to the counting circle (the shout outward from the
-      // warrior, the drain inward to the mage), no bright centre over the character and the enemies near it (law 12)
-      if (s.kind !== 'circle') return;
-      const e = easeOutCubic(Math.min(1, k * 1.6));
-      const r = ks.id === 'shout' ? s.r * (0.25 + 0.75 * e) : s.r * (1 - 0.75 * e);
-      rim(ctx, s.x, s.y, r, fade, T);
-      // proto-0.13 shout_draw: a second rim coming in from the wider circle, the way the enemies are pulled
-      const draw = has('shout_draw') ? c.extras.find((x) => x.kind === 'circle') : undefined;
-      if (draw && draw.kind === 'circle') rim(ctx, s.x, s.y, draw.r - (draw.r - s.r) * e, fade * 0.8, T);
+    case 'iron_counter': {
+      // proto-0.25 iron_counter: opening cast snaps a steel shield rim inward; ending burst flashes wave / double wave / beam
+      if (!c.burst) {
+        const e = easeOutCubic(Math.min(1, k * 2));
+        rim(ctx, s.x, s.y, 34 - 20 * e, fade, T);
+        return;
+      }
+      const ch = 0.55 + 0.45 * (c.charge ?? 0);
+      if (s.kind === 'line') {
+        const grow = easeOutCubic(Math.min(1, c.age / 0.1));
+        ctx.strokeStyle = `rgba(${T.band}, ${0.65 * fade * ch})`;
+        ctx.lineWidth = s.width * 0.75;
+        ctx.beginPath();
+        ctx.moveTo(s.x, s.y);
+        ctx.lineTo(s.x + s.dx * s.len * grow, s.y + s.dy * s.len * grow);
+        ctx.stroke();
+        ctx.strokeStyle = `rgba(${T.core}, ${0.95 * fade})`;
+        ctx.lineWidth = 4;
+        ctx.stroke();
+        ctx.strokeStyle = `rgba(${T.edge}, ${0.9 * fade})`;
+        ctx.lineWidth = 2;
+        path(ctx, s, grow);
+        ctx.stroke();
+        return;
+      }
+      if (s.kind === 'circle') {
+        const end1 = c.t2 > 0 ? c.t2 + 0.18 : c.dur;
+        if (c.age < end1) {
+          const q = Math.max(0, 1 - c.age / Math.max(0.01, end1));
+          ring(ctx, s.x, s.y, s.r * easeOutCubic(Math.min(1, (1 - q) * 3)), q * ch, T, false);
+        }
+        if (c.t2 > 0 && c.age >= c.t2) {
+          const outer = c.extras.find((x) => x.kind === 'circle');
+          const r = outer && outer.kind === 'circle' ? outer.r : s.r * 1.5;
+          const q2 = Math.max(0, 1 - (c.age - c.t2) / Math.max(0.01, c.dur - c.t2));
+          ring(ctx, s.x, s.y, r * easeOutCubic(Math.min(1, (1 - q2) * 3.2)), q2 * ch, T, false);
+        }
+      }
+      return;
+    }
+    case 'arcane_surge': {
+      // proto-0.25 arcane_surge: crisp violet pulse rim expanding around the mage on cast
+      const e = easeOutCubic(Math.min(1, k * 1.8));
+      rim(ctx, s.x, s.y, 12 + 34 * e, fade, T);
       return;
     }
     case 'sword_spin': {

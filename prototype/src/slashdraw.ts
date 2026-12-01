@@ -279,6 +279,9 @@ export function ringTint(branch: BranchId | null): RingTint {
 export function statusTint(e: Enemy): string | null {
   if (e.frozen > 0) return 'rgba(180, 236, 255, 0.7)';
   if (e.burn > 0) return Math.floor(e.phase * 12) % 2 ? 'rgba(255, 120, 40, 0.55)' : 'rgba(255, 175, 60, 0.45)';
+  // proto-0.25: quake_brand (분쇄의 흔적) blinks gold-orange; charged (대전) blinks electric yellow-cyan
+  if (e.quakeBrand && e.quakeBrand > 0) return Math.floor(e.phase * 6) % 2 ? 'rgba(255, 195, 70, 0.65)' : 'rgba(255, 120, 50, 0.45)';
+  if (e.charged && e.charged > 0) return Math.floor(e.phase * 8) % 2 ? 'rgba(255, 240, 90, 0.65)' : 'rgba(170, 235, 255, 0.45)';
   if (e.stun > 0) return 'rgba(236, 236, 246, 0.5)';
   // proto-0.9: the lightning mark (the next ring strikes and pulls it), a slow yellow blink
   if (e.mark > 0) return Math.floor(e.phase * 4) % 2 ? 'rgba(255, 230, 90, 0.6)' : 'rgba(255, 245, 170, 0.4)';

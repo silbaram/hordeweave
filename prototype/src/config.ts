@@ -5,7 +5,7 @@
  */
 import runeData from '../../data/runes.json';
 
-export const BUILD = 'proto-0.24';
+export const BUILD = 'proto-0.25';
 
 /** proto-0.13: one change or end cell of a key skill (CFG.keySkills.cells); each cell uses some of the numbers */
 export interface KeyCellDef {
@@ -127,8 +127,8 @@ export const CFG = {
     // proto-0.15 (정할 것 '불 다시 잡기', 공통 1): chainBursts false = an enemy killed by a burning-death burst does not
     // burst again (one layer). true is how it was up to proto-0.14 (a burst could set off the next, through a whole crowd)
     fire: { name: '불', desc: '파이어볼: 마우스 쪽으로 날아가 터지며 불붙임. 불붙은 적이 죽으면 또 터짐', chainBursts: false, speed: 240, reach: 200, size: 5, burstScale: 0.55, knockback: 60, burn: 1.6, burstRadius: 28, burstDamageScale: 0.6, burstKnockback: 150, damageScale: 1, cooldownScale: 0.55 },
-    /** mage: a lightning bolt; flies fast along a line, piercing every enemy on it and pulling them toward the line by `pull` of their distance from it */
-    lightning: { name: '전기', desc: '전기 볼트: 마우스 쪽 한 줄을 꿰뚫고 맞은 적을 줄 쪽으로 끌어모음', speed: 700, lengthScale: 3.3, width: 14, pull: 0.65, damageScale: 0.85, cooldownScale: 0.5 },
+    /** mage: a lightning bolt; flies fast along a line, piercing every enemy on it, pulling them toward the line and charging them (proto-0.25: 대전 → 낙뢰 연계) */
+    lightning: { name: '전기', desc: '전기 볼트: 마우스 쪽 한 줄을 꿰뚫어 줄 쪽으로 끌어모으고 대전시킨다', speed: 700, lengthScale: 3.3, width: 14, pull: 0.65, charge: 2.5, damageScale: 0.85, cooldownScale: 0.5 },
   },
   /** proto-0.10: shared by the three mage bolts: seconds before a shot during which the marker brightens, and how long a hit's light stays */
   bolt: { charge: 0.25, afterglow: 0.25 },
@@ -308,16 +308,17 @@ export const CFG = {
       spear: { id: 'spear_barrage', key: '우클릭', name: '창 소나기', desc: '앞 부채꼴을 여러 번 빠르게 찌른다', cooldown: 10, radius: 84, arcDeg: 100, stabs: 6, duration: 0.6, damageScale: 0.6, knockback: 30 },
       frost: { id: 'frost_break', key: '우클릭', name: '얼음 깨기', desc: '마우스 자리 원 안의 얼어 있는 적을 한꺼번에 깨뜨린다', cooldown: 10, radius: 80, reach: 170, damageScale: 0.4, frozenScale: 3.2 },
       fire: { id: 'fire_blast', key: '우클릭', name: '불꽃 터뜨리기', desc: '마우스 자리 원 안의 불붙은 적을 한꺼번에 터뜨린다', cooldown: 10, radius: 62, reach: 150, damageScale: 0.4, burningScale: 3, popRadius: 24, popScale: 0.6, popKnockback: 110 },
-      lightning: { id: 'lightning_bolt', key: '우클릭', name: '낙뢰', desc: '마우스 자리에 잠깐 뒤 큰 번개가 떨어진다', cooldown: 10, radius: 46, reach: 160, delay: 0.5, damageScale: 3, knockback: 40 },
+      lightning: { id: 'lightning_bolt', key: '우클릭', name: '낙뢰', desc: '마우스 자리에 잠깐 뒤 큰 번개가 떨어진다. 대전된 적은 더 크게 다치고 주변으로 번개가 튄다', cooldown: 10, radius: 46, reach: 160, delay: 0.5, damageScale: 3, chargedScale: 1.5, chainRadius: 56, chainMax: 3, chainScale: 0.45, knockback: 40 },
     },
     /**
-     * proto-0.10: the class's support skill (벌 카). Switched on, it counts the enemies within `radius` of the caster;
-     * for `duration` seconds the damage of the auto attack and the attack skill is multiplied by 1 + min(maxBonus,
-     * perEnemy x count). The mage's also fires bolts faster by rateShare of that bonus. Its counting circle is wider.
+     * proto-0.25 (docs/plans/Q스킬_검토_및_리뉴얼안.md 확정): class-distinct Q skills.
+     * warrior `iron_counter` (철벽 반격): reduces damage taken & resists push while charging a counter gauge from
+     * hits taken (and basic hits with `counter_attack`), then bursts around the warrior when it ends.
+     * mage `arcane_surge` (마력 폭주): boosts bolt fire rate & damage without proximity counting, with bolt-shaping cells.
      */
     support: {
-      warrior: { id: 'shout', key: 'Q', name: '함성', desc: '외칠 때 둘레에 적이 많을수록 잠깐 공격이 세진다', cooldown: 14, radius: 80, duration: 4, perEnemy: 0.04, maxBonus: 1.2, damageScale: 0 },
-      mage: { id: 'drain', key: 'Q', name: '마력 들이켜기', desc: '켤 때 넓은 둘레에 적이 많을수록 잠깐 마법 탄이 자주·세게', cooldown: 14, radius: 140, duration: 4, perEnemy: 0.03, maxBonus: 1, rateShare: 0.5, damageScale: 0 },
+      warrior: { id: 'iron_counter', key: 'Q', name: '철벽 반격', desc: '잠깐 단단해져 피해를 크게 줄이고, 버틴 만큼 끝날 때 둘레로 크게 터진다', cooldown: 14, radius: 78, duration: 3, damageTakenScale: 0.3, perHit: 0.25, maxCharge: 1, damageScale: 1.4, maxBonusScale: 2.6, knockback: 180 },
+      mage: { id: 'arcane_surge', key: 'Q', name: '마력 폭주', desc: '잠깐 마법 탄이 훨씬 자주 나가고 세진다', cooldown: 14, duration: 4, damageBonus: 0.45, rateBonus: 0.6, damageScale: 0 },
     },
     /**
      * proto-0.13: the change cells of each key skill (design/content/skills.md 고른 것 '바꾸는 칸', 정할 것 '바꾸는 칸
@@ -333,10 +334,15 @@ export const CFG = {
      * key skill, taken after its change cell and before its end cells; one of two, the other closes. 잇기 (index 0) ties
      * it to the basic attack (law 13), 몰아치기 (index 1) gives back cooldown when it hits a big crowd (law 10).
      * spin_mark: cut enemies keep a mark `mark` s; a basic sword hit on a marked enemy pops it for popScale more.
-     * *_rush: each kill by that cast cuts the cooldown by perKill s, at most maxCut s a cast. quake_long: the quake's
-     * knockdowns last downScale longer. barrage_pin: stabbed enemies are held `pin` s and the next basic thrust through
-     * one hits pinScale harder. shout_momentum: while on, each basic attack kill adds perKill s, at most maxExtra s.
-     * shout_again: the cooldown is cut by perEnemy s per counted enemy, at most maxCut s. Every value is an assumption
+     * *_rush: each kill by that cast cuts the cooldown by perKill s, at most maxCut s a cast. quake_brand (proto-0.25,
+     * replaced quake_long): an enemy the quake hits and does not kill keeps a brand `duration` s; the next axe chop,
+     * thrown axe or rune stone or rift on it hits damageScale harder and knocks it down at least `stun` s. barrage_pin:
+     * stabbed enemies are held `pin` s and the next basic thrust through one hits pinScale harder. proto-0.25: the Q
+     * skills' forks (iron_counter, arcane_surge) replaced the old support forks (shout_momentum, shout_again).
+     * counter_surge: for `duration` s after the burst, basic attack and right-click hits take `bonus` more.
+     * counter_reset: each kill by the burst cuts the cooldown by perKill s, at most maxCut s. surge_resonance: each bolt
+     * kill during the surge cuts the right-click cooldown by perKill s, at most maxCut s. surge_extend: each bolt kill
+     * during the surge adds perKill s, at most maxExtra s. Every value is an assumption
      */
     forks: {
       sword_spin: [
@@ -344,16 +350,22 @@ export const CFG = {
         { id: 'spin_rush', name: '끊이지 않는 회오리', desc: '회오리로 적을 쓰러뜨릴 때마다 대기 시간이 조금 준다', perKill: 0.4, maxCut: 5 },
       ],
       axe_quake: [
-        { id: 'quake_long', name: '길게 쓰러뜨림', desc: '쪼개기에 쓰러진 적이 오래 쓰러져 있다', downScale: 2.2 },
+        // proto-0.25 (docs/plans/스킬_구조_및_우클릭_검토안.md 확정): replaces quake_long (whose old rune axe_crush was gone)
+        { id: 'quake_brand', name: '분쇄의 흔적', desc: '쪼개기에 맞은 적에 균열이 남고, 다음 기본 공격에 맞으면 크게 다치며 다시 쓰러진다', duration: 3, damageScale: 1.8, stun: 1.1 },
         { id: 'quake_rush', name: '거듭 쪼개기', desc: '쪼개기로 적을 쓰러뜨릴 때마다 대기 시간이 조금 준다', perKill: 0.4, maxCut: 5 },
       ],
       spear_barrage: [
         { id: 'barrage_pin', name: '박아 두기', desc: '소나기에 맞은 적이 잠깐 그 자리에 묶이고, 묶인 적을 기본 공격 찌르기가 꿰뚫으면 크게 다친다', pin: 1.5, pinScale: 1.8 },
         { id: 'barrage_rush', name: '쉼 없는 소나기', desc: '소나기로 적을 쓰러뜨릴 때마다 대기 시간이 조금 준다', perKill: 0.3, maxCut: 5 },
       ],
-      shout: [
-        { id: 'shout_momentum', name: '기세', desc: '켜 있는 동안 기본 공격으로 적을 쓰러뜨릴 때마다 켜 있는 시간이 조금 는다', perKill: 0.25, maxExtra: 3 },
-        { id: 'shout_again', name: '거듭 외침', desc: '외칠 때 센 적이 많을수록 대기 시간이 짧아진다', perEnemy: 0.25, maxCut: 6 },
+      // proto-0.25 (docs/plans/Q스킬_검토_및_리뉴얼안.md 확정): iron_counter & arcane_surge 4-step forks
+      iron_counter: [
+        { id: 'counter_surge', name: '반격의 기세', desc: '끝 폭발이 터진 뒤 잠깐 기본 공격과 우클릭 공격 피해가 크게 세진다', duration: 4, bonus: 0.45 },
+        { id: 'counter_reset', name: '굴하지 않음', desc: '끝 폭발로 적을 쓰러뜨릴 때마다 대기 시간이 조금 준다', perKill: 0.45, maxCut: 6 },
+      ],
+      arcane_surge: [
+        { id: 'surge_resonance', name: '마력 공명', desc: '폭주 중 마법 탄으로 적을 쓰러뜨릴 때마다 우클릭 대기 시간이 조금 준다', perKill: 0.35, maxCut: 5 },
+        { id: 'surge_extend', name: '연쇄 폭주', desc: '폭주 중 적을 쓰러뜨릴 때마다 폭주 시간이 조금 는다', perKill: 0.2, maxExtra: 3 },
       ],
     } as Record<string, [KeyCellDef, KeyCellDef]>,
     cells: {
@@ -391,7 +403,8 @@ export const CFG = {
         ],
       },
       fire_blast: {
-        change: { id: 'blast_ring', name: '불 테', desc: '맞는 곳이 가운데가 빈 넓은 테로 바뀐다', outerScale: 1.4, innerScale: 0.5 },
+        // proto-0.25 (docs/plans/스킬_구조_및_우클릭_검토안.md 확정): narrower inner hole (0.5 -> 0.35), pillar radiusScale kept similar (1.6 -> 2.2)
+        change: { id: 'blast_ring', name: '불 테', desc: '맞는 곳이 가운데가 빈 넓은 테로 바뀐다', outerScale: 1.4, innerScale: 0.35 },
         ends: [
           // proto-0.15 (사용자 결정 2026-11-29 "러 불비와 메테오 이걸로 가자", 벌 러): blast_rain replaces blast_chain. blast_rain:
           // after the ring pops, a small fireball falls where each enemy within wideScale x the ring's outer radius stood
@@ -403,7 +416,7 @@ export const CFG = {
           // proto-0.15 is gone, its values are in git history). A moment (`delay`) after the pops the fire gathers into one
           // pillar in the middle: radius = the hole's x radiusScale, damage = damageScale x min(maxScale, 1 + perPop * pops).
           // Retuned with the one-layer fireball bursts (proto-0.14: damageScale 1.1, perPop 0.45, radiusScale 1.45)
-          { id: 'blast_pillar', name: '불기둥', desc: '테에서 터진 불이 한가운데로 모여 불기둥으로 크게 터진다', delay: 0.25, damageScale: 1.8, perPop: 0.5, maxScale: 4, knockback: 90, radiusScale: 1.6 },
+          { id: 'blast_pillar', name: '불기둥', desc: '테에서 터진 불이 한가운데로 모여 불기둥으로 크게 터진다', delay: 0.25, damageScale: 1.8, perPop: 0.5, maxScale: 4, knockback: 90, radiusScale: 2.2 },
         ],
       },
       lightning_bolt: {
@@ -413,20 +426,19 @@ export const CFG = {
           { id: 'bolt_twice', name: '거듭 낙뢰', desc: '같은 자리에 잠깐 뒤 한 번 더 떨어지고, 그 사이 둘레 적을 다시 끌어온다', gap: 0.4, damageScale: 0.8 },
         ],
       },
-      shout: {
-        change: { id: 'shout_flinch', name: '움찔', desc: '외칠 때 둘레 적이 잠깐 멈칫한다', stun: 0.5 },
+      // proto-0.25 (docs/plans/Q스킬_검토_및_리뉴얼안.md 확정): iron_counter & arcane_surge cells
+      iron_counter: {
+        change: { id: 'counter_attack', name: '전투 충전', desc: '버티는 동안 기본 공격으로 적을 쳐도 반격 게이지가 함께 쌓인다', perStrike: 0.04 },
         ends: [
-          { id: 'shout_ring', name: '울려 퍼짐', desc: '켜 있는 동안 기본 공격에 맞은 적도 움찔한다', stun: 0.3 },
-          { id: 'shout_draw', name: '끌어들이는 외침', desc: '외칠 때 둘레 바로 바깥의 적을 끌어들여 함께 센다', range: 1.6, pull: 0.8 },
+          { id: 'counter_wave', name: '충격 파동', desc: '끝 폭발이 넓은 이중 충격파로 퍼져 사방의 적을 크게 밀쳐낸다', delay: 0.18, outerScale: 1.55, secondScale: 0.75, knockback: 240 },
+          { id: 'counter_beam', name: '집중 방출', desc: '사방 대신 마우스 방향 앞쪽 긴 줄로 쌓인 힘을 한꺼번에 집중 발사한다', length: 170, width: 44, damageScale: 1.45, knockback: 140 },
         ],
       },
-      drain: {
-        change: { id: 'drain_slow', name: '들이켜 늦추기', desc: '켤 때 센 둘레 적이 잠깐 느려진다', slow: 2, speedScale: 0.5 },
+      arcane_surge: {
+        change: { id: 'surge_overcharge', name: '과충전 탄', desc: '폭주 중 마법 탄 크기와 속성 범위가 커진다', sizeScale: 1.45, burstScale: 1.35 },
         ends: [
-          { id: 'drain_split', name: '갈라지는 탄', desc: '켜 있는 동안 마법 탄이 처음 맞은 적에서 양옆 두 갈래로 한 번 갈라진다', angleDeg: 35, reachScale: 0.55, damageScale: 0.5 },
-          // proto-0.14 (정할 것 '끝 칸 다시 잡기'): the same rule, shown: an orb by the mage grows while it gathers, the
-          // Q slot shows how many it gathered, and the big bolt and its burst are bigger (before: sizeScale 2, burstScale 1.8)
-          { id: 'drain_store', name: '모아 쏘기', desc: '켜 있는 동안 탄이 빨라지지 않고 마법사 곁에 구슬이 모인다. 끝날 때 모은 만큼 큰 탄 하나가 마우스 쪽으로 나간다', damageScale: 2.5, sizeScale: 2, burstScale: 1.8 },
+          { id: 'surge_split', name: '갈라지는 탄', desc: '폭주 중 마법 탄이 처음 맞은 적에서 양옆 두 갈래로 한 번 갈라진다', angleDeg: 35, reachScale: 0.55, damageScale: 0.5 },
+          { id: 'surge_store', name: '모아 쏘기', desc: '폭주 중 탄이 빨라지지 않고 구슬에 모인다. Q를 다시 누르거나 끝날 때 마우스 쪽으로 큰 탄을 쏜다', minCharge: 0.35, minDamageScale: 1.8, maxDamageScale: 4.2, minSizeScale: 1.3, maxSizeScale: 2.2, minBurstScale: 1.2, maxBurstScale: 2 },
         ],
       },
     } as Record<string, { change: KeyCellDef; ends: [KeyCellDef, KeyCellDef] }>,

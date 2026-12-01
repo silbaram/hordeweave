@@ -95,17 +95,37 @@ export interface KeySkill {
   perEnemy?: number;
   maxBonus?: number;
   rateShare?: number;
+  /** proto-0.25 lightning_bolt: 대전(charged) combo bonus and chain lightning */
+  chargedScale?: number;
+  chainRadius?: number;
+  chainMax?: number;
+  chainScale?: number;
+  /** proto-0.25 iron_counter: guard damage taken scale, gauge gain per hit, cap, max burst bonus */
+  damageTakenScale?: number;
+  perHit?: number;
+  maxCharge?: number;
+  maxBonusScale?: number;
+  /** proto-0.25 arcane_surge: flat damage and fire-rate bonuses (no enemy counting) */
+  damageBonus?: number;
+  rateBonus?: number;
 }
-/** proto-0.10: a support skill's effect while it is on (bonus: extra damage factor, rate: extra firing speed factor) */
+/** proto-0.10 / proto-0.25: a Q skill's active state while it is on */
 export interface Boost {
   skill: string;
+  start: number;
   until: number;
   bonus: number;
   rate: number;
   count: number;
-  /** proto-0.13 drain_store: a big bolt is due when it ends, and whether it went */
+  /** proto-0.25 iron_counter: guarding until `until`, charging 0..maxCharge, then bursts once */
+  guard?: boolean;
+  charge?: number;
+  burstDone?: boolean;
+  /** proto-0.25 arcane_surge: surge_store big bolt, and per-cast caps for surge_resonance / surge_extend */
   store?: boolean;
   fired?: boolean;
+  cut?: number;
+  extra?: number;
 }
 /** proto-0.9: the area a key skill strikes (also drawn as its marker before it is used) */
 export type KeyShape =
@@ -152,6 +172,9 @@ export interface KeyCast {
   drops?: { x: number; y: number; t: number; r: number; done: boolean }[];
   /** proto-0.19 *_rush: seconds of cooldown this cast has given back so far */
   cut?: number;
+  /** proto-0.25 iron_counter: true on the ending counter burst cast (vs the opening guard flash), and the charge 0..1 */
+  burst?: boolean;
+  charge?: number;
 }
 /** proto-0.9: a key skill use in the run log: how long after it was ready, and what it hit */
 export interface KeyLog { t: number; slot: 0 | 1; skill: string; waited: number; x: number; y: number; hits: number; kills: number }
@@ -206,6 +229,10 @@ export interface Enemy {
   wound?: number;
   /** proto-0.24 sword_bat: seconds since it was flung by the last pass (-1 / absent: not flying) */
   bat?: number;
+  /** proto-0.25 quake_brand: seconds left branded by axe_quake (next basic hit deals extra damage and knocks down) */
+  quakeBrand?: number;
+  /** proto-0.25 lightning bolt: seconds left charged (대전 — lightning_bolt deals extra damage and chains) */
+  charged?: number;
 }
 export interface Gem {
   id: number;
@@ -579,8 +606,11 @@ export class Sim {
   pointer: { x: number; y: number } | null = null;
   /** proto-0.10: mage bolts in flight or still glowing where they hit */
   bolts: Bolt[] = [];
-  /** proto-0.10: the support skill's effect (off once `until` has passed) */
-  boost: Boost = { skill: '', until: -1, bonus: 0, rate: 0, count: 0 };
+  /** proto-0.10 / proto-0.25: the Q skill's active state (off once `until` has passed) */
+  boost: Boost = { skill: '', start: -1, until: -1, bonus: 0, rate: 0, count: 0 };
+  /** proto-0.25 counter_surge: post-burst damage boost for the warrior's basic attack and right-click */
+  counterSurgeUntil = -1;
+  counterSurgeBonus = 0;
   /** proto-0.19: rune and elite rolls have their own random stream, so they do not move the horde's */
   private runeRng: Rng;
   /** proto-0.19: the runes in the basic attack's slots, runes lying on the ground, and the draw waiting for the player */
@@ -604,8 +634,6 @@ export class Sim {
   /** proto-0.19: each slot's new fork taken (-1 none, 0 잇기, 1 몰아치기) */
   keyFork = [-1, -1];
   private eliteNext = 0;
-  /** proto-0.19 shout_momentum: seconds this shout has been lengthened by */
-  private shoutExtra = 0;
 
   /**
    * proto-0.19: a warrior run with a weapon grows its basic attack by technique runes, meets elites, and its key skill
@@ -632,16 +660,15 @@ export class Sim {
     return 1 + CFG.runes.levelDamage * this.runeSlots.reduce((a, r) => a + r.level - 1, 0);
   }
 
-  /** proto-0.19: the two new fork cells of the key skill in this slot (warrior runs with a weapon), else null */
+  /** proto-0.19 / proto-0.25: the two middle fork cells of the key skill in this slot (any skill that defines forks), else null */
   keyForksOf(slot: number): [KeyCellDef, KeyCellDef] | null {
-    if (!this.runesOn) return null;
     const ks = this.keySkills?.[slot];
     return ks ? (CFG.keySkills.forks[ks.id] ?? null) : null;
   }
 
-  /** proto-0.18: levels from which a slot's cells can be taken: [open, change, end], proto-0.19 warrior [open, change, fork, end] */
+  /** proto-0.18 / proto-0.25: levels from which a slot's cells can be taken: 4 gates with a fork, else 3 */
   keyGates(slot: number): readonly number[] {
-    return this.runesOn ? CFG.growGates.keyRune[slot] : CFG.growGates.key[slot];
+    return this.keyForksOf(slot) ? CFG.growGates.keyRune[slot] : CFG.growGates.key[slot];
   }
 
   /** proto-0.8: the shape cell is taken */
@@ -690,27 +717,46 @@ export class Sim {
     return this.t < this.boost.until;
   }
 
-  /** proto-0.10: how far the next bolt flies, its splash or burst radius, and its touch size (null without bolts) */
+  /** proto-0.25 iron_counter: currently guarding and charging the counter burst */
+  get guarding(): boolean {
+    return this.boosted && !!this.boost.guard && !this.boost.burstDone;
+  }
+
+  /** proto-0.25: active damage multiplier bonus from the Q skill (arcane_surge) on every boosted hit */
+  get damageBoost(): number {
+    return this.boosted ? this.boost.bonus : 0;
+  }
+
+  /**
+   * proto-0.25 counter_surge (반격의 기세): after the burst, only basic attack hits and right-click hits take this
+   * (review: it was on every hit, rune shots and bursts and the counter_wave second wave too)
+   */
+  get counterSurgeScale(): number {
+    return this.t < this.counterSurgeUntil ? 1 + this.counterSurgeBonus : 1;
+  }
+
+  /** proto-0.25 surge_store: Q can be pressed again right now to fire the stored big bolt early */
+  get canReleaseStore(): boolean {
+    const B = this.boost;
+    if (!B.store || B.fired || this.t >= B.until) return false;
+    return this.t - B.start >= this.cell('surge_store').minCharge;
+  }
+
+  /** proto-0.10 / proto-0.25: how far the next bolt flies, its splash or burst radius, and its touch size (enlarged by surge_overcharge) */
   get boltGeom(): { weapon: BoltWeapon; reach: number; burst: number; size: number } | null {
     if (this.attack !== 'bolt' || !this.branch) return null;
     const w = this.branch as BoltWeapon;
     const B = CFG.branches;
     const r = this.ring.radius;
+    const over = this.boosted && this.boost.skill === 'arcane_surge' && this.hasCell('surge_overcharge') ? this.cell('surge_overcharge') : null;
+    const sizeScale = over ? over.sizeScale : 1;
+    const burstScale = over ? over.burstScale : 1;
     return {
       weapon: w,
       reach: w === 'lightning' ? r * B.lightning.lengthScale : B[w].reach,
-      burst: w === 'frost' ? r * B.frost.splashScale : w === 'fire' ? r * B.fire.burstScale : 0,
-      size: w === 'lightning' ? B.lightning.width / 2 : B[w].size,
+      burst: (w === 'frost' ? r * B.frost.splashScale : w === 'fire' ? r * B.fire.burstScale : 0) * burstScale,
+      size: (w === 'lightning' ? B.lightning.width / 2 : B[w].size) * sizeScale,
     };
-  }
-
-  /** proto-0.10: how many enemies the support skill would count if switched on now */
-  get supportCount(): number {
-    const s = this.keyShape(1);
-    if (!s) return 0;
-    let n = 0;
-    for (const e of this.enemies) if (e.hp > 0 && this.inShape(e, s)) n++;
-    return n;
   }
 
   /** proto-0.9: points spent in the tree so far (stat and shape cells and opened key skills) */
@@ -1528,7 +1574,9 @@ export class Sim {
         const a = sh.dx * (e.x - sh.x) + sh.dy * (e.y - sh.y);
         if (a < from - er || a > sh.dist + er || Math.abs(sh.dx * (e.y - sh.y) - sh.dy * (e.x - sh.x)) > sh.half + er) continue;
         sh.hit.add(e.id);
-        const killed = this.damageEnemy(e, sh.x + sh.dx * a - sh.dx * 4, sh.y + sh.dy * a - sh.dy * 4, sh.dmg, sh.knock);
+        const brandDmg = sh.kind !== 'crescent' ? this.popQuakeBrand(e, sh.dmg) : sh.dmg;
+        if (this.guarding && this.hasCell('counter_attack')) this.chargeCounter(this.cell('counter_attack').perStrike);
+        const killed = this.damageEnemy(e, sh.x + sh.dx * a - sh.dx * 4, sh.y + sh.dy * a - sh.dy * 4, brandDmg, sh.knock);
         if (!killed) {
           if (sh.stun > 0) e.stun = Math.max(e.stun, sh.stun);
           // the axe's stones and crack carry the axe's hit runes, the crescent the sword's; only the crack knocks down
@@ -1581,6 +1629,7 @@ export class Sim {
       const ang = Math.abs(Math.atan2(fx * ey - fy * ex, fx * ex + fy * ey));
       const margin = d > er ? Math.asin(Math.min(1, er / d)) : Math.PI;
       if (ang < lo - margin || ang > hi + margin) continue;
+      if (this.guarding && this.hasCell('counter_attack')) this.chargeCounter(this.cell('counter_attack').perStrike);
       this.damageEnemy(e, p.x, p.y, dmg, S.knockback);
     }
     const f = Math.atan2(fy, fx);
@@ -1648,7 +1697,10 @@ export class Sim {
         const er = e.r ?? CFG.enemy.radius;
         if (Math.hypot(e.x - px, e.y - py) > T.size + er + step / 2) continue;
         hit.add(e.id);
-        const dead = this.damageEnemy(e, px, py, this.ring.damage * this.runeScale * CFG.branches.axe.damageScale * T.damageScale, T.knockback);
+        const baseDmg = this.ring.damage * this.runeScale * CFG.branches.axe.damageScale * T.damageScale;
+        const dmg = this.popQuakeBrand(e, baseDmg);
+        if (this.guarding && this.hasCell('counter_attack')) this.chargeCounter(this.cell('counter_attack').perStrike);
+        const dead = this.damageEnemy(e, px, py, dmg, T.knockback);
         if (dead) killed = true;
         else {
           e.stun = Math.max(e.stun, T.stun);
@@ -2038,9 +2090,7 @@ export class Sim {
         this.emit({ kind: 'zap', x: pu.x, y: pu.y, tx: e.x, ty: e.y });
         break;
     }
-    // proto-0.13 shout_ring: while the shout is on, the warrior's auto attack makes the enemies it hits flinch
-    if (this.cls === 'warrior' && this.boosted && this.hasCell('shout_ring')) e.stun = Math.max(e.stun, this.cell('shout_ring').stun);
-    // proto-0.19: rune levels, the key skills' 잇기 marks (spin_mark, barrage_pin) and the rune marks on hit
+    // proto-0.19 / proto-0.25: rune levels, the key skills' 잇기 marks (spin_mark, quake_brand, barrage_pin)
     if (this.runesOn) {
       dmg *= this.runeScale;
       if (pu.branch === 'sword' && e.nick && e.nick > 0 && this.hasCell('spin_mark')) {
@@ -2048,30 +2098,24 @@ export class Sim {
         e.nick = 0;
         this.emit({ kind: 'burst', x: e.x, y: e.y, r: 10, tone: 'warm' });
       }
+      if (pu.branch === 'axe') dmg = this.popQuakeBrand(e, dmg);
       if (pu.branch === 'spear' && e.pin && e.pin > 0 && this.hasCell('barrage_pin')) {
         dmg *= this.cell('barrage_pin').pinScale;
         e.pin = 0;
         this.emit({ kind: 'burst', x: e.x, y: e.y, r: 10, tone: 'warm' });
       }
+      // proto-0.25 counter_attack: basic attack hits while guarding also charge iron_counter
+      if (this.guarding && this.hasCell('counter_attack')) this.chargeCounter(this.cell('counter_attack').perStrike);
     }
     // proto-0.24 axe_shatter: the chop cracks as it knocks down, before its damage, so a chop that kills breaks it at once
     // (the axe kills most enemies in one chop: a crack only on those that live would almost never break)
     if (this.runesOn && pu.branch === 'axe' && this.has('axe_shatter')) e.armor = CFG.runes.values.axe_shatter.time;
-    const killed = this.damageEnemy(e, pu.x, pu.y, dmg, knock);
+    const killed = this.damageEnemy(e, pu.x, pu.y, dmg * this.counterSurgeScale, knock);
     if (this.runesOn) {
       if (!killed && (pu.branch === 'sword' || pu.branch === 'axe')) this.runeMarks(e, pu.branch, pu.hit, false);
       // proto-0.24 axe_bump: an enemy the chop knocks down, or kills, falls into its neighbours once the chop has found
       // everything on its lines (review: bumping at once hurt enemies further along the line before the chop reached them)
       if (pu.branch === 'axe' && this.has('axe_bump')) (pu.bumps ??= []).push(e);
-      // proto-0.19 shout_momentum: a basic attack kill while the shout is on lengthens it
-      if (killed && this.boosted && this.hasCell('shout_momentum')) {
-        const M = this.cell('shout_momentum');
-        const add = Math.min(M.perKill, M.maxExtra - this.shoutExtra);
-        if (add > 0) {
-          this.boost.until += add;
-          this.shoutExtra += add;
-        }
-      }
     }
     // proto-0.8 spear_gather: pierced enemies are pulled toward the spear's line
     if (gather) {
@@ -2201,14 +2245,36 @@ export class Sim {
     if (w === 'lightning') this.emit({ kind: 'zap', x, y, tx: x + b.dx * b.reach, ty: y + b.dy * b.reach });
   }
 
-  /** proto-0.13 drain_split: while the drain is on, a bolt's first hit splits off two side bolts there (they do not split again) */
+  /** proto-0.25 surge_split: while arcane_surge is on, a bolt's first hit splits off two side bolts there (they do not split again) */
   private splitBolt(b: Bolt, x: number, y: number, skip: Iterable<number>) {
-    if (b.child || !this.boosted || !this.hasCell('drain_split')) return;
-    const S = this.cell('drain_split');
+    if (b.child || !this.boosted || !this.hasCell('surge_split')) return;
+    const S = this.cell('surge_split');
     const a0 = Math.atan2(b.dy, b.dx);
     const da = (S.angleDeg * Math.PI) / 180;
     const ids = [...skip];
     for (const o of [-da, da]) this.shootBolt(b.dmgScale * S.damageScale, { x, y, dx: Math.cos(a0 + o), dy: Math.sin(a0 + o), reach: b.reach * S.reachScale, child: true, skip: ids });
+  }
+
+  /** proto-0.25 arcane_surge middle forks: surge_resonance (cut right-click cd) / surge_extend (extend surge) */
+  private onSurgeKill() {
+    if (!this.boosted || this.boost.skill !== 'arcane_surge') return;
+    if (this.hasCell('surge_resonance')) {
+      const R = this.cell('surge_resonance');
+      const cut = Math.min(R.perKill, R.maxCut - (this.boost.cut ?? 0));
+      if (cut > 0) {
+        this.boost.cut = (this.boost.cut ?? 0) + cut;
+        this.keyCd[0] = Math.max(0, this.keyCd[0] - cut);
+        if (this.keyCd[0] <= 0) this.keyReadyAt[0] = this.t;
+      }
+    }
+    if (this.hasCell('surge_extend')) {
+      const E = this.cell('surge_extend');
+      const add = Math.min(E.perKill, E.maxExtra - (this.boost.extra ?? 0));
+      if (add > 0) {
+        this.boost.extra = (this.boost.extra ?? 0) + add;
+        this.boost.until += add;
+      }
+    }
   }
 
   /** moves the bolts on, hits what they pass, and logs each one once it is done */
@@ -2310,7 +2376,10 @@ export class Sim {
         e.burn = B.fire.burn;
         killed = this.damageEnemy(e, x, y, this.ring.damage * b.dmgScale * B.fire.damageScale, B.fire.knockback);
       }
-      if (killed) b.kills++;
+      if (killed) {
+        b.kills++;
+        this.onSurgeKill();
+      }
       b.hit.add(e.id);
     }
     this.emit({ kind: 'burst', x, y, r: b.burst, tone: b.weapon === 'frost' ? 'ice' : 'fire' });
@@ -2326,12 +2395,15 @@ export class Sim {
     b.gx += b.x + b.dx * along;
     b.gy += b.y + b.dy * along;
     const killed = this.damageEnemy(e, e.x, e.y, this.ring.damage * b.dmgScale * B.damageScale, 0);
-    if (!killed) {
+    if (killed) this.onSurgeKill();
+    else {
       // pulled toward the line: a knockback across it that travels about pull x the distance (knockback decays at 7/s)
       const side = b.dx * (e.y - b.y) - b.dy * (e.x - b.x);
       const k = 7 * B.pull * side;
       e.kx += b.dy * k;
       e.ky -= b.dx * k;
+      // proto-0.25: lightning bolt charges (대전) hit enemies for lightning_bolt combo
+      e.charged = Math.max(e.charged ?? 0, B.charge);
       if (this.has('lightning_stun')) e.stun = Math.max(e.stun, H.lightning_stun.stun);
     }
     if (this.has('lightning_chain')) {
@@ -2341,7 +2413,11 @@ export class Sim {
         if (Math.hypot(n.x - e.x, n.y - e.y) > C.link) continue;
         b.hit2.add(n.id);
         this.emit({ kind: 'zap', x: e.x, y: e.y, tx: n.x, ty: n.y });
-        if (this.damageEnemy(n, e.x, e.y, this.ring.damage * b.dmgScale * C.damageScale, 0)) b.kills++;
+        const nk = this.damageEnemy(n, e.x, e.y, this.ring.damage * b.dmgScale * C.damageScale, 0);
+        if (nk) {
+          b.kills++;
+          this.onSurgeKill();
+        } else n.charged = Math.max(n.charged ?? 0, B.charge);
       }
     }
     return killed;
@@ -2412,8 +2488,17 @@ export class Sim {
         }
         return { kind: 'circle', x, y, r: ks.radius! };
       }
+      case 'iron_counter': {
+        if (this.hasCell('counter_beam')) {
+          const B = this.cell('counter_beam');
+          return { kind: 'line', x: p.x, y: p.y, dx, dy, len: B.length, width: B.width };
+        }
+        return { kind: 'circle', x: p.x, y: p.y, r: ks.radius! };
+      }
+      case 'arcane_surge':
+        return null;
       default: {
-        // sword_spin, axe_quake, and (proto-0.10) the support skills' counting circle: around the caster
+        // sword_spin, axe_quake: around the caster
         // proto-0.13 spin_double: the outer of the two rounds
         const r = ks.radius! * (ks.id === 'sword_spin' && this.hasCell('spin_double') ? this.cell('spin_double').outerScale : 1);
         return { kind: 'circle', x: p.x, y: p.y, r };
@@ -2471,8 +2556,8 @@ export class Sim {
         out.push({ kind: 'circle', x: s.x, y: s.y, r: s.r * this.cell('bolt_pull').range });
         if (end === 'bolt_fork') for (const l of this.forkLines(s, dx, dy)) out.push(l);
         break;
-      case 'shout':
-        if (end === 'shout_draw' && s.kind === 'circle') out.push({ kind: 'circle', x: p.x, y: p.y, r: s.r * this.cell('shout_draw').range });
+      case 'iron_counter':
+        if (end === 'counter_wave' && s.kind === 'circle') out.push({ kind: 'circle', x: p.x, y: p.y, r: s.r * this.cell('counter_wave').outerScale });
         break;
     }
     return out;
@@ -2543,17 +2628,19 @@ export class Sim {
         this.keyReadyAt[s] = this.t;
       }
     }
-    if (input.keys) for (let s = 0; s < 2; s++) if (input.keys[s] && this.keyReady(s)) this.cast(s as 0 | 1);
-    // proto-0.13 drain_store: when the drain ends, one big bolt toward the pointer with what it gathered
-    const B = this.boost;
-    if (B.store && !B.fired && this.t >= B.until && this.attack === 'bolt') {
-      B.fired = true;
-      const S = this.cell('drain_store');
-      this.shootBolt(S.damageScale * (1 + B.bonus), { sizeScale: S.sizeScale, burstScale: S.burstScale });
-      // proto-0.14: a short flash at the mage as it goes
-      const w = this.branch as BoltWeapon;
-      this.emit({ kind: 'burst', x: this.player.x, y: this.player.y, r: 18, tone: w === 'frost' ? 'ice' : w === 'fire' ? 'fire' : 'zap' });
+    if (input.keys) {
+      if (input.keys[0] && this.keyReady(0)) this.cast(0);
+      if (input.keys[1]) {
+        // proto-0.25 surge_store: pressing Q again while storing fires the big bolt at once
+        if (this.canReleaseStore) this.releaseStoreBolt();
+        else if (this.keyReady(1)) this.cast(1);
+      }
     }
+    // proto-0.25 iron_counter: when the guard ends, burst around the warrior (or along a beam)
+    const B = this.boost;
+    if (B.guard && !B.burstDone && this.t >= B.until && this.keySkills) this.releaseCounterBurst();
+    // proto-0.25 surge_store: when arcane_surge ends, fire the big bolt if not already released early
+    if (B.store && !B.fired && this.t >= B.until && this.attack === 'bolt') this.releaseStoreBolt();
     if (this.casts.length === 0) return;
     for (const c of this.casts) {
       c.age += dt;
@@ -2564,9 +2651,73 @@ export class Sim {
     if (this.enemies.some((e) => e.hp <= 0)) this.enemies = this.enemies.filter((e) => e.hp > 0);
   }
 
+  /** proto-0.25 iron_counter: adds `amount` to the counter gauge while guarding */
+  private chargeCounter(amount: number) {
+    if (!this.guarding || !this.keySkills) return;
+    const cap = this.keySkills[1].maxCharge ?? 1;
+    this.boost.charge = Math.min(cap, (this.boost.charge ?? 0) + amount);
+  }
+
+  /** proto-0.25 quake_brand: consumes the axe_quake brand on a basic attack hit for extra damage + knockdown */
+  private popQuakeBrand(e: Enemy, dmg: number): number {
+    if (!e.quakeBrand || e.quakeBrand <= 0 || !this.hasCell('quake_brand')) return dmg;
+    const B = this.cell('quake_brand');
+    e.quakeBrand = 0;
+    e.stun = Math.max(e.stun, B.stun);
+    this.emit({ kind: 'burst', x: e.x, y: e.y, r: 12, tone: 'warm' });
+    return dmg * B.damageScale;
+  }
+
+  /** proto-0.25 surge_store: fires the charged big bolt (either on Q re-press or when arcane_surge ends) */
+  private releaseStoreBolt() {
+    const B = this.boost;
+    if (!B.store || B.fired || this.attack !== 'bolt') return;
+    B.fired = true;
+    const dur = this.keySkills?.[1].duration ?? 4;
+    const frac = Math.min(1, Math.max(0, (this.t - B.start) / dur));
+    B.until = Math.min(B.until, this.t);
+    const S = this.cell('surge_store');
+    const dmgScale = S.minDamageScale + (S.maxDamageScale - S.minDamageScale) * frac;
+    const sizeScale = S.minSizeScale + (S.maxSizeScale - S.minSizeScale) * frac;
+    const burstScale = S.minBurstScale + (S.maxBurstScale - S.minBurstScale) * frac;
+    this.shootBolt(dmgScale * (1 + B.bonus), { sizeScale, burstScale });
+    const w = this.branch as BoltWeapon;
+    this.emit({ kind: 'burst', x: this.player.x, y: this.player.y, r: 18 + 8 * frac, tone: w === 'frost' ? 'ice' : w === 'fire' ? 'fire' : 'zap' });
+  }
+
+  /** proto-0.25 iron_counter: releases the ending counter burst (circle, double wave, or focused beam) */
+  private releaseCounterBurst() {
+    const B = this.boost;
+    B.burstDone = true;
+    const ks = this.keySkills![1];
+    const p = this.player;
+    const [dx, dy] = this.keyDir();
+    const charge = B.charge ?? 0;
+    const beam = this.hasCell('counter_beam') ? this.cell('counter_beam') : null;
+    const wave = this.hasCell('counter_wave') ? this.cell('counter_wave') : null;
+    const shape: KeyShape = beam ? { kind: 'line', x: p.x, y: p.y, dx, dy, len: beam.length, width: beam.width } : { kind: 'circle', x: p.x, y: p.y, r: ks.radius! };
+    const extras: KeyShape[] = wave && shape.kind === 'circle' ? [{ kind: 'circle', x: p.x, y: p.y, r: shape.r * wave.outerScale }] : [];
+    const k = this.keyCellsOf(1);
+    const cells = k ? [k.change, ...k.ends].map((d) => d.id).filter((id) => this.hasCell(id)) : [];
+    const lastLog = [...(this.log.keys ?? [])].reverse().find((l) => l.slot === 1 && l.skill === ks.id);
+    const log: KeyLog = lastLog ?? { t: r3(this.t), slot: 1, skill: ks.id, waited: 0, x: r1(shape.x), y: r1(shape.y), hits: 0, kills: 0 };
+    const t2 = wave && !beam ? wave.delay : 0;
+    const dur = t2 + 0.4;
+    const c: KeyCast = { skill: ks, slot: 1, weapon: this.branch!, shape, age: 0, dur, hit: new Set(), n: 0, log, ox: p.x, oy: p.y, dx, dy, r0: shape.kind === 'circle' ? shape.r : 0, tx: p.x, ty: p.y, pops: 0, pulled: false, cells, extras, times: 1, t2, burst: true, charge };
+    this.casts.push(c);
+    this.playCast(c);
+    // counter_surge (잇기): post-burst damage boost for basic + right-click attacks
+    if (this.hasCell('counter_surge')) {
+      const S = this.cell('counter_surge');
+      this.counterSurgeUntil = this.t + S.duration;
+      this.counterSurgeBonus = S.bonus;
+    }
+  }
+
   private cast(slot: 0 | 1) {
     const ks = this.keySkills![slot];
-    const shape = this.keyShape(slot)!;
+    const p = this.player;
+    const shape: KeyShape = this.keyShape(slot) ?? { kind: 'circle', x: p.x, y: p.y, r: 28 };
     this.keyCd[slot] = ks.cooldown;
     const log: KeyLog = { t: r3(this.t), slot, skill: ks.id, waited: r3(this.t - this.keyReadyAt[slot]), x: r1(shape.x), y: r1(shape.y), hits: 0, kills: 0 };
     (this.log.keys ??= []).push(log);
@@ -2579,8 +2730,8 @@ export class Sim {
           ? ks.windup! + twice + 0.35
           : ks.id === 'lightning_bolt'
             ? ks.delay! + (this.hasCell('bolt_twice') ? this.cell('bolt_twice').gap : 0) + 0.35
-            : ks.id === 'shout' || ks.id === 'drain'
-              ? 0.45
+            : ks.id === 'iron_counter' || ks.id === 'arcane_surge'
+              ? 0.35
               : ks.id === 'fire_blast' && this.hasCell('blast_pillar')
                 ? this.cell('blast_pillar').delay + 0.35
               : ks.id === 'fire_blast' && this.hasCell('blast_rain')
@@ -2588,7 +2739,6 @@ export class Sim {
                 : ks.id === 'frost_break' && this.hasCell('break_block')
                   ? this.cell('break_block').delay + 0.35
                   : 0.35;
-    const p = this.player;
     const [dx, dy] = this.keyDir();
     const [tx, ty] = this.keyPoint(ks.reach ?? 0);
     const k = this.keyCellsOf(slot);
@@ -2626,11 +2776,13 @@ export class Sim {
       e.wound = 0;
       this.woundQueue.push({ x: e.x, y: e.y, src: e.id });
     }
-    const killed = this.damageEnemy(e, from.x, from.y, this.ring.damage * dmgScale, knock);
+    // proto-0.25 counter_surge: the right-click skill (slot 0) hits harder for a while after the counter burst
+    const surge = c.slot === 0 ? this.counterSurgeScale : 1;
+    const killed = this.damageEnemy(e, from.x, from.y, this.ring.damage * dmgScale * surge, knock);
     if (killed) c.log.kills++;
     if (this.runesOn) {
-      // proto-0.19 *_rush (몰아치기): each kill by the cast gives back some cooldown, up to a cap per cast
-      const rush = ({ sword_spin: 'spin_rush', axe_quake: 'quake_rush', spear_barrage: 'barrage_rush' } as Record<string, string>)[c.skill.id];
+      // proto-0.19 / proto-0.25 *_rush & counter_reset (몰아치기): each kill by the cast gives back some cooldown, up to a cap per cast
+      const rush = ({ sword_spin: 'spin_rush', axe_quake: 'quake_rush', spear_barrage: 'barrage_rush', iron_counter: 'counter_reset' } as Record<string, string>)[c.skill.id];
       if (killed && rush && this.hasCell(rush)) {
         const R = this.cell(rush);
         const cut = Math.min(R.perKill, R.maxCut - (c.cut ?? 0));
@@ -2640,8 +2792,9 @@ export class Sim {
           if (this.keyCd[c.slot] <= 0) this.keyReadyAt[c.slot] = this.t;
         }
       }
-      // proto-0.19 잇기: the spin marks, the barrage pins
+      // proto-0.19 / proto-0.25 잇기: the spin marks, the quake brands, the barrage pins
       if (!killed && c.skill.id === 'sword_spin' && this.hasCell('spin_mark')) e.nick = this.cell('spin_mark').mark;
+      if (!killed && c.skill.id === 'axe_quake' && this.hasCell('quake_brand')) e.quakeBrand = this.cell('quake_brand').duration;
       if (!killed && c.skill.id === 'spear_barrage' && this.hasCell('barrage_pin')) {
         const P = this.cell('barrage_pin');
         e.pin = P.pin;
@@ -2651,9 +2804,33 @@ export class Sim {
     return killed;
   }
 
-  /** proto-0.19 quake_long: how much longer the quake's knockdowns last */
-  private get downScale(): number {
-    return this.hasCell('quake_long') ? this.cell('quake_long').downScale : 1;
+  /**
+   * proto-0.25 lightning_bolt: hits an enemy, and if charged (대전) deals extra damage and chains lightning to neighbours.
+   * The chain jumps only to enemies outside the strike circle, each once per strike (`hit`: those this strike already
+   * hit or chained to). Review: it jumped to the nearest, so in a crowd it hit those inside the circle again, up to 6 times
+   * each, and never reached outside.
+   */
+  private lightningStrike(c: KeyCast, e: Enemy, baseScale: number, hit: Set<number>) {
+    const ks = c.skill;
+    const charged = (e.charged ?? 0) > 0;
+    if (charged) {
+      e.charged = 0;
+      this.emit({ kind: 'burst', x: e.x, y: e.y, r: 14, tone: 'zap' });
+    }
+    this.keyHit(c, e, baseScale * (charged ? (ks.chargedScale ?? 1.5) : 1), ks.knockback!);
+    if (!charged) return;
+    const rad = ks.chainRadius ?? 56;
+    const max = ks.chainMax ?? 3;
+    const cScale = ks.chainScale ?? 0.45;
+    const near = this.enemies
+      .filter((n) => n !== e && n.hp > 0 && !hit.has(n.id) && !this.inShape(n, c.shape) && Math.hypot(n.x - e.x, n.y - e.y) <= rad + (n.r ?? CFG.enemy.radius))
+      .sort((a, b) => ((b.charged ?? 0) > 0 ? 1 : 0) - ((a.charged ?? 0) > 0 ? 1 : 0) || Math.hypot(a.x - e.x, a.y - e.y) - Math.hypot(b.x - e.x, b.y - e.y))
+      .slice(0, max);
+    for (const n of near) {
+      hit.add(n.id);
+      this.emit({ kind: 'zap', x: e.x, y: e.y, tx: n.x, ty: n.y });
+      this.keyHit(c, n, baseScale * cScale, 0);
+    }
   }
 
   /** proto-0.13: pulls an enemy toward (x, y) by about `frac` of its distance (knockback decays at 7/s) */
@@ -2669,44 +2846,53 @@ export class Sim {
     const er = CFG.enemy.radius;
     const once = () => (c.n === 0 ? ((c.n = 1), true) : false);
     switch (ks.id) {
-      case 'shout':
-      case 'drain': {
-        // proto-0.10 support skills: count the enemies in the circle now; stronger the more there are, for a while
+      case 'iron_counter': {
+        // Opening cast: enter guard stance and begin charging; burst cast (`c.burst`) resolves wave 1 / beam and wave 2
+        if (!c.burst) {
+          if (!once()) return;
+          this.boost = { skill: ks.id, start: this.t, until: this.t + ks.duration!, bonus: 0, rate: 0, count: 0, guard: true, charge: 0, burstDone: false };
+          return;
+        }
+        const charge = c.charge ?? 0;
+        const baseScale = ks.damageScale + charge * (ks.maxBonusScale ?? 2.6);
+        const beam = this.hasCell('counter_beam') ? this.cell('counter_beam') : null;
+        const wave = this.hasCell('counter_wave') ? this.cell('counter_wave') : null;
+        if (c.n === 0) {
+          c.n = 1;
+          const scale = beam ? baseScale * beam.damageScale : baseScale;
+          const knock = beam ? beam.knockback : ks.knockback!;
+          for (const e of this.enemies) {
+            if (e.hp <= 0 || !this.inShape(e, s)) continue;
+            this.keyHit(c, e, scale, knock);
+          }
+          if (s.kind === 'circle') this.emit({ kind: 'shock', x: s.x, y: s.y, r: s.r });
+          return;
+        }
+        if (wave && !beam && c.n === 1 && c.t2 > 0 && c.age >= c.t2 && s.kind === 'circle') {
+          c.n = 2;
+          const outer: KeyShape = { kind: 'circle', x: s.x, y: s.y, r: s.r * wave.outerScale };
+          for (const e of this.enemies) {
+            if (e.hp <= 0 || !this.inShape(e, outer)) continue;
+            this.keyHit(c, e, baseScale * wave.secondScale, wave.knockback, outer);
+          }
+          this.emit({ kind: 'shock', x: outer.x, y: outer.y, r: outer.r });
+        }
+        return;
+      }
+      case 'arcane_surge': {
         if (!once()) return;
-        // proto-0.13 shout_draw: those just outside the circle are pulled in and counted too
-        const draw = ks.id === 'shout' && this.hasCell('shout_draw') ? this.cell('shout_draw') : null;
-        const counted: Enemy[] = [];
-        for (const e of this.enemies) {
-          if (e.hp <= 0) continue;
-          if (this.inShape(e, s)) counted.push(e);
-          else if (draw && s.kind === 'circle' && Math.hypot(e.x - s.x, e.y - s.y) <= s.r * draw.range + er) {
-            this.pullToward(e, s.x, s.y, draw.pull);
-            counted.push(e);
-          }
-        }
-        // proto-0.13 shout_flinch: the counted enemies flinch; drain_slow: they walk slower for a while
-        if (ks.id === 'shout' && this.hasCell('shout_flinch')) {
-          const F = this.cell('shout_flinch');
-          for (const e of counted) e.stun = Math.max(e.stun, F.stun);
-        }
-        if (ks.id === 'drain' && this.hasCell('drain_slow')) {
-          const D = this.cell('drain_slow');
-          for (const e of counted) e.slow = Math.max(e.slow ?? 0, D.slow);
-        }
-        const n = counted.length;
-        const bonus = Math.min(ks.maxBonus!, ks.perEnemy! * n);
-        // proto-0.19 shout_again (몰아치기): the more it counted, the shorter its cooldown; shout_momentum starts over
-        if (ks.id === 'shout') {
-          this.shoutExtra = 0;
-          if (this.hasCell('shout_again')) {
-            const A = this.cell('shout_again');
-            this.keyCd[1] = Math.max(0.5, this.keyCd[1] - Math.min(A.maxCut, A.perEnemy * n));
-          }
-        }
-        // proto-0.13 drain_store: the bolts do not speed up; a big bolt goes when it ends (updateKeys)
-        const store = ks.id === 'drain' && this.hasCell('drain_store');
-        this.boost = { skill: ks.id, until: this.t + ks.duration!, bonus, rate: store ? 0 : bonus * (ks.rateShare ?? 0), count: n, ...(store ? { store: true, fired: false } : {}) };
-        c.log.hits = n;
+        const store = this.hasCell('surge_store');
+        this.boost = {
+          skill: ks.id,
+          start: this.t,
+          until: this.t + ks.duration!,
+          bonus: ks.damageBonus ?? 0.45,
+          rate: store ? 0 : (ks.rateBonus ?? 0.6),
+          count: 0,
+          cut: 0,
+          extra: 0,
+          ...(store ? { store: true, fired: false } : {}),
+        };
         return;
       }
       case 'sword_spin':
@@ -2724,7 +2910,7 @@ export class Sim {
             if (e.hp <= 0 || !this.inShape(e, s)) continue;
             // proto-0.13 quake_twice: the first quake is weaker and knocks down; quake_sink: it pulls them to the middle
             const killed = this.keyHit(c, e, ks.damageScale * (twice ? twice.firstScale : 1) * (e.stun > 0 ? ks.downedScale! : 1), 0);
-            if (twice && !killed) e.stun = Math.max(e.stun, twice.down * this.downScale);
+            if (twice && !killed) e.stun = Math.max(e.stun, twice.down);
             if (sink && !killed) this.pullToward(e, s.x, s.y, sink.pull);
           }
           return;
@@ -2745,7 +2931,7 @@ export class Sim {
             for (const e of this.enemies) {
               if (e.hp <= 0 || struck.has(e.id) || !this.inShape(e, line)) continue;
               struck.add(e.id);
-              if (!this.keyHit(c, e, ks.damageScale * crack.damageScale * (e.stun > 0 ? ks.downedScale! : 1), 0)) e.stun = Math.max(e.stun, twice.down * this.downScale);
+              if (!this.keyHit(c, e, ks.damageScale * crack.damageScale * (e.stun > 0 ? ks.downedScale! : 1), 0)) e.stun = Math.max(e.stun, twice.down);
             }
           }
         }
@@ -2883,7 +3069,8 @@ export class Sim {
         // proto-0.13 bolt_twice: a second bolt on the same spot
         if (twice && c.n === 1 && c.age >= ks.delay! + twice.gap) {
           c.n = 2;
-          for (const e of this.enemies) if (e.hp > 0 && this.inShape(e, s)) this.keyHit(c, e, ks.damageScale * twice.damageScale, ks.knockback!);
+          const hit2 = new Set<number>();
+          for (const e of this.enemies) if (e.hp > 0 && this.inShape(e, s)) this.lightningStrike(c, e, ks.damageScale * twice.damageScale, hit2);
           this.emit({ kind: 'shock', x: s.x, y: s.y, r: s.r });
           return;
         }
@@ -2892,7 +3079,7 @@ export class Sim {
         for (const e of this.enemies) {
           if (e.hp <= 0 || !this.inShape(e, s)) continue;
           struck.add(e.id);
-          this.keyHit(c, e, ks.damageScale, ks.knockback!);
+          this.lightningStrike(c, e, ks.damageScale, struck);
         }
         this.emit({ kind: 'shock', x: s.x, y: s.y, r: s.r });
         // proto-0.13 bolt_twice: before the second bolt, enemies around are pulled in again (bolt_pull's reach)
@@ -2913,7 +3100,7 @@ export class Sim {
             for (const e of this.enemies) {
               if (e.hp <= 0 || struck.has(e.id) || !this.inShape(e, line)) continue;
               struck.add(e.id);
-              this.keyHit(c, e, ks.damageScale * F.damageScale, ks.knockback!);
+              this.lightningStrike(c, e, ks.damageScale * F.damageScale, struck);
             }
           }
         }
@@ -3109,7 +3296,8 @@ export class Sim {
     dmg *= this.attackScale;
     // an elite is hard to push (proto-0.19 to 0.23 axe_armor: a cracked enemy took more)
     if (e.elite) knock *= CFG.elite.knockScale;
-    e.hp -= !unboosted && this.boosted ? dmg * (1 + this.boost.bonus) : dmg;
+    const b = this.damageBoost;
+    e.hp -= !unboosted && b > 0 ? dmg * (1 + b) : dmg;
     if (!quiet) e.flash = 0.1;
     const d = Math.hypot(e.x - cx, e.y - cy) || 1;
     e.kx += ((e.x - cx) / d) * knock;
@@ -3202,9 +3390,11 @@ export class Sim {
       // proto-0.13 drain_slow: a slowed enemy walks slower (enemies without the field are not slowed)
       // proto-0.19: an elite walks slower; a rune slow has its own factor
       const speed = e.elite ? CFG.elite.speed : E.speed;
-      const chase = e.stun > 0 ? 0 : e.slow && e.slow > 0 ? speed * (e.slowScale ?? this.cell('drain_slow').speedScale) : speed;
+      const chase = e.stun > 0 ? 0 : e.slow && e.slow > 0 ? speed * (e.slowScale ?? 0.5) : speed;
       if (e.slow && e.slow > 0) e.slow = Math.max(0, e.slow - dt);
       if (e.rime && e.rime > 0) e.rime = Math.max(0, e.rime - dt);
+      if (e.quakeBrand && e.quakeBrand > 0) e.quakeBrand = Math.max(0, e.quakeBrand - dt);
+      if (e.charged && e.charged > 0) e.charged = Math.max(0, e.charged - dt);
       e.stun = Math.max(0, e.stun - dt);
       e.frozen = Math.max(0, e.frozen - dt);
       e.burn = Math.max(0, e.burn - dt);
@@ -3248,21 +3438,31 @@ export class Sim {
         }
       }
     }
-    if (this.invulnerable || this.god) return;
+    if (this.invulnerable || (this.god && !this.guarding)) return;
     for (const e of this.enemies) {
       const dx = e.x - p.x;
       const dy = e.y - p.y;
       const d = Math.hypot(dx, dy) || 1;
       if (d < CFG.player.radius + (e.r ?? E.radius)) {
-        // proto-0.19: an elite hits harder
-        const dmg = e.elite ? CFG.elite.contactDamage : E.contactDamage;
+        // proto-0.19: an elite hits harder; proto-0.25 iron_counter: greatly cuts damage taken and charges counter gauge
+        const raw = e.elite ? CFG.elite.contactDamage : E.contactDamage;
+        const guard = this.guarding;
+        const ks = guard ? this.keySkills![1] : null;
+        const dmg = this.god ? 0 : guard ? Math.max(1, Math.round(raw * (ks!.damageTakenScale ?? 0.3))) : raw;
+        if (guard) {
+          this.chargeCounter(ks!.perHit ?? 0.25);
+          this.emit({ kind: 'burst', x: p.x, y: p.y, r: 12, tone: 'ice' });
+        }
         p.hp -= dmg;
         p.iframe = CFG.player.iframes;
         p.lastHitT = this.t;
-        e.kx += (dx / d) * 60;
-        e.ky += (dy / d) * 60;
-        this.log.hits.push({ t: r3(this.t), dmg, enemy: e.id, hpAfter: Math.max(0, p.hp) });
-        this.emit({ kind: 'hurt', x: p.x, y: p.y });
+        const push = guard ? 110 : 60;
+        e.kx += (dx / d) * push;
+        e.ky += (dy / d) * push;
+        if (dmg > 0) {
+          this.log.hits.push({ t: r3(this.t), dmg, enemy: e.id, hpAfter: Math.max(0, p.hp) });
+          this.emit({ kind: 'hurt', x: p.x, y: p.y });
+        }
         break;
       }
     }
