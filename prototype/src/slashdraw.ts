@@ -281,6 +281,8 @@ export function statusTint(e: Enemy): string | null {
   if (e.burn > 0) return Math.floor(e.phase * 12) % 2 ? 'rgba(255, 120, 40, 0.55)' : 'rgba(255, 175, 60, 0.45)';
   // proto-0.25: quake_brand (분쇄의 흔적) blinks gold-orange; charged (대전) blinks electric yellow-cyan
   if (e.quakeBrand && e.quakeBrand > 0) return Math.floor(e.phase * 6) % 2 ? 'rgba(255, 195, 70, 0.65)' : 'rgba(255, 120, 50, 0.45)';
+  // proto-0.26 bolt_overload (과전류): marked for the next electric bolt, a quick violet blink
+  if (e.overload && e.overload > 0) return Math.floor(e.phase * 10) % 2 ? 'rgba(200, 140, 255, 0.7)' : 'rgba(120, 220, 255, 0.5)';
   if (e.charged && e.charged > 0) return Math.floor(e.phase * 8) % 2 ? 'rgba(255, 240, 90, 0.65)' : 'rgba(170, 235, 255, 0.45)';
   if (e.stun > 0) return 'rgba(236, 236, 246, 0.5)';
   // proto-0.9: the lightning mark (the next ring strikes and pulls it), a slow yellow blink

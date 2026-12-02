@@ -5,7 +5,10 @@
  */
 import runeData from '../../data/runes.json';
 
-export const BUILD = 'proto-0.25';
+// proto-0.27: five sword runes' values in data/runes.json retuned to fit their rarity (사용자 2026-12-02 "좋아 수치 조정해서 다시 테스트 돌려보자")
+// proto-0.28: sword_bat chains its collisions like bowling (사용자 2026-12-02 "이어 부딪치기")
+// proto-0.29: sword_bat goes down from rare to common in data/runes.json (사용자 2026-12-02 "흔함으로 내리기")
+export const BUILD = 'proto-0.29';
 
 /** proto-0.13: one change or end cell of a key skill (CFG.keySkills.cells); each cell uses some of the numbers */
 export interface KeyCellDef {
@@ -46,7 +49,9 @@ function runeItem(id: string): RuneItem {
   return r;
 }
 /** the rare runes that were the old shape cells keep their values in CFG.shapes (sim.ts reads them there) */
-const RUNE_SHAPES = ['sword_return', 'sword_wave', 'axe_split', 'spear_tip', 'spear_double', 'spear_gather'];
+const RUNE_SHAPES = ['sword_return', 'sword_wave', 'axe_split', 'spear_tip', 'spear_double', 'spear_gather',
+  // proto-0.26: the mage's old shape cells kept as rare runes
+  'frost_double', 'frost_shatter', 'fire_big', 'fire_spread', 'lightning_reburst', 'lightning_chain', 'lightning_stun'];
 
 export const CFG = {
   runSeconds: 180,
@@ -160,8 +165,8 @@ export const CFG = {
     key: [[2, 4, 6], [3, 5, 7]] as [number, number, number][],
     /**
      * proto-0.19 (사용자 결정 2026-11-29 "가1 단계 더하기", "이대로", 정할 것 '기술 룬 다듬기'): in a warrior run with a weapon
-     * each key skill line has a fork between the change cell and the end cells: [open, change, fork, end]. The mage keeps
-     * `key` (its lines stay three cells in this build, 사용자 결정 "가 전사부터"). All assumptions
+     * each key skill line has a fork between the change cell and the end cells: [open, change, fork, end]. A line
+     * without a fork keeps `key` (proto-0.25: the mage Q got a fork; proto-0.26: the mage right-click too). All assumptions
      */
     keyRune: [[2, 3, 5, 7], [3, 4, 6, 8]] as [number, number, number, number][],
   },
@@ -202,7 +207,7 @@ export const CFG = {
     magnetSpeed: RUNE_SYS.magnetSpeed,
     /** each weapon's seven runes in the file's order (the draw's reels go through them in this order) */
     pool: Object.fromEntries(
-      ['sword', 'axe', 'spear'].map((w) => [w, RUNE_ITEMS.filter((r) => r.slot === w).map((r) => ({ id: r.id, name: r.name, desc: r.effect, rarity: r.rarity }))]),
+      ['sword', 'axe', 'spear', 'frost', 'fire', 'lightning'].map((w) => [w, RUNE_ITEMS.filter((r) => r.slot === w).map((r) => ({ id: r.id, name: r.name, desc: r.effect, rarity: r.rarity }))]),
     ) as Record<string, RuneDef[]>,
     /** what each rune does (the old shape-cell runes are in `shapes`); `*Max` are the last-level values of those */
     values: {
@@ -272,23 +277,23 @@ export const CFG = {
     /** pierced enemies are pulled toward the spear's line by this fraction of their distance from it */
     spear_gather: runeItem('spear_gather').values,
     /** proto-0.10: a second ice arrow after this delay, weaker */
-    frost_double: { delay: 0.2, damageScale: 0.6 },
+    frost_double: runeItem('frost_double').values,
     /** damage against a frozen enemy */
     frost_brittle: { damageScale: 1.6 },
     /** a frozen enemy that dies freezes those within this radius */
-    frost_shatter: { radius: 26, freeze: 0.8 },
+    frost_shatter: runeItem('frost_shatter').values,
     /** the fire burst grows by this factor */
-    fire_big: { radiusScale: 1.6 },
+    fire_big: runeItem('fire_big').values,
     /** burning enemies ignite those within `reach` of their edge, checked every `interval` seconds */
-    fire_spread: { interval: 0.25, reach: 6 },
+    fire_spread: runeItem('fire_spread').values,
     /** burning enemies lose this fraction of the ring's damage per second */
     fire_dot: { perSecond: 0.35 },
     /** after this delay a burst where the bolt gathered the enemies it hit (radius = attack radius x radiusScale) */
-    lightning_reburst: { delay: 0.35, radiusScale: 0.45, damageScale: 0.8, knockback: 60 },
+    lightning_reburst: runeItem('lightning_reburst').values,
     /** each enemy the bolt hits also hits neighbours within `link` of it, once per bolt */
-    lightning_chain: { link: 22, damageScale: 0.5 },
+    lightning_chain: runeItem('lightning_chain').values,
     /** pulled enemies stand still for this long */
-    lightning_stun: { stun: 0.5 },
+    lightning_stun: runeItem('lightning_stun').values,
   },
   /**
    * proto-0.9: key skills (systems.json key_skill). proto-0.10 (design/content/skills.md 고른 것 '키 스킬 역할',
@@ -311,7 +316,7 @@ export const CFG = {
       lightning: { id: 'lightning_bolt', key: '우클릭', name: '낙뢰', desc: '마우스 자리에 잠깐 뒤 큰 번개가 떨어진다. 대전된 적은 더 크게 다치고 주변으로 번개가 튄다', cooldown: 10, radius: 46, reach: 160, delay: 0.5, damageScale: 3, chargedScale: 1.5, chainRadius: 56, chainMax: 3, chainScale: 0.45, knockback: 40 },
     },
     /**
-     * proto-0.25 (docs/plans/Q스킬_검토_및_리뉴얼안.md 확정): class-distinct Q skills.
+     * proto-0.25 (docs/plans/검토_기록/Q스킬_검토_및_리뉴얼안.md 확정): class-distinct Q skills.
      * warrior `iron_counter` (철벽 반격): reduces damage taken & resists push while charging a counter gauge from
      * hits taken (and basic hits with `counter_attack`), then bursts around the warrior when it ends.
      * mage `arcane_surge` (마력 폭주): boosts bolt fire rate & damage without proximity counting, with bolt-shaping cells.
@@ -350,7 +355,7 @@ export const CFG = {
         { id: 'spin_rush', name: '끊이지 않는 회오리', desc: '회오리로 적을 쓰러뜨릴 때마다 대기 시간이 조금 준다', perKill: 0.4, maxCut: 5 },
       ],
       axe_quake: [
-        // proto-0.25 (docs/plans/스킬_구조_및_우클릭_검토안.md 확정): replaces quake_long (whose old rune axe_crush was gone)
+        // proto-0.25 (docs/plans/검토_기록/스킬_구조_및_우클릭_검토안.md 확정): replaces quake_long (whose old rune axe_crush was gone)
         { id: 'quake_brand', name: '분쇄의 흔적', desc: '쪼개기에 맞은 적에 균열이 남고, 다음 기본 공격에 맞으면 크게 다치며 다시 쓰러진다', duration: 3, damageScale: 1.8, stun: 1.1 },
         { id: 'quake_rush', name: '거듭 쪼개기', desc: '쪼개기로 적을 쓰러뜨릴 때마다 대기 시간이 조금 준다', perKill: 0.4, maxCut: 5 },
       ],
@@ -358,7 +363,24 @@ export const CFG = {
         { id: 'barrage_pin', name: '박아 두기', desc: '소나기에 맞은 적이 잠깐 그 자리에 묶이고, 묶인 적을 기본 공격 찌르기가 꿰뚫으면 크게 다친다', pin: 1.5, pinScale: 1.8 },
         { id: 'barrage_rush', name: '쉼 없는 소나기', desc: '소나기로 적을 쓰러뜨릴 때마다 대기 시간이 조금 준다', perKill: 0.3, maxCut: 5 },
       ],
-      // proto-0.25 (docs/plans/Q스킬_검토_및_리뉴얼안.md 확정): iron_counter & arcane_surge 4-step forks
+      // proto-0.26 (docs/plans/마법사_스킬_고도화.md, 검토_기록/마법사_룬_및_우클릭_설계안.md 확정): the mage right-click forks.
+      // break_load: after the break shatters a frozen enemy, the next `shots` ice arrows pierce one enemy (laterScale past it);
+      // blast_ember: after the blast bursts a burning enemy, the next `shots` fireballs let burning deaths burst `layers` deep;
+      // bolt_overload: survivors of the strike keep a mark `mark` s, the next electric bolt through one hits damageScale
+      // harder and stuns `stun` s; *_rush: as the warrior's. Every value is an assumption
+      frost_break: [
+        { id: 'break_load', name: '서리 장전', desc: '얼음 깨기로 언 적을 깨뜨리면 다음 얼음 화살 세 발이 적을 하나 꿰뚫으며 나간다', shots: 3, laterScale: 0.7 },
+        { id: 'break_rush', name: '쇄빙 연쇄', desc: '얼음 깨기로 적을 쓰러뜨릴 때마다 대기 시간이 조금 준다', perKill: 0.4, maxCut: 5 },
+      ],
+      fire_blast: [
+        { id: 'blast_ember', name: '잔불 점화', desc: '불꽃 터뜨리기로 적을 터뜨리면 다음 파이어볼 두 발 동안 불붙은 적이 죽을 때의 터짐이 두 겹까지 이어진다', shots: 2, layers: 2 },
+        { id: 'blast_rush', name: '꺼지지 않는 불꽃', desc: '불꽃 터뜨리기로 적을 쓰러뜨릴 때마다 대기 시간이 조금 준다', perKill: 0.4, maxCut: 5 },
+      ],
+      lightning_bolt: [
+        { id: 'bolt_overload', name: '과전류', desc: '낙뢰에 맞고 산 적에 표식이 남고, 다음 전기 볼트가 꿰뚫으면 크게 다치고 잠깐 감전된다', mark: 3, damageScale: 2, stun: 0.6 },
+        { id: 'bolt_rush', name: '뇌운', desc: '낙뢰로 적을 쓰러뜨릴 때마다 대기 시간이 조금 준다', perKill: 0.4, maxCut: 5 },
+      ],
+      // proto-0.25 (docs/plans/검토_기록/Q스킬_검토_및_리뉴얼안.md 확정): iron_counter & arcane_surge 4-step forks
       iron_counter: [
         { id: 'counter_surge', name: '반격의 기세', desc: '끝 폭발이 터진 뒤 잠깐 기본 공격과 우클릭 공격 피해가 크게 세진다', duration: 4, bonus: 0.45 },
         { id: 'counter_reset', name: '굴하지 않음', desc: '끝 폭발로 적을 쓰러뜨릴 때마다 대기 시간이 조금 준다', perKill: 0.45, maxCut: 6 },
@@ -403,7 +425,7 @@ export const CFG = {
         ],
       },
       fire_blast: {
-        // proto-0.25 (docs/plans/스킬_구조_및_우클릭_검토안.md 확정): narrower inner hole (0.5 -> 0.35), pillar radiusScale kept similar (1.6 -> 2.2)
+        // proto-0.25 (docs/plans/검토_기록/스킬_구조_및_우클릭_검토안.md 확정): narrower inner hole (0.5 -> 0.35), pillar radiusScale kept similar (1.6 -> 2.2)
         change: { id: 'blast_ring', name: '불 테', desc: '맞는 곳이 가운데가 빈 넓은 테로 바뀐다', outerScale: 1.4, innerScale: 0.35 },
         ends: [
           // proto-0.15 (사용자 결정 2026-11-29 "러 불비와 메테오 이걸로 가자", 벌 러): blast_rain replaces blast_chain. blast_rain:
@@ -426,7 +448,7 @@ export const CFG = {
           { id: 'bolt_twice', name: '거듭 낙뢰', desc: '같은 자리에 잠깐 뒤 한 번 더 떨어지고, 그 사이 둘레 적을 다시 끌어온다', gap: 0.4, damageScale: 0.8 },
         ],
       },
-      // proto-0.25 (docs/plans/Q스킬_검토_및_리뉴얼안.md 확정): iron_counter & arcane_surge cells
+      // proto-0.25 (docs/plans/검토_기록/Q스킬_검토_및_리뉴얼안.md 확정): iron_counter & arcane_surge cells
       iron_counter: {
         change: { id: 'counter_attack', name: '전투 충전', desc: '버티는 동안 기본 공격으로 적을 쳐도 반격 게이지가 함께 쌓인다', perStrike: 0.04 },
         ends: [

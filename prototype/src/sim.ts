@@ -229,10 +229,18 @@ export interface Enemy {
   wound?: number;
   /** proto-0.24 sword_bat: seconds since it was flung by the last pass (-1 / absent: not flying) */
   bat?: number;
+  /** proto-0.28 sword_bat: how many more enemies down the line the one it hits passes the flight on to */
+  batLinks?: number;
   /** proto-0.25 quake_brand: seconds left branded by axe_quake (next basic hit deals extra damage and knocks down) */
   quakeBrand?: number;
   /** proto-0.25 lightning bolt: seconds left charged (대전 — lightning_bolt deals extra damage and chains) */
   charged?: number;
+  /** proto-0.26 frost_push: seconds since the ice arrow sent it sliding (-1 / absent: not sliding) */
+  slide?: number;
+  /** proto-0.26 lightning_stun: seconds left shocked (낙뢰 and 모아 터뜨리기 hit it harder) */
+  shock?: number;
+  /** proto-0.26 bolt_overload: seconds left marked by 낙뢰 (the next electric bolt through it hits harder and stuns) */
+  overload?: number;
 }
 export interface Gem {
   id: number;
@@ -296,7 +304,7 @@ export interface Pulse {
  * stones, axe_rift's crack. It travels `reach` px at `speed`, hitting each enemy once within `half` px of its path
  */
 export interface RuneShot {
-  kind: 'crescent' | 'stone' | 'rift';
+  kind: 'crescent' | 'stone' | 'rift' | 'spike' | 'spark';
   x: number;
   y: number;
   dx: number;
@@ -369,9 +377,25 @@ export interface Bolt {
   gy: number;
   /** proto-0.13 drain_split: a side bolt split off another (it does not split again) */
   child?: boolean;
+  /** proto-0.26 runes: enemies the ice arrow still pierces (frost_pierce, break_load), and splashes made so far */
+  pierce?: number;
+  splashes?: number;
+  /** proto-0.26 frost_lance: the arrow is a lance that pierces everything on its line */
+  lance?: boolean;
+  /** proto-0.26 fire_sun: the fireball is a slow sun that sets alight what it touches; `midNext`: distance of its next mid burst */
+  sun?: boolean;
+  midNext?: number;
+  /** proto-0.26 fire_bounce: bounces left after its burst */
+  bounce?: number;
+  /** proto-0.26 blast_ember: its burst lets burning deaths burst deeper */
+  ember?: boolean;
+  /** proto-0.26 lightning_twin: the volley's middle line (where the lines pull toward), when it is one of parallel lines */
+  axis?: { x: number; y: number };
+  /** proto-0.25 surge_split: it already split */
+  didSplit?: boolean;
 }
-/** proto-0.13: a bolt from somewhere else than the mage (drain_split) or bigger (drain_store) */
-interface BoltOpts { x?: number; y?: number; dx?: number; dy?: number; reach?: number; sizeScale?: number; burstScale?: number; child?: boolean; skip?: Iterable<number> }
+/** proto-0.13: a bolt from somewhere else than the mage (drain_split) or bigger (drain_store); proto-0.26: and rune parts */
+interface BoltOpts { x?: number; y?: number; dx?: number; dy?: number; reach?: number; sizeScale?: number; burstScale?: number; child?: boolean; skip?: Iterable<number>; part?: boolean; axis?: { x: number; y: number }; bounce?: number }
 
 /** proto-0.20 axe_throw: a thrown axe going out along (dx, dy) from (x, y), then back to the warrior */
 export interface ThrownAxe {
@@ -573,14 +597,25 @@ export class Sim {
   /** proto-0.7: the branch of the auto attack, picked at the first level-up of a class run */
   branch: BranchId | null = null;
   /** proto-0.7: where burning enemies died this step (fire bursts still to resolve) */
-  private burstQueue: { x: number; y: number }[] = [];
+  // proto-0.26 blast_ember: a burst's layer (0: from a death outside bursts) and how many layers its chain may go
+  private burstQueue: { x: number; y: number; layer: number; max: number }[] = [];
+  private curBurst = { layer: 0, max: 1 };
+  /** proto-0.26 blast_ember: fireballs left that let burning deaths burst deeper, and whether one is bursting now */
+  private emberShots = 0;
+  private emberLanding = false;
+  /** proto-0.26 break_load: ice arrows left that pierce one enemy */
+  private pierceLoad = 0;
+  /** proto-0.26 lightning_stun at its last level: time since shocked enemies last discharged into each other */
+  private zapAcc = 0;
+  /** proto-0.26 lightning_haste: the volley (its time) that last brought the next bolt forward */
+  private lastHasteT = -1;
   /** proto-0.8: cells taken in each branch of the weapon's tree, and the shape cells taken */
   tree = [0, 0, 0];
   shapes = new Set<string>();
   /** proto-0.8: actions due later in the run (second chops and thrusts, delayed bursts), in time order */
   private later: { t: number; fn: () => void }[] = [];
   /** proto-0.8: where frozen enemies shattered this step (frost_shatter) */
-  private shatterQueue: { x: number; y: number }[] = [];
+  private shatterQueue: { x: number; y: number; big?: boolean }[] = [];
   private spreadAcc = 0;
 
   /** proto-0.9: key skill slots (0: right mouse, 1: Q): opened in the tree, seconds of cooldown left, time it became ready */
@@ -637,10 +672,11 @@ export class Sim {
 
   /**
    * proto-0.19: a warrior run with a weapon grows its basic attack by technique runes, meets elites, and its key skill
-   * lines have the new fork (design/content/skills.md 정할 것 '기술 룬 다듬기', '룬 다듬기'). The mage keeps proto-0.18's growth
+   * lines have the new fork (design/content/skills.md 정할 것 '기술 룬 다듬기', '룬 다듬기'). proto-0.26: the mage too
+   * (docs/plans/마법사_스킬_고도화.md): its three old shape cells per element are rare runes now
    */
   get runesOn(): boolean {
-    return this.cls === 'warrior' && this.branch !== null;
+    return (this.cls === 'warrior' || this.cls === 'mage') && this.branch !== null;
   }
 
   /** proto-0.22: this rune is held at its last level (its max reward is on) */
@@ -652,7 +688,8 @@ export class Sim {
   get runeCooldown(): number {
     if (!this.runesOn) return 1;
     const V = CFG.runes.values;
-    return (this.has('axe_rift') ? V.axe_rift.cooldownScale : 1) * (this.has('spear_skewer') ? V.spear_skewer.cooldownScale : 1);
+    // proto-0.26: and the mage's legends (frost_lance, fire_sun, lightning_twin)
+    return ['axe_rift', 'spear_skewer', 'frost_lance', 'fire_sun', 'lightning_twin'].reduce((a, id) => a * (this.has(id) ? V[id].cooldownScale : 1), 1);
   }
 
   /** proto-0.19: how much harder the basic attack hits for the rune levels past the first */
@@ -728,8 +765,8 @@ export class Sim {
   }
 
   /**
-   * proto-0.25 counter_surge (반격의 기세): after the burst, only basic attack hits and right-click hits take this
-   * (review: it was on every hit, rune shots and bursts and the counter_wave second wave too)
+   * proto-0.25 counter_surge (반격의 기세): after the burst, basic attacks (including warrior technique rune
+   * follow-ups/bursts) and right-click hits take this, while Q (iron_counter / counter_wave) and Space do not
    */
   get counterSurgeScale(): number {
     return this.t < this.counterSurgeUntil ? 1 + this.counterSurgeBonus : 1;
@@ -754,7 +791,8 @@ export class Sim {
     return {
       weapon: w,
       reach: w === 'lightning' ? r * B.lightning.lengthScale : B[w].reach,
-      burst: (w === 'frost' ? r * B.frost.splashScale : w === 'fire' ? r * B.fire.burstScale : 0) * burstScale,
+      // proto-0.26 fire_big (rune): the fireball's own burst is wider too
+      burst: (w === 'frost' ? r * B.frost.splashScale : w === 'fire' ? r * B.fire.burstScale * (this.runesOn && this.has('fire_big') ? CFG.shapes.fire_big.boltScale : 1) : 0) * burstScale,
       size: (w === 'lightning' ? B.lightning.width / 2 : B[w].size) * sizeScale,
     };
   }
@@ -1331,12 +1369,93 @@ export class Sim {
       if (e.nick) e.nick = Math.max(0, e.nick - dt);
       if (e.pin) e.pin = Math.max(0, e.pin - dt);
       if (e.wound) e.wound = Math.max(0, e.wound - dt);
+      if (e.shock) e.shock = Math.max(0, e.shock - dt);
+      if (e.overload) e.overload = Math.max(0, e.overload - dt);
     }
     if (this.has('sword_bat')) this.batTick(dt);
+    if (this.has('frost_push')) this.slideTick(dt);
+    if (this.maxed('lightning_stun')) this.zapTick(dt);
     if (this.shots.length > 0) this.updateShots(dt);
     if (this.swings.length > 0) {
       for (const w of this.swings) w.age += dt;
       this.swings = this.swings.filter((w) => w.age < 0.18);
+    }
+  }
+
+  /** proto-0.26 frost_push: an enemy sliding in its ice hits the first one ahead: both hurt, that one freezes */
+  private slideTick(dt: number) {
+    const P = CFG.runes.values.frost_push;
+    let hurt = false;
+    for (const e of this.enemies) {
+      if (e.slide === undefined || e.slide < 0 || e.hp <= 0) continue;
+      e.slide += dt;
+      if (e.slide > P.fly) {
+        e.slide = -1;
+        continue;
+      }
+      if (e.slide < P.arm) continue;
+      const sp = Math.hypot(e.kx, e.ky);
+      if (sp < P.minSpeed) {
+        e.slide = -1;
+        continue;
+      }
+      const vx = e.kx / sp;
+      const vy = e.ky / sp;
+      const er = e.r ?? CFG.enemy.radius;
+      for (const n of this.enemies) {
+        if (n === e || n.hp <= 0 || (n.slide !== undefined && n.slide >= 0)) continue;
+        const d = Math.hypot(n.x - e.x, n.y - e.y);
+        if (d > er + (n.r ?? CFG.enemy.radius) + P.reach) continue;
+        if ((n.x - e.x) * vx + (n.y - e.y) * vy < P.ahead * d) continue;
+        const dmg = this.boltBase * CFG.branches.frost.damageScale * P.damageScale;
+        // frozen first, so one the knock kills shatters
+        n.stun = Math.max(n.stun, P.freeze);
+        n.frozen = Math.max(n.frozen, P.freeze);
+        this.damageEnemy(n, e.x, e.y, dmg, 0);
+        this.damageEnemy(e, n.x, n.y, dmg, 0);
+        e.kx *= P.keep;
+        e.ky *= P.keep;
+        e.slide = -1;
+        // at its last level the one it hit slides on too
+        if (this.maxed('frost_push')) {
+          n.kx += vx * P.again;
+          n.ky += vy * P.again;
+        }
+        this.emit({ kind: 'burst', x: (e.x + n.x) / 2, y: (e.y + n.y) / 2, r: 8, tone: 'ice' });
+        hurt = true;
+        break;
+      }
+    }
+    if (hurt) {
+      this.resolveBursts();
+      if (this.enemies.some((e) => e.hp <= 0)) this.enemies = this.enemies.filter((e) => e.hp > 0);
+    }
+  }
+
+  /** proto-0.26 lightning_stun at its last level: shocked enemies that touch discharge into each other every zapEvery s */
+  private zapTick(dt: number) {
+    const S = CFG.shapes.lightning_stun;
+    this.zapAcc += dt;
+    if (this.zapAcc < S.zapEvery) return;
+    this.zapAcc -= S.zapEvery;
+    const er = CFG.enemy.radius;
+    const shocked = this.enemies.filter((e) => e.hp > 0 && (e.shock ?? 0) > 0);
+    const dmg = this.boltBase * CFG.branches.lightning.damageScale * S.zapScale;
+    let any = false;
+    for (let i = 0; i < shocked.length; i++) {
+      for (let j = i + 1; j < shocked.length; j++) {
+        const a = shocked[i];
+        const z = shocked[j];
+        if (a.hp <= 0 || z.hp <= 0 || Math.hypot(a.x - z.x, a.y - z.y) > (a.r ?? er) + (z.r ?? er) + 2) continue;
+        this.damageEnemy(a, z.x, z.y, dmg, 0, true);
+        this.damageEnemy(z, a.x, a.y, dmg, 0, true);
+        this.emit({ kind: 'zap', x: a.x, y: a.y, tx: z.x, ty: z.y });
+        any = true;
+      }
+    }
+    if (any) {
+      this.resolveBursts();
+      if (this.enemies.some((e) => e.hp <= 0)) this.enemies = this.enemies.filter((e) => e.hp > 0);
     }
   }
 
@@ -1366,7 +1485,7 @@ export class Sim {
         const d = Math.hypot(n.x - e.x, n.y - e.y);
         if (d > er + (n.r ?? CFG.enemy.radius) + T.reach) continue;
         if ((n.x - e.x) * vx + (n.y - e.y) * vy < T.ahead * d) continue;
-        const dmg = this.ring.damage * this.runeScale * CFG.branches.sword.damageScale * T.damageScale;
+        const dmg = this.ring.damage * this.runeScale * CFG.branches.sword.damageScale * T.damageScale * this.counterSurgeScale;
         this.damageEnemy(n, e.x, e.y, dmg, 0);
         this.damageEnemy(e, n.x, n.y, dmg, 0);
         n.stun = Math.max(n.stun, T.stun);
@@ -1375,10 +1494,15 @@ export class Sim {
         e.kx *= T.keep;
         e.ky *= T.keep;
         e.bat = -1;
-        // proto-0.24 at its last level: the one it hit is pushed on along the flight
-        if (this.maxed('sword_bat')) {
-          n.kx += vx * T.again;
-          n.ky += vy * T.again;
+        // proto-0.28 (사용자 2026-12-02 "이어 부딪치기", skills.md 정할 것 '검 룬 등급 밸런스'): like bowling, the one it hit
+        // flies on along the flight with part of its speed and can hit the next (one more; two more down the line at its
+        // last level). Before: only at its last level it was pushed on, and that push hit nothing
+        const links = e.batLinks ?? 0;
+        if (links > 0) {
+          n.kx += vx * sp * T.pass;
+          n.ky += vy * sp * T.pass;
+          n.bat = 0;
+          n.batLinks = links - 1;
         }
         this.emit({ kind: 'burst', x: (e.x + n.x) / 2, y: (e.y + n.y) / 2, r: 8, tone: 'warm' });
         hurt = true;
@@ -1599,10 +1723,16 @@ export class Sim {
         const a = sh.dx * (e.x - sh.x) + sh.dy * (e.y - sh.y);
         if (a < from - er || a > sh.dist + er || Math.abs(sh.dx * (e.y - sh.y) - sh.dy * (e.x - sh.x)) > sh.half + er) continue;
         sh.hit.add(e.id);
-        const brandDmg = sh.kind !== 'crescent' ? this.popQuakeBrand(e, sh.dmg) : sh.dmg;
-        if (this.guarding && this.hasCell('counter_attack')) this.chargeCounter(this.cell('counter_attack').perStrike);
-        const killed = this.damageEnemy(e, sh.x + sh.dx * a - sh.dx * 4, sh.y + sh.dy * a - sh.dy * 4, brandDmg, sh.knock);
-        if (!killed) {
+        // proto-0.26: an ice spike freezes (so one it kills shatters), a spark sets alight (so one it kills bursts)
+        if (sh.kind === 'spike') {
+          e.stun = Math.max(e.stun, sh.stun);
+          e.frozen = Math.max(e.frozen, sh.stun);
+        } else if (sh.kind === 'spark') e.burn = CFG.branches.fire.burn;
+        const mage = sh.kind === 'spike' || sh.kind === 'spark';
+        const brandDmg = sh.kind === 'stone' || sh.kind === 'rift' ? this.popQuakeBrand(e, sh.dmg) : sh.dmg;
+        if (!mage && this.guarding && this.hasCell('counter_attack')) this.chargeCounter(this.cell('counter_attack').perStrike);
+        const killed = this.damageEnemy(e, sh.x + sh.dx * a - sh.dx * 4, sh.y + sh.dy * a - sh.dy * 4, brandDmg * (mage ? 1 : this.counterSurgeScale), sh.knock);
+        if (!killed && !mage) {
           if (sh.stun > 0) e.stun = Math.max(e.stun, sh.stun);
           // the axe's stones and crack carry the axe's hit runes, the crescent the sword's; only the crack knocks down
           this.runeMarks(e, sh.kind === 'crescent' ? 'sword' : 'axe', sh.hit, sh.kind === 'rift');
@@ -1610,8 +1740,12 @@ export class Sim {
       }
       if (sh.dist >= sh.reach) {
         sh.doneAt = sh.age;
+        // proto-0.26 fire_sparks at its last level: each spark bursts small where it ends
+        if (sh.endBurst && sh.kind === 'spark') {
+          const S = CFG.runes.values.fire_sparks;
+          this.fireBurst(sh.x + sh.dx * sh.reach, sh.y + sh.dy * sh.reach, S.popRadius, this.boltBase * CFG.branches.fire.damageScale * S.popScale, 40);
+        } else if (sh.endBurst) {
         // proto-0.24 axe_rift at its last level: a big burst at the crack's end
-        if (sh.endBurst) {
           const R = CFG.runes.values.axe_rift;
           this.pop(sh.x + sh.dx * sh.reach, sh.y + sh.dy * sh.reach, R.endRadius, this.ring.damage * this.runeScale * CFG.branches.axe.damageScale * R.endScale, 120, 'warm');
         }
@@ -1643,7 +1777,7 @@ export class Sim {
     const p = this.player;
     const lo = (S.fromDeg * Math.PI) / 180;
     const hi = (S.toDeg * Math.PI) / 180;
-    const dmg = this.ring.damage * this.runeScale * CFG.branches.spear.damageScale * S.damageScale;
+    const dmg = this.ring.damage * this.runeScale * CFG.branches.spear.damageScale * S.damageScale * this.counterSurgeScale;
     for (const e of this.enemies) {
       if (e.hp <= 0) continue;
       const er = e.r ?? CFG.enemy.radius;
@@ -1725,7 +1859,7 @@ export class Sim {
         const baseDmg = this.ring.damage * this.runeScale * CFG.branches.axe.damageScale * T.damageScale;
         const dmg = this.popQuakeBrand(e, baseDmg);
         if (this.guarding && this.hasCell('counter_attack')) this.chargeCounter(this.cell('counter_attack').perStrike);
-        const dead = this.damageEnemy(e, px, py, dmg, T.knockback);
+        const dead = this.damageEnemy(e, px, py, dmg * this.counterSurgeScale, T.knockback);
         if (dead) killed = true;
         else {
           e.stun = Math.max(e.stun, T.stun);
@@ -1757,7 +1891,7 @@ export class Sim {
       const k = d || 1;
       n.kx += ((n.x - e.x) / k) * U.push;
       n.ky += ((n.y - e.y) / k) * U.push;
-      if (!this.damageEnemy(n, e.x, e.y, this.ring.damage * this.runeScale * CFG.branches.axe.damageScale * U.damageScale, 0)) hitNow.push(n);
+      if (!this.damageEnemy(n, e.x, e.y, this.ring.damage * this.runeScale * CFG.branches.axe.damageScale * U.damageScale * this.counterSurgeScale, 0)) hitNow.push(n);
     }
     if (found === 0) return;
     this.emit({ kind: 'burst', x: e.x, y: e.y, r: 12, tone: 'warm' });
@@ -1960,7 +2094,11 @@ export class Sim {
         if (this.branch === 'frost' && this.has('frost_double')) {
           const D = CFG.shapes.frost_double;
           this.later.push({ t: this.t + D.delay, fn: () => this.shootBolt(D.damageScale) });
+          // proto-0.26 at its last level: a third
+          if (this.maxed('frost_double')) this.later.push({ t: this.t + 2 * D.delay, fn: () => this.shootBolt(D.damageScale) });
         }
+        // proto-0.26 lightning_static: a ring at the mage's feet as the bolt goes
+        if (this.branch === 'lightning' && this.runesOn && this.has('lightning_static')) this.staticRing();
       } else {
         const slash = this.attack === 'slash';
         // proto-0.24 sword_ghost: the sweep itself is a little weaker (proto-0.19 to 0.23 sword_both swept behind too)
@@ -2072,7 +2210,10 @@ export class Sim {
           const last = this.maxed('sword_return') ? pu.extra === true : (second || (pu.single && pu.inner === 0 && !pu.extra)) && pu.look !== 'ghost';
           if (last) {
             knock = this.has('sword_bat') ? CFG.runes.values.sword_bat.knockback : H.sword_launch.knockback;
-            if (this.has('sword_bat')) e.bat = 0;
+            if (this.has('sword_bat')) {
+              e.bat = 0;
+              e.batLinks = this.maxed('sword_bat') ? CFG.runes.values.sword_bat.chainMax : CFG.runes.values.sword_bat.chain;
+            }
           }
         }
         break;
@@ -2221,7 +2362,7 @@ export class Sim {
       const d = Math.hypot(e.x - x, e.y - y);
       // proto-0.24: a ring (spear_tip at its last level) leaves out those well inside `inner`
       if (d > reach || (inner > 0 && d < inner - CFG.enemy.radius)) continue;
-      this.damageEnemy(e, x, y, dmg, knock);
+      this.damageEnemy(e, x, y, dmg * this.counterSurgeScale, knock);
     }
     this.emit({ kind: 'burst', x, y, r, tone });
     this.resolveBursts();
@@ -2230,13 +2371,65 @@ export class Sim {
 
   // ---------- proto-0.10: mage bolts (systems.json classes bolt_*)
 
-  /** fires one bolt of the mage's weapon from the mage along its facing (the pointer), with the current stats */
+  /** proto-0.26: what a mage bolt's hit starts from: the ring's damage and the rune levels (1 without runes) */
+  private get boltBase(): number {
+    return this.ring.damage * this.runeScale;
+  }
+
+  /**
+   * fires one bolt of the mage's weapon from the mage along its facing (the pointer), with the current stats.
+   * proto-0.26: a main bolt (not a split or bounced one) takes the runes that change the bolt itself: frost_lance,
+   * frost_pierce and break_load (ice arrow), fire_sun, fire_bounce and blast_ember (fireball), lightning_twin (lines)
+   */
   private shootBolt(dmgScale = 1, o: BoltOpts = {}) {
     const p = this.player;
     const w = this.branch as BoltWeapon;
+    const V = CFG.runes.values;
+    const main = this.runesOn && !o.child;
+    if (w === 'lightning' && main && !o.part && this.has('lightning_twin')) {
+      this.shootTwin(dmgScale, o);
+      return;
+    }
     const g = this.boltGeom!;
     const x = o.x ?? p.x;
     const y = o.y ?? p.y;
+    let sizeScale = o.sizeScale ?? 1;
+    let burstScale = o.burstScale ?? 1;
+    let speed = CFG.branches[w].speed;
+    const extra: Partial<Bolt> = {};
+    if (main && w === 'frost') {
+      if (this.has('frost_lance')) {
+        const L = V.frost_lance;
+        sizeScale *= L.sizeScale;
+        dmgScale *= L.damageScale;
+        extra.lance = true;
+      } else {
+        const P = V.frost_pierce;
+        const n = (this.has('frost_pierce') ? (this.maxed('frost_pierce') ? P.pierceMax : P.pierce) : 0) + (this.pierceLoad > 0 ? 1 : 0);
+        if (this.pierceLoad > 0) this.pierceLoad--;
+        if (n > 0) extra.pierce = n;
+      }
+    }
+    if (w === 'fire') {
+      if (main && this.has('fire_sun')) {
+        const S = V.fire_sun;
+        speed *= S.speedScale;
+        sizeScale *= S.sizeScale;
+        burstScale *= S.burstScale;
+        dmgScale *= S.damageScale;
+        extra.sun = true;
+        extra.midNext = S.midGap;
+      } else {
+        const R = V.fire_bounce;
+        const n = o.bounce ?? (main && this.has('fire_bounce') ? (this.maxed('fire_bounce') ? R.bouncesMax : R.bounces) : 0);
+        if (n > 0) extra.bounce = n;
+      }
+      if (main && this.emberShots > 0) {
+        this.emberShots--;
+        extra.ember = true;
+      }
+    }
+    if (o.axis) extra.axis = o.axis;
     const b: Bolt = {
       id: this.nextId++,
       t: this.t,
@@ -2245,11 +2438,11 @@ export class Sim {
       dx: o.dx ?? p.fx,
       dy: o.dy ?? p.fy,
       weapon: w,
-      speed: CFG.branches[w].speed,
+      speed,
       reach: o.reach ?? g.reach,
       dist: 0,
-      size: g.size * (o.sizeScale ?? 1),
-      burst: g.burst * (o.burstScale ?? 1),
+      size: g.size * sizeScale,
+      burst: g.burst * burstScale,
       age: 0,
       doneAt: -1,
       hx: x,
@@ -2263,16 +2456,107 @@ export class Sim {
       gx: 0,
       gy: 0,
       ...(o.child ? { child: true } : {}),
-      ...(o.sizeScale !== undefined && o.sizeScale !== 1 ? { scale: o.sizeScale } : {}),
+      ...(sizeScale !== 1 ? { scale: sizeScale } : {}),
+      ...extra,
     };
     this.bolts.push(b);
     // the lightning bolt shows its whole line at once (it flies too fast to follow)
     if (w === 'lightning') this.emit({ kind: 'zap', x, y, tx: x + b.dx * b.reach, ty: y + b.dy * b.reach });
   }
 
+  /** proto-0.26 lightning_twin: parallel lines (three at its last level, with a small strike at the end) squeezing toward the middle */
+  private shootTwin(dmgScale: number, o: BoltOpts) {
+    const p = this.player;
+    const T = CFG.runes.values.lightning_twin;
+    const dx = o.dx ?? p.fx;
+    const dy = o.dy ?? p.fy;
+    const x0 = o.x ?? p.x;
+    const y0 = o.y ?? p.y;
+    const top = this.maxed('lightning_twin');
+    for (const k of top ? [-2 * T.offset, 0, 2 * T.offset] : [-T.offset, T.offset]) {
+      this.shootBolt(dmgScale, { ...o, x: x0 - dy * k, y: y0 + dx * k, dx, dy, part: true, axis: { x: x0, y: y0 } });
+    }
+    if (!top) return;
+    const reach = o.reach ?? this.boltGeom!.reach;
+    const ex = x0 + dx * reach;
+    const ey = y0 + dy * reach;
+    this.later.push({
+      t: this.t + reach / CFG.branches.lightning.speed,
+      fn: () => {
+        this.emit({ kind: 'shock', x: ex, y: ey, r: T.strikeRadius });
+        this.zapPop(ex, ey, T.strikeRadius, this.boltBase * CFG.branches.lightning.damageScale * T.strikeScale, 40);
+      },
+    });
+  }
+
+  /** proto-0.26 lightning_static: as a bolt goes, a ring at the mage's feet pushes those close outward and charges them */
+  private staticRing() {
+    const S = CFG.runes.values.lightning_static;
+    const p = this.player;
+    const top = this.maxed('lightning_static');
+    const r = top ? S.radiusMax : S.radius;
+    for (const e of this.enemies) {
+      if (e.hp <= 0) continue;
+      const dx = e.x - p.x;
+      const dy = e.y - p.y;
+      const d = Math.hypot(dx, dy) || 1;
+      if (d > r + (e.r ?? CFG.enemy.radius)) continue;
+      const k = S.knockback * (e.elite ? CFG.elite.knockScale : 1);
+      e.kx += (dx / d) * k;
+      e.ky += (dy / d) * k;
+      e.charged = Math.max(e.charged ?? 0, CFG.branches.lightning.charge);
+      if (top) e.stun = Math.max(e.stun, S.stunMax);
+    }
+    this.emit({ kind: 'burst', x: p.x, y: p.y, r, tone: 'zap' });
+  }
+
+  /** proto-0.26: a lightning burst (모아 터뜨리기, 과전압, 쌍줄기 끝 낙뢰); a shocked enemy (lightning_stun) takes more */
+  private zapPop(x: number, y: number, r: number, dmg: number, knock: number) {
+    const reach = r + CFG.enemy.radius;
+    const S = this.runesOn && this.has('lightning_stun') ? CFG.shapes.lightning_stun : null;
+    for (const e of this.enemies) {
+      if (e.hp <= 0 || Math.hypot(e.x - x, e.y - y) > reach) continue;
+      this.damageEnemy(e, x, y, dmg * (S && (e.shock ?? 0) > 0 ? S.shockScale : 1), knock);
+    }
+    this.emit({ kind: 'burst', x, y, r, tone: 'zap' });
+    this.resolveBursts();
+    if (this.enemies.some((e) => e.hp <= 0)) this.enemies = this.enemies.filter((e) => e.hp > 0);
+  }
+
+  /** proto-0.26: a freezing burst (frost_lance's end wave and pillars): freezes, then hurts, so one it kills shatters */
+  private frostWave(x: number, y: number, r: number, dmg: number, freeze: number) {
+    const reach = r + CFG.enemy.radius;
+    for (const e of this.enemies) {
+      if (e.hp <= 0 || Math.hypot(e.x - x, e.y - y) > reach) continue;
+      e.stun = Math.max(e.stun, freeze);
+      e.frozen = Math.max(e.frozen, freeze);
+      this.damageEnemy(e, x, y, dmg, 0);
+    }
+    this.emit({ kind: 'burst', x, y, r, tone: 'ice' });
+    this.resolveBursts();
+    if (this.enemies.some((e) => e.hp <= 0)) this.enemies = this.enemies.filter((e) => e.hp > 0);
+  }
+
+  /** proto-0.26: a small fire burst that sets alight what it hits (fire runes); `inner` leaves out those well inside (a ring) */
+  private fireBurst(x: number, y: number, r: number, dmg: number, knock: number, inner = 0) {
+    const er = CFG.enemy.radius;
+    for (const e of this.enemies) {
+      if (e.hp <= 0) continue;
+      const d = Math.hypot(e.x - x, e.y - y);
+      if (d > r + er || (inner > 0 && d < inner - er)) continue;
+      e.burn = CFG.branches.fire.burn;
+      this.damageEnemy(e, x, y, dmg, knock);
+    }
+    this.emit({ kind: 'burst', x, y, r, tone: 'fire' });
+    this.resolveBursts();
+    if (this.enemies.some((e) => e.hp <= 0)) this.enemies = this.enemies.filter((e) => e.hp > 0);
+  }
+
   /** proto-0.25 surge_split: while arcane_surge is on, a bolt's first hit splits off two side bolts there (they do not split again) */
   private splitBolt(b: Bolt, x: number, y: number, skip: Iterable<number>) {
-    if (b.child || !this.boosted || !this.hasCell('surge_split')) return;
+    if (b.child || b.didSplit || !this.boosted || !this.hasCell('surge_split')) return;
+    // proto-0.26: once per bolt (a pierced ice arrow splashes more than once)
+    b.didSplit = true;
     const S = this.cell('surge_split');
     const a0 = Math.atan2(b.dy, b.dx);
     const da = (S.angleDeg * Math.PI) / 180;
@@ -2311,8 +2595,12 @@ export class Sim {
       const from = b.dist;
       const to = Math.min(b.reach, b.dist + b.speed * dt);
       b.dist = to;
+      // proto-0.26 fire_wind: the fireball sets alight those it passes beside
+      if (b.weapon === 'fire' && !b.sun && this.runesOn && this.has('fire_wind')) this.heatWind(b, from, to);
       let first: Enemy | null = null;
       let firstAlong = Infinity;
+      // proto-0.26 fire_sun: the sun bursts on the first elite it touches
+      let landOn: Enemy | null = null;
       for (const e of this.enemies) {
         if (e.hp <= 0) continue;
         const ex = e.x - b.x;
@@ -2326,6 +2614,19 @@ export class Sim {
           if (this.boltPierce(b, e)) b.kills++;
           // proto-0.13 drain_split: the first enemy the line passes through
           if (b.hits === 1) this.splitBolt(b, e.x, e.y, b.hit);
+        } else if (b.lance || b.sun) {
+          // proto-0.26 frost_lance, fire_sun: they pass through what they touch
+          if (b.hit.has(e.id)) continue;
+          if (b.sun && e.elite) {
+            landOn = e;
+            break;
+          }
+          b.hit.add(e.id);
+          b.hits++;
+          if (b.lance ? this.lanceHit(b, e) : this.sunTouch(e)) {
+            b.kills++;
+            this.onSurgeKill();
+          }
         } else if (b.hit.has(e.id)) {
           // proto-0.13: a side bolt passes the enemies its parent already hit
           continue;
@@ -2334,8 +2635,22 @@ export class Sim {
           firstAlong = along;
         }
       }
-      if (first) this.boltLand(b, first.x, first.y);
-      else if (to >= b.reach) {
+      // proto-0.26 fire_sun at its last level: bursts on its way, every midGap px
+      if (b.sun && !landOn && this.maxed('fire_sun')) {
+        const S = CFG.runes.values.fire_sun;
+        while (b.midNext !== undefined && b.midNext <= b.dist && b.midNext < b.reach) {
+          this.fireBurst(b.x + b.dx * b.midNext, b.y + b.dy * b.midNext, S.midRadius, this.boltBase * CFG.branches.fire.damageScale * S.midScale, 60);
+          b.midNext += S.midGap;
+        }
+      }
+      if (landOn) this.boltLand(b, landOn.x, landOn.y, landOn);
+      else if (first) {
+        // proto-0.26 frost_pierce, break_load: a splash on the way, and the arrow flies on
+        if ((b.pierce ?? 0) > 0) {
+          b.pierce!--;
+          this.boltLand(b, first.x, first.y, first, false);
+        } else this.boltLand(b, first.x, first.y, first);
+      } else if (to >= b.reach) {
         const ex = b.x + b.dx * b.reach;
         const ey = b.y + b.dy * b.reach;
         // the fireball bursts at the end of its reach; the ice arrow just fades; the lightning line is over
@@ -2344,12 +2659,15 @@ export class Sim {
           b.doneAt = b.age;
           b.hx = ex;
           b.hy = ey;
+          if (b.lance) this.lanceEnd(b, ex, ey);
         }
         if (b.weapon === 'lightning' && b.hits > 0 && this.has('lightning_reburst')) {
           const L = CFG.shapes.lightning_reburst;
           const [cx, cy] = [b.gx / b.hits, b.gy / b.hits];
-          this.later.push({ t: this.t + L.delay, fn: () => this.pop(cx, cy, this.ring.radius * L.radiusScale, this.ring.damage * L.damageScale, L.knockback, 'zap') });
+          this.later.push({ t: this.t + L.delay, fn: () => this.reburst(cx, cy) });
         }
+        // proto-0.26 lightning_over: a discharge at the line's end, bigger for each enemy it passed through
+        if (b.weapon === 'lightning' && b.hits > 0 && this.runesOn && this.has('lightning_over')) this.overDischarge(b, ex, ey);
       }
     }
     for (const b of this.bolts) {
@@ -2371,16 +2689,30 @@ export class Sim {
     this.bolts = this.bolts.filter((b) => b.doneAt < 0 || b.age - b.doneAt < CFG.bolt.afterglow);
   }
 
-  /** the ice arrow's splash or the fireball's burst at (x, y) */
-  private boltLand(b: Bolt, x: number, y: number) {
+  /**
+   * the ice arrow's splash or the fireball's burst at (x, y), on `target` (null at the end of its reach).
+   * proto-0.26: `final` false is a pierced ice arrow's splash on its way (it flies on); then the runes of a landing
+   */
+  private boltLand(b: Bolt, x: number, y: number, target: Enemy | null = null, final = true) {
     const B = CFG.branches;
     const H = CFG.shapes;
-    b.doneAt = b.age;
-    b.hx = x;
-    b.hy = y;
+    if (final) {
+      b.doneAt = b.age;
+      b.hx = x;
+      b.hy = y;
+    }
+    const wasFrozen = !!target && target.frozen > 0;
+    const wasBurning = !!target && target.burn > 0;
+    const base = this.boltBase;
     const reach = b.burst + CFG.enemy.radius;
+    const again = (b.splashes ?? 0) > 0;
+    // proto-0.26 blast_ember: burning deaths from this burst may burst deeper
+    const ember = this.emberLanding;
+    if (b.ember) this.emberLanding = true;
     for (const e of this.enemies) {
       if (e.hp <= 0 || Math.hypot(e.x - x, e.y - y) > reach) continue;
+      // proto-0.26: a pierced arrow's later splash leaves out those an earlier one hit
+      if (again && b.hit.has(e.id)) continue;
       b.hits++;
       let killed: boolean;
       if (b.weapon === 'frost') {
@@ -2395,11 +2727,11 @@ export class Sim {
         // frozen before the hit, as the frost ring did, so one that dies of it shatters (frost_shatter)
         e.stun = Math.max(e.stun, B.frost.freeze);
         e.frozen = Math.max(e.frozen, B.frost.freeze);
-        killed = this.damageEnemy(e, x, y, this.ring.damage * b.dmgScale * B.frost.damageScale * brittle * rime, 0);
+        killed = this.damageEnemy(e, x, y, base * b.dmgScale * B.frost.damageScale * brittle * rime, 0);
       } else {
         // set alight before the hit, so one that dies of it bursts too
         e.burn = B.fire.burn;
-        killed = this.damageEnemy(e, x, y, this.ring.damage * b.dmgScale * B.fire.damageScale, B.fire.knockback);
+        killed = this.damageEnemy(e, x, y, base * b.dmgScale * B.fire.damageScale, B.fire.knockback);
       }
       if (killed) {
         b.kills++;
@@ -2407,43 +2739,235 @@ export class Sim {
       }
       b.hit.add(e.id);
     }
+    this.emberLanding = ember;
+    b.splashes = (b.splashes ?? 0) + 1;
     this.emit({ kind: 'burst', x, y, r: b.burst, tone: b.weapon === 'frost' ? 'ice' : 'fire' });
     // proto-0.13 drain_split: where it splashed or burst on an enemy (not at the end of its reach)
     if (b.hits > 0) this.splitBolt(b, x, y, b.hit);
+    if (!this.runesOn) return;
+    if (b.weapon === 'frost') this.frostLand(b, target, wasFrozen, final);
+    else this.fireLand(b, x, y, target, wasBurning);
+  }
+
+  /** proto-0.26: the frost runes of an ice arrow's splash */
+  private frostLand(b: Bolt, target: Enemy | null, wasFrozen: boolean, final: boolean) {
+    const V = CFG.runes.values;
+    const er = CFG.enemy.radius;
+    // a pierced arrow is weaker past each enemy it went through
+    if (!final) b.dmgScale *= this.has('frost_pierce') ? V.frost_pierce.laterScale : this.cell('break_load').laterScale;
+    if (!target) return;
+    if (b.splashes === 1 && this.has('frost_spikes')) this.iceSpikes(b, target);
+    // frost_pull: an arrow on a frozen enemy draws the unfrozen ones around toward it (at its last level they freeze)
+    if (wasFrozen && this.has('frost_pull')) {
+      const P = V.frost_pull;
+      const top = this.maxed('frost_pull');
+      for (const n of this.enemies) {
+        if (n === target || n.hp <= 0 || n.frozen > 0 || Math.hypot(n.x - target.x, n.y - target.y) > P.radius + er) continue;
+        this.pullToward(n, target.x, target.y, P.pull);
+        if (top) {
+          n.stun = Math.max(n.stun, P.freezeMax);
+          n.frozen = Math.max(n.frozen, P.freezeMax);
+        }
+      }
+    }
+    // frost_push: an arrow on a frozen enemy sends it sliding along the arrow (slideTick finds what it hits)
+    if (wasFrozen && this.has('frost_push') && target.hp > 0) {
+      const k = V.frost_push.knockback * (target.elite ? CFG.elite.knockScale : 1);
+      target.kx += b.dx * k;
+      target.ky += b.dy * k;
+      target.slide = 0;
+    }
+  }
+
+  /** proto-0.26 frost_spikes: short spikes fly on from the first enemy the arrow hit, in a cone along the arrow */
+  private iceSpikes(b: Bolt, t: Enemy) {
+    const S = CFG.runes.values.frost_spikes;
+    const top = this.maxed('frost_spikes');
+    const n = top ? S.countMax : S.count;
+    const spread = ((top ? S.spreadDegMax : S.spreadDeg) * Math.PI) / 180;
+    const a0 = Math.atan2(b.dy, b.dx);
+    const dmg = this.boltBase * CFG.branches.frost.damageScale * S.damageScale;
+    for (let i = 0; i < n; i++) {
+      const a = a0 + (n === 1 ? 0 : -spread + (2 * spread * i) / (n - 1));
+      this.shoot('spike', t.x, t.y, Math.cos(a), Math.sin(a), top ? S.reachMax : S.reach, S.speed, S.half, dmg, 0, S.freeze, [b.hit]);
+    }
+  }
+
+  /** proto-0.26 frost_lance: the lance freezes, then hurts, each enemy on its line */
+  private lanceHit(b: Bolt, e: Enemy): boolean {
+    const L = CFG.runes.values.frost_lance;
+    e.stun = Math.max(e.stun, L.freeze);
+    e.frozen = Math.max(e.frozen, L.freeze);
+    return this.damageEnemy(e, e.x, e.y, this.boltBase * b.dmgScale * CFG.branches.frost.damageScale, 0);
+  }
+
+  /** proto-0.26 frost_lance: a freezing wave at the lance's end; at its last level ice pillars rise along its line one by one */
+  private lanceEnd(b: Bolt, x: number, y: number) {
+    const L = CFG.runes.values.frost_lance;
+    const base = this.boltBase * CFG.branches.frost.damageScale;
+    this.frostWave(x, y, L.waveRadius, base * L.waveScale, L.freeze);
+    if (!this.maxed('frost_lance')) return;
+    const n = Math.floor(b.reach / L.pillarGap);
+    for (let i = 1; i <= n; i++) {
+      const px = b.x + b.dx * i * L.pillarGap;
+      const py = b.y + b.dy * i * L.pillarGap;
+      this.later.push({ t: this.t + i * L.pillarStep, fn: () => this.frostWave(px, py, L.pillarRadius, base * L.pillarScale, L.freeze) });
+    }
+  }
+
+  /** proto-0.26: the fire runes of a fireball's burst */
+  private fireLand(b: Bolt, x: number, y: number, target: Enemy | null, wasBurning: boolean) {
+    const V = CFG.runes.values;
+    const base = this.boltBase * CFG.branches.fire.damageScale;
+    if (this.has('fire_sparks')) this.fireSparks(b, x, y);
+    // fire_press: a fireball right on a burning enemy sets off a small heat burst there
+    if (wasBurning && target && this.has('fire_press')) {
+      const P = V.fire_press;
+      this.fireBurst(x, y, P.radius, base * P.damageScale, this.maxed('fire_press') ? P.knockMax : P.knockback);
+    }
+    // fire_big at its last level: a moment later the ring just outside the burst bursts too
+    if (!b.sun && this.maxed('fire_big')) {
+      const G = CFG.shapes.fire_big;
+      const r = b.burst;
+      this.later.push({ t: this.t + G.ringDelay, fn: () => this.fireBurst(x, y, r * G.ringScale, base * G.ringDamage, 60, r) });
+    }
+    // fire_bounce: the fireball bounces on the same way and bursts again
+    if ((b.bounce ?? 0) > 0) {
+      const R = V.fire_bounce;
+      this.shootBolt(b.dmgScale * R.damageScale, { x, y, dx: b.dx, dy: b.dy, reach: R.reach, child: true, bounce: b.bounce! - 1, skip: b.hit });
+    }
+  }
+
+  /** proto-0.26 fire_sparks: sparks fly out all around the burst and set alight what they touch (at its last level they burst) */
+  private fireSparks(b: Bolt, x: number, y: number) {
+    const S = CFG.runes.values.fire_sparks;
+    const top = this.maxed('fire_sparks');
+    const n = top ? S.countMax : S.count;
+    const a0 = Math.atan2(b.dy, b.dx) + Math.PI / n;
+    const dmg = this.boltBase * CFG.branches.fire.damageScale * S.damageScale;
+    for (let i = 0; i < n; i++) {
+      const a = a0 + (2 * Math.PI * i) / n;
+      this.shoot('spark', x, y, Math.cos(a), Math.sin(a), b.burst + S.reach, S.speed, S.half, dmg, 0, 0, [b.hit], top);
+    }
+  }
+
+  /** proto-0.26 fire_wind: those the fireball passes beside catch fire (at its last level they are pushed on its way) */
+  private heatWind(b: Bolt, from: number, to: number) {
+    const W = CFG.runes.values.fire_wind;
+    const er = CFG.enemy.radius;
+    const top = this.maxed('fire_wind');
+    for (const e of this.enemies) {
+      if (e.hp <= 0 || b.hit2.has(e.id)) continue;
+      const ex = e.x - b.x;
+      const ey = e.y - b.y;
+      const along = b.dx * ex + b.dy * ey;
+      if (along < from - er || along > to + er || Math.abs(b.dx * ey - b.dy * ex) > W.band + er) continue;
+      b.hit2.add(e.id);
+      e.burn = Math.max(e.burn, CFG.branches.fire.burn);
+      if (top) {
+        const k = W.push * (e.elite ? CFG.elite.knockScale : 1);
+        e.kx += b.dx * k;
+        e.ky += b.dy * k;
+      }
+    }
+  }
+
+  /** proto-0.26 fire_sun: what the sun touches catches fire and is hurt a little; true if that killed it */
+  private sunTouch(e: Enemy): boolean {
+    e.burn = CFG.branches.fire.burn;
+    return this.damageEnemy(e, e.x, e.y, this.boltBase * CFG.branches.fire.damageScale * CFG.runes.values.fire_sun.touchScale, 0);
+  }
+
+  /** lightning_reburst: the burst where the bolt pulled enemies together; proto-0.26 at its last level it pulls in again and bursts a second time */
+  private reburst(x: number, y: number, second = false) {
+    const L = CFG.shapes.lightning_reburst;
+    const r = this.ring.radius * L.radiusScale;
+    this.zapPop(x, y, r, this.ring.damage * this.runeScale * L.damageScale, L.knockback);
+    if (second || !this.maxed('lightning_reburst')) return;
+    for (const e of this.enemies) if (e.hp > 0 && Math.hypot(e.x - x, e.y - y) <= r * 2.2) this.pullToward(e, x, y, L.pull);
+    this.later.push({ t: this.t + L.again, fn: () => this.reburst(x, y, true) });
+  }
+
+  /** proto-0.26 lightning_over: a discharge at the line's end, bigger and harder for each enemy the bolt went through */
+  private overDischarge(b: Bolt, x: number, y: number) {
+    const O = CFG.runes.values.lightning_over;
+    const r = Math.min(O.radiusCap, O.baseRadius + O.perHit * b.hits);
+    const k = Math.min(O.scaleCap, O.baseScale + O.perHitScale * b.hits);
+    this.zapPop(x, y, r, this.boltBase * CFG.branches.lightning.damageScale * k, 30);
+    if (!this.maxed('lightning_over')) return;
+    for (const e of this.enemies) if (e.hp > 0 && Math.hypot(e.x - x, e.y - y) <= r + CFG.enemy.radius) e.charged = Math.max(e.charged ?? 0, CFG.branches.lightning.charge);
   }
 
   /** the lightning bolt passing through an enemy: a hit, a pull toward the bolt's line, and (lightning_chain) its neighbours */
   private boltPierce(b: Bolt, e: Enemy): boolean {
     const B = CFG.branches.lightning;
     const H = CFG.shapes;
+    const V = CFG.runes.values;
     const along = b.dx * (e.x - b.x) + b.dy * (e.y - b.y);
     b.gx += b.x + b.dx * along;
     b.gy += b.y + b.dy * along;
-    const killed = this.damageEnemy(e, e.x, e.y, this.ring.damage * b.dmgScale * B.damageScale, 0);
+    const wasCharged = (e.charged ?? 0) > 0;
+    // proto-0.26 bolt_overload: a mark left by 낙뢰 makes this bolt hit much harder and stun
+    let scale = 1;
+    if ((e.overload ?? 0) > 0 && this.hasCell('bolt_overload')) {
+      const O = this.cell('bolt_overload');
+      scale = O.damageScale;
+      e.overload = 0;
+      e.stun = Math.max(e.stun, O.stun);
+      this.emit({ kind: 'burst', x: e.x, y: e.y, r: 12, tone: 'zap' });
+    }
+    const killed = this.damageEnemy(e, e.x, e.y, this.boltBase * b.dmgScale * B.damageScale * scale, 0);
     if (killed) this.onSurgeKill();
     else {
       // pulled toward the line: a knockback across it that travels about pull x the distance (knockback decays at 7/s)
-      const side = b.dx * (e.y - b.y) - b.dy * (e.x - b.x);
-      const k = 7 * B.pull * side;
+      // proto-0.26 lightning_twin: toward the volley's middle line instead, harder, and a short stun
+      const twin = b.axis && this.runesOn && this.has('lightning_twin') ? V.lightning_twin : null;
+      const ox = twin ? b.axis!.x : b.x;
+      const oy = twin ? b.axis!.y : b.y;
+      const side = b.dx * (e.y - oy) - b.dy * (e.x - ox);
+      const k = 7 * (twin ? Math.min(1, B.pull * twin.pullScale) : B.pull) * side;
       e.kx += b.dy * k;
       e.ky -= b.dx * k;
+      if (twin) e.stun = Math.max(e.stun, twin.stun);
       // proto-0.25: lightning bolt charges (대전) hit enemies for lightning_bolt combo
       e.charged = Math.max(e.charged ?? 0, B.charge);
-      if (this.has('lightning_stun')) e.stun = Math.max(e.stun, H.lightning_stun.stun);
+      if (this.has('lightning_stun')) {
+        // proto-0.26: and shocks it (낙뢰 and 모아 터뜨리기 hit it harder), longer at its last level
+        const S = H.lightning_stun;
+        const s = this.maxed('lightning_stun') ? S.stunMax : S.stun;
+        e.stun = Math.max(e.stun, s);
+        if (this.runesOn) e.shock = Math.max(e.shock ?? 0, s);
+      }
+    }
+    // proto-0.26 lightning_haste: through a charged enemy the next bolt comes sooner (once a volley)
+    if (wasCharged && this.lastHasteT !== b.t && this.runesOn && this.has('lightning_haste')) {
+      this.lastHasteT = b.t;
+      const L = V.lightning_haste;
+      const top = this.maxed('lightning_haste');
+      this.ring.timer -= this.ring.cooldown * (top ? L.cutMax : L.cut);
+      if (top) {
+        this.hasteScale = L.moveScale;
+        this.hasteUntil = this.t + L.moveTime;
+      }
     }
     if (this.has('lightning_chain')) {
       const C = H.lightning_chain;
-      for (const n of this.enemies) {
-        if (n === e || n.hp <= 0 || b.hit.has(n.id) || b.hit2.has(n.id)) continue;
-        if (Math.hypot(n.x - e.x, n.y - e.y) > C.link) continue;
-        b.hit2.add(n.id);
-        this.emit({ kind: 'zap', x: e.x, y: e.y, tx: n.x, ty: n.y });
-        const nk = this.damageEnemy(n, e.x, e.y, this.ring.damage * b.dmgScale * C.damageScale, 0);
-        if (nk) {
-          b.kills++;
-          this.onSurgeKill();
-        } else n.charged = Math.max(n.charged ?? 0, B.charge);
-      }
+      // proto-0.26 at its last level: from each one it jumps to, once more to that one's neighbours
+      const hop = (src: Enemy, deeper: boolean) => {
+        for (const n of this.enemies) {
+          if (n === src || n.hp <= 0 || b.hit.has(n.id) || b.hit2.has(n.id)) continue;
+          if (Math.hypot(n.x - src.x, n.y - src.y) > C.link) continue;
+          b.hit2.add(n.id);
+          this.emit({ kind: 'zap', x: src.x, y: src.y, tx: n.x, ty: n.y });
+          const nk = this.damageEnemy(n, src.x, src.y, this.boltBase * b.dmgScale * C.damageScale, 0);
+          if (nk) {
+            b.kills++;
+            this.onSurgeKill();
+          } else n.charged = Math.max(n.charged ?? 0, B.charge);
+          if (deeper) hop(n, false);
+        }
+      };
+      hop(e, this.maxed('lightning_chain'));
     }
     return killed;
   }
@@ -2803,11 +3327,16 @@ export class Sim {
     }
     // proto-0.25 counter_surge: the right-click skill (slot 0) hits harder for a while after the counter burst
     const surge = c.slot === 0 ? this.counterSurgeScale : 1;
+    // proto-0.26 break_load: shattering a frozen enemy loads the next ice arrows (blast_ember is set in the fire_blast cast)
+    if (c.skill.id === 'frost_break' && e.frozen > 0 && this.hasCell('break_load')) this.pierceLoad = this.cell('break_load').shots;
     const killed = this.damageEnemy(e, from.x, from.y, this.ring.damage * dmgScale * surge, knock);
     if (killed) c.log.kills++;
+    // proto-0.26 bolt_overload: what 낙뢰 hits and does not kill keeps a mark for the next electric bolt
+    else if (c.skill.id === 'lightning_bolt' && this.hasCell('bolt_overload')) e.overload = this.cell('bolt_overload').mark;
     if (this.runesOn) {
       // proto-0.19 / proto-0.25 *_rush & counter_reset (몰아치기): each kill by the cast gives back some cooldown, up to a cap per cast
-      const rush = ({ sword_spin: 'spin_rush', axe_quake: 'quake_rush', spear_barrage: 'barrage_rush', iron_counter: 'counter_reset' } as Record<string, string>)[c.skill.id];
+      // proto-0.26: and the mage's (break_rush, blast_rush, bolt_rush)
+      const rush = ({ sword_spin: 'spin_rush', axe_quake: 'quake_rush', spear_barrage: 'barrage_rush', iron_counter: 'counter_reset', frost_break: 'break_rush', fire_blast: 'blast_rush', lightning_bolt: 'bolt_rush' } as Record<string, string>)[c.skill.id];
       if (killed && rush && this.hasCell(rush)) {
         const R = this.cell(rush);
         const cut = Math.min(R.perKill, R.maxCut - (c.cut ?? 0));
@@ -2842,7 +3371,9 @@ export class Sim {
       e.charged = 0;
       this.emit({ kind: 'burst', x: e.x, y: e.y, r: 14, tone: 'zap' });
     }
-    this.keyHit(c, e, baseScale * (charged ? (ks.chargedScale ?? 1.5) : 1), ks.knockback!);
+    // proto-0.26 lightning_stun: a shocked enemy takes more
+    const shocked = this.runesOn && this.has('lightning_stun') && (e.shock ?? 0) > 0 ? CFG.shapes.lightning_stun.shockScale : 1;
+    this.keyHit(c, e, baseScale * (charged ? (ks.chargedScale ?? 1.5) : 1) * shocked, ks.knockback!);
     if (!charged) return;
     const rad = ks.chainRadius ?? 56;
     const max = ks.chainMax ?? 3;
@@ -3057,6 +3588,8 @@ export class Sim {
           this.keyHit(c, e, burning ? ks.burningScale! : ks.damageScale, 0);
         }
         c.pops = pops.length;
+        // proto-0.26 blast_ember: bursting a burning enemy loads the next fireballs (its burn is cleared above, so here)
+        if (pops.length > 0 && this.hasCell('blast_ember')) this.emberShots = this.cell('blast_ember').shots;
         for (const [x, y] of pops) {
           const r = ks.popRadius!;
           const reach = r + er;
@@ -3215,12 +3748,18 @@ export class Sim {
       this.spreadAcc += dt;
       if (this.spreadAcc >= H.fire_spread.interval) {
         this.spreadAcc -= H.fire_spread.interval;
-        const reach = 2 * CFG.enemy.radius + H.fire_spread.reach;
+        // proto-0.26 at its last level: it reaches further and a spark hurts the one it catches
+        const top = this.maxed('fire_spread');
+        const reach = 2 * CFG.enemy.radius + (top ? H.fire_spread.reachMax : H.fire_spread.reach);
         const burning = this.enemies.filter((e) => e.burn > 0 && e.hp > 0);
         for (const b of burning) {
           for (const e of this.enemies) {
             if (e.burn > 0 || e.hp <= 0 || Math.hypot(e.x - b.x, e.y - b.y) > reach) continue;
             e.burn = CFG.branches.fire.burn;
+            if (top) {
+              this.damageEnemy(e, b.x, b.y, this.boltBase * CFG.branches.fire.damageScale * H.fire_spread.sparkScale, 0);
+              this.emit({ kind: 'burst', x: e.x, y: e.y, r: 6, tone: 'fire' });
+            }
           }
         }
       }
@@ -3237,14 +3776,31 @@ export class Sim {
     if (this.woundQueue.length > 0 || this.crackQueue.length > 0) this.runeBursts();
     if (this.shatterQueue.length > 0) {
       const Z = CFG.shapes.frost_shatter;
-      const reach = Z.radius + CFG.enemy.radius;
-      for (const s of this.shatterQueue) {
+      // proto-0.26 (rune run): the shards also hurt a little; a frozen enemy they kill shatters in turn through the queue
+      const dmg = this.ring.damage * this.runeScale * CFG.branches.frost.damageScale * Z.damageScale;
+      let guard = 0;
+      while (this.shatterQueue.length > 0 && guard++ < 200) {
+        const s = this.shatterQueue.shift()!;
+        const r = Z.radius * (s.big ? Z.radiusScale : 1);
+        const reach = r + CFG.enemy.radius;
         for (const e of this.enemies) {
           if (e.hp <= 0 || Math.hypot(e.x - s.x, e.y - s.y) > reach) continue;
           e.stun = Math.max(e.stun, Z.freeze);
           e.frozen = Math.max(e.frozen, Z.freeze);
+          if (this.runesOn) this.damageEnemy(e, s.x, s.y, dmg, 0);
         }
-        this.emit({ kind: 'burst', x: s.x, y: s.y, r: Z.radius, tone: 'ice' });
+        this.emit({ kind: 'burst', x: s.x, y: s.y, r, tone: 'ice' });
+        // proto-0.26 at its last level: the shards burst a second time, wider
+        if (!s.big && this.maxed('frost_shatter')) {
+          this.later.push({
+            t: this.t + Z.again,
+            fn: () => {
+              this.shatterQueue.push({ x: s.x, y: s.y, big: true });
+              this.resolveBursts();
+              if (this.enemies.some((e) => e.hp <= 0)) this.enemies = this.enemies.filter((e) => e.hp > 0);
+            },
+          });
+        }
       }
       this.shatterQueue = [];
     }
@@ -3257,6 +3813,7 @@ export class Sim {
     this.inBurst = true;
     while (this.burstQueue.length > 0 && guard++ < 400) {
       const b = this.burstQueue.shift()!;
+      this.curBurst = { layer: b.layer, max: b.max };
       let hits = 0;
       let kills = 0;
       for (const e of this.enemies) {
@@ -3283,7 +3840,7 @@ export class Sim {
       const reach = W.radius + CFG.enemy.radius;
       for (const e of this.enemies) {
         if (e.hp <= 0 || Math.hypot(e.x - b.x, e.y - b.y) > reach) continue;
-        const dead = this.damageEnemy(e, b.x, b.y, this.ring.damage * this.runeScale * CFG.branches.sword.damageScale * W.damageScale, W.knockback);
+        const dead = this.damageEnemy(e, b.x, b.y, this.ring.damage * this.runeScale * CFG.branches.sword.damageScale * W.damageScale * this.counterSurgeScale, W.knockback);
         // at its last level those it does not kill are wounded, but not the one that burst (review: else every spin pass burst it again)
         if (!dead && this.maxed('sword_wound') && e.id !== b.src) e.wound = W.time;
       }
@@ -3294,7 +3851,7 @@ export class Sim {
       const reach = S.radius + CFG.enemy.radius;
       for (const e of this.enemies) {
         if (e.hp <= 0 || Math.hypot(e.x - b.x, e.y - b.y) > reach) continue;
-        const dead = this.damageEnemy(e, b.x, b.y, this.ring.damage * this.runeScale * CFG.branches.axe.damageScale * S.damageScale, S.knockback);
+        const dead = this.damageEnemy(e, b.x, b.y, this.ring.damage * this.runeScale * CFG.branches.axe.damageScale * S.damageScale * this.counterSurgeScale, S.knockback);
         // at its last level those it does not kill are cracked and knocked down (사용자 결정 2026-12-01 "1 깨고 쓰러뜨리기"):
         // before, it only cracked them, which did nothing since every chop cracks before it hits
         if (!dead && this.maxed('axe_shatter')) {
@@ -3334,7 +3891,9 @@ export class Sim {
     // proto-0.15: not when a burning-death burst killed it (one layer), unless chainBursts
     if (e.burn > 0) {
       e.burn = 0;
-      if (!this.inBurst || CFG.branches.fire.chainBursts) this.burstQueue.push({ x: e.x, y: e.y });
+      // proto-0.26 blast_ember: a burst may set off deeper ones up to its chain's `max` layers (else one layer, as before)
+      if (!this.inBurst) this.burstQueue.push({ x: e.x, y: e.y, layer: 0, max: this.emberLanding ? this.cell('blast_ember').layers : 1 });
+      else if (CFG.branches.fire.chainBursts || this.curBurst.layer + 1 < this.curBurst.max) this.burstQueue.push({ x: e.x, y: e.y, layer: this.curBurst.layer + 1, max: this.curBurst.max });
     }
     // proto-0.8 frost_shatter: dying while frozen freezes those around
     if (e.frozen > 0 && this.has('frost_shatter')) this.shatterQueue.push({ x: e.x, y: e.y });

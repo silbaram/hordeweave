@@ -153,6 +153,21 @@ export function runeShots(ctx: CanvasRenderingContext2D, sim: Sim) {
       ctx.beginPath();
       ctx.arc(hx - sh.dx * r, hy - sh.dy * r, r, f - open, f + open);
       ctx.stroke();
+    } else if (sh.kind === 'spike' || sh.kind === 'spark') {
+      // proto-0.26: the mage's ice spike (a short pale-blue shard) and fire spark (an orange ember with a short trail)
+      if (sh.doneAt >= 0) {
+        ctx.restore();
+        continue;
+      }
+      const ice = sh.kind === 'spike';
+      ctx.strokeStyle = ice ? 'rgba(150, 220, 255, 0.55)' : 'rgba(255, 140, 50, 0.55)';
+      ctx.lineWidth = ice ? 2 : 1.5;
+      ctx.beginPath();
+      ctx.moveTo(hx - sh.dx * (ice ? 9 : 6), hy - sh.dy * (ice ? 9 : 6));
+      ctx.lineTo(hx, hy);
+      ctx.stroke();
+      ctx.fillStyle = ice ? 'rgba(235, 250, 255, 0.95)' : 'rgba(255, 220, 120, 0.95)';
+      ctx.fillRect(Math.round(hx - 1), Math.round(hy - 1), 2, 2);
     } else if (sh.kind === 'stone') {
       if (sh.doneAt >= 0) {
         ctx.restore();
